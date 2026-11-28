@@ -193,6 +193,18 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
     });
 
+    testWidgets('확인한 뒤에 프로필을 받지 못해도 보던 화면에 그대로 있다', (tester) async {
+      await pumpRouter(tester);
+      users.readError = httpError('/v1/users/me', 500);
+
+      await tester.tap(find.text('확인'));
+      await pumpAWhile(tester);
+
+      expect(users.noticeSeen, ['2099-06-01']);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(ConsentPage), findsNothing);
+    });
+
     testWidgets('확인을 남기지 못하면 이번 실행에는 다시 띄우지 않는다', (tester) async {
       users.noticeError = httpError('/v1/users/me/consent-notice', 500);
       final router = await pumpRouter(tester);
