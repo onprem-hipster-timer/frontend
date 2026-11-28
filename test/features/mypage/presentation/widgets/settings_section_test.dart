@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:momeet/core/analytics/analytics_consent.dart';
 import 'package:momeet/core/config/legal_links.dart';
 import 'package:momeet/core/providers/browser_provider.dart';
 import 'package:momeet/core/providers/my_profile_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
+import 'package:momeet/features/auth/presentation/widgets/consent_notice_dialog.dart';
 import 'package:momeet/features/mypage/presentation/widgets/account_deletion_dialog.dart';
 import 'package:momeet/features/mypage/presentation/widgets/settings_section.dart';
 
@@ -20,7 +22,10 @@ void main() {
   late FakeUsersClient users;
   late List<Uri> opened;
 
-  setUpAll(registerKratosFallbacks);
+  setUpAll(() async {
+    registerKratosFallbacks();
+    await initializeDateFormatting('ko');
+  });
 
   setUp(() async {
     harness = await KratosTestHarness.create();
@@ -137,6 +142,39 @@ void main() {
     await tapText(tester, '개인정보 보호 조치 안내');
 
     expect(opened, [LegalLinks.terms, LegalLinks.privacy, LegalLinks.trust]);
+  });
+
+  group('약관 예고', () {
+    testWidgets('예고가 없으면 줄이 없다', (tester) async {
+      await pumpSettings(tester, InMemoryAnalyticsConsentBridge());
+
+      expect(find.textContaining('약관이 바뀝니다'), findsNothing);
+      expect(find.textContaining('바뀌는 약관'), findsNothing);
+    });
+
+    testWidgets('시행 전이면 바뀌는 날을 적고, 누르면 예고 창을 연다', (tester) async {
+      users.profile = users.profile.copyWith(
+        consentNotice: makeConsentNotice(message: '개인정보 보관 기간이 바뀝니다'),
+      );
+      await pumpSettings(tester, InMemoryAnalyticsConsentBridge());
+
+      await tapText(tester, '6월 1일부터 바뀌는 약관');
+
+      expect(find.byType(ConsentNoticeDialog), findsOneWidget);
+      expect(find.text('6월 1일부터 약관이 바뀝니다'), findsOneWidget);
+    });
+
+    testWidgets('이미 확인했어도 줄은 남고, 시행했으면 바뀐 약관이라고 적는다', (tester) async {
+      users.profile = users.profile.copyWith(
+        consentNotice: makeConsentNotice(
+          inEffect: true,
+          seenAt: DateTime.utc(2099),
+        ),
+      );
+      await pumpSettings(tester, InMemoryAnalyticsConsentBridge());
+
+      expect(find.text('6월 1일부터 바뀐 약관'), findsOneWidget);
+    });
   });
 
   testWidgets('맨 아래 회원 탈퇴를 누르면 탈퇴 확인을 연다', (tester) async {
