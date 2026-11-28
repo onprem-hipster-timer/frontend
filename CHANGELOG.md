@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+#### Legal
+- 약관 예고: 동의를 마친 회원이 탭 화면에 들어오면 프로필의 `consent_notice` 중 확인하지 않은 예고를 창으로 띄운다(같은 버전은 이번 로그인에서 한 번). 제목은 기기 시간대의 시행일로 'M월 D일부터 약관이 바뀝니다'(시행했으면 '바뀌었습니다'), 본문은 안내 문구와 시행 전에 다시 동의해야 하면 그 안내, 약관 주소가 있으면 '바뀌는 약관 보기' 링크를 둔다. 확인을 누르면 `PUT /v1/users/me/consent-notice`로 본 것을 남기고, 남기지 못해도 알리지 않는다. 예고가 있는 동안 마이페이지 설정의 약관 링크 아래 'M월 D일부터 바뀌는 약관' 줄이 같은 창을 연다
+
 ### Changed
 
 #### API
