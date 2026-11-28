@@ -14,6 +14,7 @@ import 'package:momeet/features/auth/presentation/pages/forgot_password_page.dar
 import 'package:momeet/features/auth/presentation/pages/login_page.dart';
 import 'package:momeet/features/auth/presentation/pages/signup_page.dart';
 import 'package:momeet/features/auth/presentation/pages/verification_page.dart';
+import 'package:momeet/features/auth/presentation/widgets/consent_notice_dialog.dart';
 import 'package:momeet/features/calendar/presentation/widgets/calendar_settings_drawer.dart';
 import 'package:momeet/features/meeting/presentation/providers/meeting_providers.dart';
 import 'package:momeet/features/mypage/presentation/pages/my_meetings_page.dart';
@@ -212,6 +213,16 @@ void main() {
         usersApiProvider.overrideWithValue(FakeUsersClient()),
       ],
     )(const AccountDeletionDialog()),
+  );
+
+  testLayoutAudit(
+    'consent_notice_dialog',
+    subject: '안내 문구',
+    build: (text) => wrapWithApp(overrides: signedIn.overrides)(
+      ConsentNoticeDialog(
+        notice: makeConsentNotice(message: text.value, requiresReconsent: true),
+      ),
+    ),
   );
 
   testLayoutAudit(
