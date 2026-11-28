@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:momeet/core/auth/guest_user.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/core/turnstile/turnstile.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_guest_consent_step.dart';
@@ -20,14 +19,12 @@ class MeetingGuestProblem extends ConsumerWidget {
   const MeetingGuestProblem({
     super.key,
     required this.meetingId,
-    required this.guest,
     required this.denial,
     required this.error,
     required this.onRetry,
   });
 
   final String meetingId;
-  final GuestUser guest;
   final GuestDenial? denial;
   final Object? error;
   final VoidCallback onRetry;
@@ -49,11 +46,7 @@ class MeetingGuestProblem extends ConsumerWidget {
       denial: denial,
       error: error,
       consentStep: canAgree
-          ? MeetingGuestConsentStep(
-              meetingId: meetingId,
-              guest: guest,
-              onAgreed: onRetry,
-            )
+          ? MeetingGuestConsentStep(meetingId: meetingId, onAgreed: onRetry)
           : null,
       onRetry: onRetry,
       onSignOut: () => _signOut(context, ref),

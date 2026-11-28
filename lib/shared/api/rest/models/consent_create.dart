@@ -9,7 +9,7 @@ part 'consent_create.g.dart';
 
 /// 약관 동의 — 세 항목 모두 true여야 한다. 사용성 분석(analytics)은 선택이다.
 ///
-/// PUT /v1/users/me/consent·PUT /v1/guests/me/consent의 본문이고 POST /v1/guests의 consent다.
+/// PUT /v1/users/me/consent·PUT /v1/guests/me/consent의 본문이다.
 @Freezed()
 abstract class ConsentCreate with _$ConsentCreate {
   const factory ConsentCreate({
