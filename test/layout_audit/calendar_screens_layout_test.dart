@@ -188,7 +188,7 @@ void main() {
 
   // 저장된 설정 [saved]로 할 일 마감에서 만든 일정의 공유 설정 시트를 연다. 친구 이름에 [text]를 넣는다
   Widget visibilitySheet(String text, VisibilityUpdate? saved) {
-    final client = FakeVisibilityClient();
+    final client = FakeResourceVisibilityClient();
     if (saved != null) client.put(ResourceType.schedule, 'schedule-0', saved);
     return wrapWithApp(
       overrides: [

@@ -19,7 +19,7 @@ void main() {
   });
 
   late FakeSchedulesClient schedules;
-  late FakeVisibilityClient visibility;
+  late FakeResourceVisibilityClient visibility;
 
   ScheduleRead schedule({VisibilityLevel? level, String? sourceTodoId}) =>
       makeSchedule(
@@ -30,7 +30,7 @@ void main() {
 
   Future<void> pumpDetail(WidgetTester tester, ScheduleRead item) async {
     schedules = FakeSchedulesClient([item]);
-    visibility = FakeVisibilityClient()
+    visibility = FakeResourceVisibilityClient()
       ..onWrite = (type, id, level) {
         final index = schedules.schedules.indexWhere((s) => s.id == id);
         schedules.schedules[index] = schedules.schedules[index].copyWith(

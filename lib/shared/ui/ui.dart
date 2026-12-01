@@ -2,6 +2,7 @@
 library;
 
 export 'theme/app_colors.dart';
+export 'theme/app_fonts.dart';
 export 'theme/app_radius.dart';
 export 'theme/app_theme.dart';
 export 'theme/schedule_state_colors.dart';
@@ -19,4 +20,6 @@ export 'components/app_error_state.dart';
 export 'components/app_loading.dart';
 export 'components/app_snack_bar.dart';
 export 'components/app_hint_card.dart';
+export 'components/app_reveal.dart';
+export 'components/app_text_link.dart';
 export 'form/app_form_sheet.dart';

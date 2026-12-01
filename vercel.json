@@ -28,6 +28,22 @@
       "dest": "/terms.html"
     },
     {
+      "src": "/trust/?",
+      "dest": "/trust.html"
+    },
+    {
+      "src": "/meet/?",
+      "dest": "/meet.html"
+    },
+    {
+      "src": "/timer/?",
+      "dest": "/timer.html"
+    },
+    {
+      "src": "/demo/?",
+      "dest": "/demo.html"
+    },
+    {
       "handle": "filesystem"
     },
     {

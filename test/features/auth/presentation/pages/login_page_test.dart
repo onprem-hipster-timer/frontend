@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:momeet/shared/api/kratos/kratos_client.dart';
 import 'package:momeet/shared/api/kratos/kratos_models.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:momeet/core/config/legal_links.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/core/providers/browser_provider.dart';
 import 'package:momeet/shared/pages/security_warning_page.dart';
@@ -227,6 +230,36 @@ void main() {
     });
   });
 
+  testWidgets('가입하기 전에 회원가입 줄 아래 링크를 누르면 개인정보 보호 조치 안내를 연다', (tester) async {
+    const trust = '내 정보는 어떻게 지키나요?';
+    final opened = <Uri>[];
+    await tester.pumpWidget(
+      pumpApp(
+        const LoginPage(),
+        overrides: [
+          ...harness.overrides,
+          openLinkProvider.overrideWithValue((url) async => opened.add(url)),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getSemantics(find.text(trust)),
+      isSemantics(isLink: true, hasTapAction: true),
+    );
+    expect(
+      tester.getTopLeft(find.text(trust)).dy,
+      greaterThan(tester.getBottomLeft(find.text('회원가입')).dy),
+    );
+
+    await tester.ensureVisible(find.text(trust));
+    await tester.tap(find.text(trust));
+    await tester.pumpAndSettle();
+
+    expect(opened, [LegalLinks.trust]);
+  });
+
   testWidgets('인증 전 로그인은 서버가 준 플로우와 이메일로 인증 화면을 연다', (tester) async {
     harness.stubSubmitError(
       KratosFlowType.login,
@@ -268,6 +301,30 @@ void main() {
     ];
 
     setUp(() => redirected = []);
+
+    testWidgets('켜졌는지 묻는 동안 같은 자리에 막힌 버튼을 두어 답이 와도 화면이 움직이지 않는다', (
+      tester,
+    ) async {
+      final answer = Completer<bool>();
+      await tester.pumpWidget(
+        pumpAuthFlow(
+          initialLocation: '/login',
+          overrides: [
+            ...harness.overrides,
+            googleSignInAvailableProvider.overrideWith((ref) => answer.future),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('잠시만 기다려 주세요'), findsOneWidget);
+      final button = tester.getRect(find.byType(OutlinedButton));
+
+      answer.complete(true);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Google 계정으로 계속하기'), findsOneWidget);
+      expect(tester.getRect(find.byType(OutlinedButton)), button);
+    });
 
     testWidgets('서버가 Google을 켜지 않았으면 버튼이 없다', (tester) async {
       await tester.pumpWidget(

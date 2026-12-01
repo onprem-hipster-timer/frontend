@@ -23,12 +23,12 @@ void main() {
     VisibilityLevel.allowedEmails,
   ];
 
-  late FakeVisibilityClient client;
+  late FakeResourceVisibilityClient client;
   late Future<List<FriendRead>> Function() friends;
   late int savedCount;
 
   setUp(() {
-    client = FakeVisibilityClient();
+    client = FakeResourceVisibilityClient();
     friends = () async => [younghee, chulsoo];
     savedCount = 0;
   });

@@ -1,6 +1,7 @@
+import 'package:dio/dio.dart' show RequestOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_group_field.dart';
+import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_group_field_view.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_form_sheet.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
@@ -52,7 +53,7 @@ void main() {
 
   /// 할 일 그룹 칸에 보이는 글자
   Finder groupShown(String text) => find.descendant(
-    of: find.byType(TodoGroupField),
+    of: find.byType(TodoGroupFieldView),
     matching: find.text(text),
   );
 
@@ -120,13 +121,14 @@ void main() {
       await open(tester);
 
       expect(groupShown('기본'), findsOneWidget);
+      expect(groupShown('할 일 목록'), findsOneWidget);
     });
 
     testWidgets('할 일 그룹을 고르면 지금 그룹에 체크가 있고, 고른 그룹으로 만든다', (tester) async {
       await open(tester, defaultTodoGroupId: 'group-work');
-      await tapVisible(tester, find.byType(TodoGroupField));
+      await tapVisible(tester, find.byType(TodoGroupFieldView));
 
-      expect(find.text('할 일 그룹 고르기'), findsOneWidget);
+      expect(find.text('해야 할 일 목록 고르기'), findsOneWidget);
       expect(
         find.descendant(
           of: find.widgetWithText(ListTile, '업무'),
@@ -144,10 +146,10 @@ void main() {
 
     testWidgets('할 일 그룹 고르기를 취소하면 그대로 둔다', (tester) async {
       await open(tester, defaultTodoGroupId: 'group-work');
-      await tapVisible(tester, find.byType(TodoGroupField));
+      await tapVisible(tester, find.byType(TodoGroupFieldView));
       await tapVisible(tester, find.widgetWithText(TextButton, '취소'));
 
-      expect(find.text('할 일 그룹 고르기'), findsNothing);
+      expect(find.text('해야 할 일 목록 고르기'), findsNothing);
       expect(groupShown('업무'), findsOneWidget);
       await tester.enterText(field('할 일 제목'), '회의');
       await tapVisible(tester, find.text('생성'));
@@ -160,9 +162,9 @@ void main() {
         defaultParentId: 'parent-1',
         defaultTodoGroupId: 'group-work',
       );
-      await tapVisible(tester, find.byType(TodoGroupField));
+      await tapVisible(tester, find.byType(TodoGroupFieldView));
 
-      expect(find.text('할 일 그룹 고르기'), findsNothing);
+      expect(find.text('해야 할 일 목록 고르기'), findsNothing);
       expect(groupShown('업무'), findsOneWidget);
     });
 
@@ -170,9 +172,9 @@ void main() {
       todos.groupsReadError = Exception('끊김');
       await open(tester);
 
-      expect(find.text('할 일 그룹을 불러오지 못했습니다'), findsOneWidget);
-      await tapVisible(tester, find.byType(TodoGroupField));
-      expect(find.text('할 일 그룹 고르기'), findsNothing);
+      expect(find.text('해야 할 일 목록을 불러오지 못했습니다'), findsOneWidget);
+      await tapVisible(tester, find.byType(TodoGroupFieldView));
+      expect(find.text('해야 할 일 목록 고르기'), findsNothing);
 
       await tester.enterText(field('할 일 제목'), '정리');
       await tapVisible(tester, find.text('생성'));
@@ -248,6 +250,51 @@ void main() {
       expect(find.widgetWithText(FilterChip, '운동'), findsOneWidget);
     });
 
+    testWidgets(
+      '첫 태그 만들기에서 태그 그룹을 만든 뒤 목록을 받지 못하면 오류를 보이고, 다시 새 태그를 누르면 만든 그룹으로 태그 폼을 연다',
+      (tester) async {
+        final failing = _ReadFailsAfterGroupCreate();
+        tags = failing;
+        await open(tester);
+
+        await tapVisible(tester, find.text('첫 태그 만들기'));
+        await tester.enterText(field('태그 그룹 이름'), '생활');
+        await tapVisible(tester, find.widgetWithText(FilledButton, '생성').last);
+
+        expect(find.text('새 태그 만들기'), findsNothing);
+        expect(find.textContaining('태그를 불러오지 못했습니다'), findsOneWidget);
+        expect(find.text('새 할 일 만들기'), findsOneWidget);
+
+        await tapVisible(tester, find.text('새 태그'));
+        expect(find.text('새 태그 그룹 만들기'), findsNothing);
+        expect(find.text('새 태그 만들기'), findsNothing);
+
+        failing.readError = null;
+        await tapVisible(tester, find.text('새 태그'));
+
+        expect(find.text('새 태그 그룹 만들기'), findsNothing);
+        expect(find.text('새 태그 만들기'), findsOneWidget);
+        expect(tags.createdGroups, hasLength(1));
+        await tester.enterText(field('태그 이름'), '운동');
+        await tapVisible(tester, find.widgetWithText(FilledButton, '생성').last);
+        expect(tags.createdTags.single.groupId, 'group-new-1');
+      },
+    );
+
+    testWidgets('처음 태그 목록을 받지 못했어도 다시 새 태그를 누르면 목록을 받아 태그 폼을 연다', (
+      tester,
+    ) async {
+      tags.readError = Exception('연결 끊김');
+      await open(tester);
+      expect(find.textContaining('태그를 불러오지 못했습니다'), findsOneWidget);
+
+      tags.readError = null;
+      await tapVisible(tester, find.text('새 태그'));
+
+      expect(find.text('새 태그 그룹 만들기'), findsNothing);
+      expect(find.text('새 태그 만들기'), findsOneWidget);
+    });
+
     testWidgets('태그 그룹이 없을 때 새 태그에서 태그 그룹 폼을 닫으면 태그 폼을 열지 않는다', (tester) async {
       tags.groups.clear();
       await open(tester);
@@ -277,6 +324,31 @@ void main() {
 
       expect(find.text('새 할 일 만들기'), findsOneWidget);
       expect(find.textContaining('할 일 생성에 실패했습니다'), findsOneWidget);
+    });
+
+    testWidgets('보내기에 실패해도 적은 값이 남아 있고, 다시 보내면 그 값으로 만든다', (tester) async {
+      todos.writeError = Exception('서버 오류');
+      await open(tester);
+      await tester.enterText(field('할 일 제목'), '정리');
+      await tester.enterText(field('설명 (선택사항)'), '책상');
+      await tapVisible(tester, find.widgetWithText(FilterChip, '공부'));
+      await tapVisible(tester, find.text('생성'));
+      expect(todos.created, isEmpty);
+
+      expect(find.text('정리'), findsOneWidget);
+      expect(find.text('책상'), findsOneWidget);
+      expect(find.text('선택된 태그 (1)'), findsOneWidget);
+
+      todos.writeError = null;
+      // 오류 알림이 사라진 뒤 다시 누른다
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+      await tapVisible(tester, find.text('생성'));
+
+      final body = todos.created.single;
+      expect(body.title, '정리');
+      expect(body.description, '책상');
+      expect(body.tagIds, ['tag-study']);
+      expect(find.text('새 할 일 만들기'), findsNothing);
     });
 
     testWidgets('취소는 보내지 않고 닫는다', (tester) async {
@@ -327,7 +399,7 @@ void main() {
 
     testWidgets('같은 할 일 그룹을 다시 고르면 그룹을 보내지 않는다', (tester) async {
       await open(tester, todo: existing());
-      await tapVisible(tester, find.byType(TodoGroupField));
+      await tapVisible(tester, find.byType(TodoGroupFieldView));
       await tapVisible(tester, find.widgetWithText(ListTile, '학습'));
       await tapVisible(tester, find.text('수정'));
 
@@ -336,10 +408,10 @@ void main() {
 
     testWidgets('다른 할 일 그룹을 고르면 그 그룹으로 옮긴다', (tester) async {
       await open(tester, todo: existing());
-      await tapVisible(tester, find.byType(TodoGroupField));
+      await tapVisible(tester, find.byType(TodoGroupFieldView));
 
       expect(
-        find.text('할 일을 옮길 할 일 그룹입니다. 하위 할 일이 있으면 함께 옮겨집니다.'),
+        find.text('할 일을 옮길 해야 할 일 목록입니다. 하위 할 일이 있으면 함께 옮겨집니다.'),
         findsOneWidget,
       );
       await tapVisible(tester, find.widgetWithText(ListTile, '업무'));
@@ -347,24 +419,24 @@ void main() {
       await tapVisible(tester, find.text('수정'));
 
       expect(todos.updated.single.$2.todoGroupId, 'group-work');
-      expect(find.text("'업무' 할 일 그룹으로 옮겼습니다"), findsOneWidget);
+      expect(find.text("'업무' 해야 할 일 목록으로 옮겼습니다"), findsOneWidget);
       expect(find.text('할 일이 수정되었습니다'), findsNothing);
     });
 
     testWidgets('상위 할 일이 있으면 옮길 때 상위 연결이 풀린다고 알린다', (tester) async {
       await open(tester, todo: existing(parentId: 'todo-parent'));
-      await tapVisible(tester, find.byType(TodoGroupField));
+      await tapVisible(tester, find.byType(TodoGroupFieldView));
 
       expect(find.textContaining('하위 할 일이 있으면 함께 옮겨집니다.'), findsOneWidget);
       expect(
-        find.textContaining('상위 할 일과의 연결은 풀리고, 옮긴 할 일 그룹에서 맨 위 할 일이 됩니다.'),
+        find.textContaining('상위 할 일과의 연결은 풀리고, 옮긴 해야 할 일 목록에서 맨 위 할 일이 됩니다.'),
         findsOneWidget,
       );
     });
 
     testWidgets('상위 할 일이 없으면 상위 연결을 말하지 않는다', (tester) async {
       await open(tester, todo: existing());
-      await tapVisible(tester, find.byType(TodoGroupField));
+      await tapVisible(tester, find.byType(TodoGroupFieldView));
 
       expect(find.textContaining('상위'), findsNothing);
     });
@@ -457,4 +529,20 @@ void main() {
       expect(find.textContaining('할 일 수정에 실패했습니다'), findsOneWidget);
     });
   });
+}
+
+/// 태그 그룹을 만든 직후부터 목록 조회가 실패하는 태그 API
+class _ReadFailsAfterGroupCreate extends FakeTagsClient {
+  @override
+  Future<TagGroupRead> createTagGroupV1TagsGroupsPost({
+    required TagGroupCreate body,
+    RequestOptions? options,
+  }) async {
+    final created = await super.createTagGroupV1TagsGroupsPost(
+      body: body,
+      options: options,
+    );
+    readError = Exception('연결 끊김');
+    return created;
+  }
 }

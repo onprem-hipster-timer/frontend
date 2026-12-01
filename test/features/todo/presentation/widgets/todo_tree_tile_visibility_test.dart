@@ -15,7 +15,7 @@ import '../../../../helpers/timer_fixtures.dart';
 /// 할 일 그룹 화면의 할 일 줄에 있는 공유 설정 버튼
 void main() {
   late FakeTodosClient todos;
-  late FakeVisibilityClient visibility;
+  late FakeResourceVisibilityClient visibility;
 
   TodoRead todo(
     String id,
@@ -44,7 +44,7 @@ void main() {
       ],
       [makeTodoGroup(id: 'group-work', name: '업무')],
     );
-    visibility = FakeVisibilityClient()
+    visibility = FakeResourceVisibilityClient()
       ..onWrite = (type, id, level) {
         final index = todos.todos.indexWhere((t) => t.id == id);
         todos.todos[index] = todos.todos[index].copyWith(

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:momeet/features/visibility/presentation/widgets/shared_by_text.dart';
+import 'package:momeet/features/visibility/presentation/widgets/shared_by_text_view.dart';
 import 'package:momeet/shared/providers/friend_providers.dart';
 
 import '../../../../helpers/pump_app.dart';

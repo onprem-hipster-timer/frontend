@@ -500,6 +500,7 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
   @override
   Future<ScheduleRead> readScheduleV1SchedulesScheduleIdGet({
     required String scheduleId,
+    DateTime? instanceStart,
     String? timezone,
     RequestOptions? options,
   }) async {
@@ -576,7 +577,7 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
 /// 메모리에 공유 설정을 들고 있는 [VisibilityClient]. 받은 요청을 `get:schedule/s-1`처럼 [calls]에 기록한다.
 ///
 /// 설정이 없는 리소스를 읽으면 서버처럼 404로 답한다. 저장하면 받은 목록 그대로 둔다.
-class FakeVisibilityClient extends Fake implements VisibilityClient {
+class FakeResourceVisibilityClient extends Fake implements VisibilityClient {
   /// `(리소스 종류, 리소스 id)`별 설정
   final settings = <(ResourceType, String), VisibilityRead>{};
 
@@ -744,7 +745,14 @@ class FakeUsersClient extends Fake implements UsersClient {
         data: {'message': 'account_deletion_pending'},
       );
     }
-    profile = profile.copyWith(consentRequired: false);
+    // 처음 동의하는 버전이면 그 값, 같은 버전에 다시 보내면 analytics만 바꾼다(빠졌거나 null이면 그대로)
+    final analytics = profile.consentRequired
+        ? body.analytics
+        : body.analytics ?? profile.analyticsConsent;
+    profile = profile.copyWith(
+      consentRequired: false,
+      analyticsConsent: analytics,
+    );
     return profile;
   }
 

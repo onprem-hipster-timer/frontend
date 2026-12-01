@@ -13,7 +13,7 @@ import 'package:momeet/features/todo/presentation/pages/todo_dashboard_page.dart
 import 'package:momeet/features/todo/presentation/pages/todo_group_detail_page.dart';
 import 'package:momeet/features/todo/presentation/pages/todo_picker_page.dart';
 import 'package:momeet/features/todo/presentation/providers/timer_providers.dart';
-import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_group_field.dart';
+import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_group_field_view.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_form_sheet.dart';
 import 'package:momeet/features/todo/presentation/utils/todo_tree_builder.dart';
 import 'package:momeet/features/todo/presentation/utils/todo_visibility_sheet.dart';
@@ -205,7 +205,7 @@ void main() {
     'todo_visibility_sheet',
     subject: '친구 이름',
     build: (text) {
-      final visibility = FakeVisibilityClient()
+      final visibility = FakeResourceVisibilityClient()
         ..put(
           ResourceType.todo,
           'todo-1',

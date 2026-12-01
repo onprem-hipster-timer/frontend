@@ -5,6 +5,8 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:momeet/app_route.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,6 +16,7 @@ import 'package:momeet/features/calendar/presentation/providers/calendar_provide
 import 'package:momeet/features/calendar/presentation/state/calendar_state.dart';
 import 'package:momeet/features/calendar/presentation/widgets/calendar_view.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
+import 'package:momeet/shared/ui/ui.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
 
 import '../../../../helpers/fake_rest_clients.dart';
@@ -254,6 +257,24 @@ void main() {
     expect(settings().monthEventsPerDay, isNull);
   });
 
+  testWidgets('달력을 보는 중에 주말 강조를 끄면 월 칸의 일요일 색이 바로 따라 바뀌고, 켜면 돌아온다', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    // 2026년 11월 29일은 일요일이다
+    bool sundayHighlighted() => tester
+        .widgetList<Text>(find.text('29'))
+        .any((text) => text.style?.color == AppColors.light.holiday);
+    expect(sundayHighlighted(), isTrue);
+
+    await tapVisible(tester, find.byTooltip('보기 설정'));
+    await tapVisible(tester, find.text('주말 강조'));
+    expect(sundayHighlighted(), isFalse);
+
+    await tapVisible(tester, find.text('주말 강조'));
+    expect(sundayHighlighted(), isTrue);
+  });
+
   testWidgets('일정 한 줄도 들어가지 않는 낮은 월 칸은 일정을 점으로 보이고 오류가 나지 않는다', (tester) async {
     await pumpPage(tester, size: const Size(800, 360));
 
@@ -295,6 +316,72 @@ void main() {
     await tapVisible(tester, find.text('초기화'));
 
     expect(container.read(calendarFilterProvider).showCancelled, isNot(shown));
+  });
+
+  testWidgets('앱바의 모임 만들기는 만들기 화면을 위에 열고 뒤로 가면 달력이다', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (context, state) => const CalendarPage()),
+        GoRoute(
+          path: AppRoute.meetings.path,
+          name: AppRoute.meetings.name,
+          builder: (context, state) => const Scaffold(body: Text('모임 만들기 화면')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          schedulesApiProvider.overrideWithValue(FakeSchedulesClient()),
+          calendarSettingsProvider.overrideWith(_FixedSettings.new),
+          currentHolidaysProvider.overrideWith((ref) async => const []),
+        ],
+        child: MaterialApp.router(
+          locale: const Locale('ko', 'KR'),
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [Locale('ko', 'KR'), Locale('en', 'US')],
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final entry = find.widgetWithText(TextButton, '모임');
+    expect(entry, findsOneWidget, reason: '좁은 화면은 줄여 쓴다');
+    expect(find.byTooltip('모임 만들기'), findsOneWidget);
+    expect(find.bySemanticsLabel('모임 만들기'), findsOneWidget);
+    expect(
+      find.descendant(of: entry, matching: find.byIcon(Icons.groups_outlined)),
+      findsOneWidget,
+    );
+    expect(
+      find.byType(FloatingActionButton),
+      findsOneWidget,
+      reason: '새 일정은 그대로',
+    );
+
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(find.text('모임 만들기 화면'), findsOneWidget);
+
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('달력'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(1280, 800);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextButton, '모임 만들기'), findsOneWidget);
   });
 }
 

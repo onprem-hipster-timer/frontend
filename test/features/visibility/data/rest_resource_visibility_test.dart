@@ -5,11 +5,11 @@ import 'package:momeet/shared/api/rest/export.dart';
 import '../../../helpers/fake_rest_clients.dart';
 
 void main() {
-  late FakeVisibilityClient client;
+  late FakeResourceVisibilityClient client;
   late RestResourceVisibility schedule;
 
   setUp(() {
-    client = FakeVisibilityClient();
+    client = FakeResourceVisibilityClient();
     schedule = RestResourceVisibility(client, ResourceType.schedule, 's-1');
   });
 

@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:momeet/app_route.dart';
 import 'package:momeet/features/mypage/mypage.dart';
 import 'package:momeet/shared/widgets/error_banner.dart';
 
@@ -31,6 +33,16 @@ Future<void> scrollToLogoutButton(WidgetTester tester) async {
   await tester.scrollUntilVisible(
     find.text('로그아웃'),
     300,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+}
+
+/// 목록을 맨 위의 오류 배너 자리까지 굴린다
+Future<void> scrollToTop(WidgetTester tester) async {
+  await tester.scrollUntilVisible(
+    find.byType(ErrorBanner),
+    -300,
     scrollable: find.byType(Scrollable).first,
   );
   await tester.pumpAndSettle();
@@ -254,8 +266,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, '로그아웃').last);
       await tester.pumpAndSettle();
 
-      await tester.drag(find.byType(ListView), const Offset(0, 1200));
-      await tester.pumpAndSettle();
+      await scrollToTop(tester);
 
       expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
     });
@@ -273,8 +284,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, '로그아웃').last);
       await tester.pumpAndSettle();
 
-      await tester.drag(find.byType(ListView), const Offset(0, 1200));
-      await tester.pumpAndSettle();
+      await scrollToTop(tester);
 
       expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
 
@@ -307,8 +317,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, '로그아웃').last);
       await tester.pumpAndSettle();
 
-      await tester.drag(find.byType(ListView), const Offset(0, 1200));
-      await tester.pumpAndSettle();
+      await scrollToTop(tester);
 
       expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
 
@@ -320,5 +329,51 @@ void main() {
 
       verify(() => harness.kratos.logout(any())).called(2);
     });
+  });
+
+  testWidgets('모임 만들기 항목은 프로필 바로 아래에 있고 누르면 만들기 화면을 위에 연다', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = GoRouter(
+      initialLocation: AppRoute.mypage.path,
+      routes: [
+        GoRoute(
+          path: AppRoute.mypage.path,
+          name: AppRoute.mypage.name,
+          builder: (context, state) => const MyPage(),
+        ),
+        GoRoute(
+          path: AppRoute.meetings.path,
+          name: AppRoute.meetings.name,
+          builder: (context, state) => const Text('모임 만들기 화면'),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: appRetry,
+        overrides: harness.overrides,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final entry = find.widgetWithText(ListTile, '모임 만들기');
+    expect(entry, findsOneWidget);
+    expect(
+      tester.getTopLeft(entry).dy,
+      greaterThan(tester.getBottomLeft(find.text('user@example.com')).dy),
+    );
+    expect(
+      tester.getTopLeft(entry).dy,
+      lessThan(tester.getTopLeft(find.text('설정')).dy),
+    );
+
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+
+    expect(find.text('모임 만들기 화면'), findsOneWidget);
+    expect(router.canPop(), isTrue, reason: '뒤로 가면 마이페이지다');
   });
 }
