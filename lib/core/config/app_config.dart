@@ -40,6 +40,24 @@ class AppConfig {
     return url;
   }
 
+  /// 인증 서버 주소(끝의 `/` 없이). 인가·토큰·폐기 엔드포인트가 이 아래에 있다
+  static String get authUrl =>
+      _required('AUTH_URL').replaceFirst(RegExp(r'/+$'), '');
+
+  /// 인증 서버에 등록한 이 앱의 client_id
+  static String get oauthClientId => _required('OAUTH_CLIENT_ID');
+
+  /// 인가 요청의 audience. backend가 액세스 토큰의 aud로 검증하는 값이다
+  static String get oauthAudience => _required('OAUTH_AUDIENCE');
+
+  static String _required(String key) {
+    final value = _readEnv(key)?.trim();
+    if (value == null || value.isEmpty) {
+      throw Exception('$key 값이 .env 파일에 설정되지 않았습니다.');
+    }
+    return value;
+  }
+
   /// 타이머 실시간 소켓 경로. backend의 `REALTIME_BACKEND`와 같은 값을 넣는다.
   ///
   /// `inprocess`(기본): `/v1/ws/timers`, `cloudflare`: `/realtime/ws`
