@@ -122,6 +122,47 @@ void main() {
       );
       expect(uri.query, isNot(contains('redirect_uri=https://')));
     });
+
+    test('덧붙일 매개변수를 주면 계약의 매개변수와 함께 담는다', () {
+      final uri = client.authorizationUri(
+        redirectUri: _redirect,
+        state: 'state-1',
+        codeChallenge: 'challenge-1',
+        extraParameters: {'guest_meeting': 'abc'},
+      );
+
+      expect(uri.queryParametersAll['guest_meeting'], ['abc']);
+      expect(uri.queryParametersAll['state'], ['state-1']);
+    });
+
+    test('덧붙일 매개변수가 계약의 이름과 같으면 계약의 값만 남는다', () {
+      final uri = client.authorizationUri(
+        redirectUri: _redirect,
+        state: 'state-1',
+        codeChallenge: 'challenge-1',
+        extraParameters: {
+          'client_id': 'other',
+          'response_type': 'token',
+          'redirect_uri': 'https://other.example.com/cb',
+          'scope': 'openid',
+          'audience': 'other-api',
+          'state': 'other-state',
+          'code_challenge': 'other-challenge',
+          'code_challenge_method': 'plain',
+        },
+      );
+
+      expect(uri.queryParametersAll, {
+        'client_id': ['app-web'],
+        'response_type': ['code'],
+        'redirect_uri': ['https://app.example.com/oauth/callback'],
+        'scope': ['openid offline_access'],
+        'audience': ['momeet-api'],
+        'state': ['state-1'],
+        'code_challenge': ['challenge-1'],
+        'code_challenge_method': ['S256'],
+      });
+    });
   });
 
   group('코드 교환', () {

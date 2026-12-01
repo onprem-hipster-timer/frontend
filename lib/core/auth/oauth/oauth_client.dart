@@ -84,13 +84,17 @@ class OAuthClient {
   /// 액세스 토큰의 aud. 빠지면 aud가 비어 backend가 토큰을 거부한다
   final String audience;
 
-  /// 브라우저로 열 인가 요청 주소
+  /// 브라우저로 열 인가 요청 주소.
+  ///
+  /// [extraParameters]는 로그인 화면이 읽을 값(예: `guest_meeting`)이다. 계약의 매개변수와 이름이 같으면 계약의 값을 쓴다.
   Uri authorizationUri({
     required Uri redirectUri,
     required String state,
     required String codeChallenge,
+    Map<String, String> extraParameters = const {},
   }) => Uri.parse('${_dio.options.baseUrl}/oauth2/auth').replace(
     queryParameters: {
+      ...extraParameters,
       'client_id': clientId,
       'response_type': 'code',
       'redirect_uri': redirectUri.toString(),
