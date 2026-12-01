@@ -295,6 +295,62 @@ void main() {
       });
     }
 
+    testWidgets('주소의 회차 시작 시각을 읽을 수 없으면 원본 일정을 읽는다', (tester) async {
+      schedules = FakeSchedulesClient([occurrence]);
+      tester.binding.platformDispatcher.defaultRouteNameTestValue =
+          '/schedule/series-1/not-a-date';
+      addTearDown(
+        tester.binding.platformDispatcher.clearDefaultRouteNameTestValue,
+      );
+      await pumpApp(tester);
+
+      expect(find.byType(ScheduleDetailPage), findsOneWidget);
+      expect(schedules.calls, ['get:series-1']);
+    });
+
+    testWidgets(
+      '같은 반복 일정의 두 회차 중 뒤 회차를 눌러 지우면 그 회차만 지우고, 남은 회차는 제 시작 시각으로 읽는다',
+      (tester) async {
+        final later = instanceStart.add(const Duration(days: 7));
+        schedules = FakeSchedulesClient([
+          occurrence,
+          occurrence.copyWith(
+            id: 'never-sent-2',
+            startTime: later,
+            endTime: later.add(const Duration(hours: 1)),
+            instanceStart: later,
+          ),
+        ]);
+        final router = await pumpApp(tester);
+        final blocks = find.byType(ScheduleAppointmentBlock);
+        final lower = [
+          tester.getCenter(blocks.first),
+          tester.getCenter(blocks.last),
+        ].reduce((a, b) => a.dy > b.dy ? a : b);
+
+        await tester.tapAt(lower);
+        await tester.pumpAndSettle();
+
+        expect(schedules.calls, ['get:series-1@2026-11-25T05:00:00.000Z']);
+        expect(detailOf(router).$2, later);
+
+        await tapVisible(tester, find.widgetWithText(FilledButton, '삭제'));
+        await tapVisible(tester, find.widgetWithText(FilledButton, '삭제').last);
+
+        expect(
+          schedules.calls.last,
+          'delete:series-1@2026-11-25T05:00:00.000Z',
+        );
+        expect(schedules.schedules, hasLength(1));
+
+        await tester.tap(find.byType(ScheduleAppointmentBlock));
+        await tester.pumpAndSettle();
+
+        expect(schedules.calls.last, 'get:$occurrenceCall');
+      },
+      variant: webLike,
+    );
+
     testWidgets('회차 상세에서 지우면 원본 일정과 회차 시작 시각으로 지우고 달력으로 돌아간다', (tester) async {
       final router = await openOccurrence(tester, occurrence);
 
