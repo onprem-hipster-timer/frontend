@@ -41,7 +41,7 @@ enum OAuthSessionEnd {
   signedOutElsewhere,
 }
 
-/// 로그인 요청을 남기지 못해 로그인을 시작하지 못했다(브라우저가 저장소를 막은 경우)
+/// 로그인 요청을 남기지 못했거나(브라우저가 저장소를 막은 경우) 브라우저를 보내지 못해 로그인을 시작하지 못했다
 class OAuthSignInStartFailed implements Exception {
   const OAuthSignInStartFailed(this.cause);
 
@@ -145,7 +145,7 @@ class OAuthSession {
   ///
   /// [returnTo]는 로그인 뒤 돌아갈 앱 경로다. 앱 안 경로가 아니면 `/`로 돌아간다.
   /// [extraParameters]는 로그인 화면이 읽을 값이다(예: `guest_meeting`).
-  /// 로그인 요청을 남기지 못하면 이동하지 않고 [OAuthSignInStartFailed]를 던진다.
+  /// 로그인 요청을 남기지 못하면 이동하지 않고, 남기지 못했거나 이동하지 못했으면 [OAuthSignInStartFailed]를 던진다.
   Future<void> beginSignIn({
     required String returnTo,
     Map<String, String> extraParameters = const {},
@@ -160,17 +160,19 @@ class OAuthSession {
           returnTo: _inAppPath(returnTo),
         ),
       );
+      await _redirect(
+        _client.authorizationUri(
+          redirectUri: _redirectUri,
+          state: state,
+          codeChallenge: codeChallengeOf(verifier),
+          extraParameters: extraParameters,
+        ),
+      );
     } catch (e) {
+      // 이동하지 못했으면 남긴 요청은 쓰이지 않는다
+      _pending.take();
       throw OAuthSignInStartFailed(e);
     }
-    await _redirect(
-      _client.authorizationUri(
-        redirectUri: _redirectUri,
-        state: state,
-        codeChallenge: codeChallengeOf(verifier),
-        extraParameters: extraParameters,
-      ),
-    );
   }
 
   /// `/` 하나로 시작하고 `\`·제어 문자가 없는 앱 안 경로만 받는다. 아니면 `/`
@@ -198,11 +200,19 @@ class OAuthSession {
       case OAuthCallbackCode():
         code = read;
     }
+    final generation = _generation;
     final result = await _client.exchangeCode(
       code: code.code,
       codeVerifier: code.codeVerifier,
       redirectUri: _redirectUri,
     );
+    if (generation != _generation) {
+      // 기다리는 사이 로그아웃(또는 다른 로그인)했으면 늦게 온 토큰으로 세션을 만들지 않는다
+      if (result is OAuthTokensIssued) {
+        await _client.revoke(result.tokens.refreshToken);
+      }
+      return OAuthSignInFailed(OAuthSignInFailure.restart, code.returnTo);
+    }
     switch (result) {
       case OAuthTokensIssued(:final tokens):
         _generation++;

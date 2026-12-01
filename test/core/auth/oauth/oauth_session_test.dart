@@ -796,5 +796,95 @@ void main() {
         server.lastIssued!.refreshToken,
       ]);
     });
+
+    test('로그아웃을 두 번 해도 폐기 요청은 한 번이다', () async {
+      final session = await start(stored: tokens(const Duration(minutes: 5)));
+      await session.signOut();
+      await session.signOut();
+      expect(server.revokeForms, hasLength(1));
+      expect(await session.refresh(), isNull);
+      expect(server.tokenForms, isEmpty);
+    });
+
+    test(
+      '갱신이 일시적으로 실패할 때 20곳이 동시에 찾으면 요청은 하나이고 모두 예외를 받으며, 다음에는 다시 받는다',
+      () async {
+        final session = await start(stored: tokens(Duration.zero));
+        server.respond = () => _json(503, {});
+        final results = await Future.wait([
+          for (var i = 0; i < 20; i++)
+            session.freshAccessToken().then<Object?>(
+              (v) => v,
+              onError: (Object e) => e,
+            ),
+        ]);
+        expect(results.every((r) => r is OAuthRefreshUnavailable), isTrue);
+        expect(server.tokenForms, hasLength(1));
+        server.respond = null;
+        expect(
+          await session.freshAccessToken(),
+          server.lastIssued!.accessToken,
+        );
+      },
+    );
+
+    test('갱신이 거절된 뒤에는 다시 찾아도 요청 없이 null이다', () async {
+      final session = await start(stored: tokens(Duration.zero));
+      server.respond = () => _oauthError(400, 'invalid_grant');
+      expect(await session.freshAccessToken(), isNull);
+      expect(await session.freshAccessToken(), isNull);
+      expect(await session.refresh(), isNull);
+      expect(server.tokenForms, hasLength(1));
+      expect(session.endReason, OAuthSessionEnd.refreshRejected);
+    });
+
+    test('코드를 토큰으로 바꾸는 중에 로그아웃하면 늦게 온 토큰으로 로그인하지 않고 그 리프레시 토큰을 폐기한다', () async {
+      final session = await start();
+      await session.beginSignIn(returnTo: '/');
+      final state = redirects.single.queryParameters['state']!;
+      final release = Completer<void>();
+      server.hold = release.future;
+      final done = session.completeSignIn(
+        _redirect.replace(queryParameters: {'code': 'code-1', 'state': state}),
+      );
+      await _settle();
+      await session.signOut();
+      release.complete();
+      final result = await done;
+
+      expect(
+        result,
+        isA<OAuthSignInFailed>().having(
+          (r) => r.reason,
+          'reason',
+          OAuthSignInFailure.restart,
+        ),
+      );
+      expect(session.hasSession, isFalse);
+      expect(await _stored(), isNull);
+      expect(server.revokeForms.map((f) => f['token']), [
+        server.lastIssued!.refreshToken,
+      ]);
+    });
+
+    test('오래전에 만료된 토큰은 한 번 갱신하고, 기기 시계가 뒤로 가도 다시 갱신하지 않는다', () async {
+      final session = await start(stored: tokens(const Duration(days: -30)));
+      expect(await session.freshAccessToken(), server.lastIssued!.accessToken);
+      now = now.subtract(const Duration(days: 365));
+      expect(await session.freshAccessToken(), server.lastIssued!.accessToken);
+      expect(server.tokenForms, hasLength(1));
+    });
+
+    test('브라우저를 보내지 못하면 시작 실패를 던지고 남긴 로그인 요청을 지운다', () async {
+      final session = await start(
+        redirect: (_) async => throw StateError('blocked'),
+      );
+
+      await expectLater(
+        session.beginSignIn(returnTo: '/'),
+        throwsA(isA<OAuthSignInStartFailed>()),
+      );
+      expect(tab.read(pendingAuthorizationKey), isNull);
+    });
   });
 }
