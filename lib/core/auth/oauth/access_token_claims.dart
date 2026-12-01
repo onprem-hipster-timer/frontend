@@ -31,14 +31,15 @@ class AccessTokenClaims {
 
   final DateTime expiresAt;
 
-  /// [jwt]를 읽는다. JWT가 아니거나 sub·schema_id·exp가 없으면 null(쓸 수 없는 토큰)이다.
+  /// [jwt]를 읽는다. JWT가 아니거나 sub·schema_id·exp가 없거나 비어 있으면 null(쓸 수 없는 토큰)이다.
   static AccessTokenClaims? tryParse(String jwt) {
     final payload = JWT.tryDecode(jwt)?.payload;
     if (payload is! Map) return null;
     final sub = payload['sub'];
     final schemaId = payload['schema_id'];
     final exp = payload['exp'];
-    if (sub is! String || schemaId is! String || exp is! num) return null;
+    if (sub is! String || sub.isEmpty) return null;
+    if (schemaId is! String || schemaId.isEmpty || exp is! num) return null;
     final email = payload['email'];
     final name = payload['name'];
     return AccessTokenClaims(

@@ -47,6 +47,28 @@ void main() {
     expect(result, isA<OAuthCallbackCode>());
   });
 
+  test('퍼센트 인코딩된 state는 풀어서 남긴 값과 맞춘다', () {
+    const pending = PendingAuthorization(
+      state: 'a~b',
+      codeVerifier: 'verifier-1',
+      returnTo: '/todo?tab=1',
+    );
+
+    final result = readOAuthCallback(
+      _callback('code=code-1&state=a%7Eb'),
+      pending,
+    );
+
+    expect(
+      result,
+      isA<OAuthCallbackCode>().having(
+        (r) => r.returnTo,
+        'returnTo',
+        '/todo?tab=1',
+      ),
+    );
+  });
+
   test('모르는 쿼리가 더 붙어도 code를 읽는다', () {
     final result = readOAuthCallback(
       _callback('code=code-1&state=state-1&iss=https%3A%2F%2Fauth&x=1'),

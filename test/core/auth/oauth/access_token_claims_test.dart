@@ -63,6 +63,23 @@ void main() {
     expect(claims.emailVerified, isFalse);
   });
 
+  test('선택 클레임의 형식이 다르면 없는 것으로 읽는다', () {
+    final claims = AccessTokenClaims.tryParse(
+      _jwt({
+        'sub': 'member-3',
+        'schema_id': 'default',
+        'exp': _exp,
+        'email': 5,
+        'name': ['x'],
+        'email_verified': 'true',
+      }),
+    );
+
+    expect(claims!.email, isNull);
+    expect(claims.name, isNull);
+    expect(claims.emailVerified, isFalse);
+  });
+
   test('소수인 exp도 초 단위 만료 시각으로 읽는다', () {
     final claims = AccessTokenClaims.tryParse(
       _jwt({'sub': 's', 'schema_id': 'default', 'exp': _exp + 0.0}),
@@ -79,6 +96,9 @@ void main() {
       'exp가 문자열': _jwt({'sub': 's', 'schema_id': 'default', 'exp': '1'}),
       'sub 없음': _jwt({'schema_id': 'default', 'exp': _exp}),
       'schema_id 없음': _jwt({'sub': 's', 'exp': _exp}),
+      '빈 sub': _jwt({'sub': '', 'schema_id': 'default', 'exp': _exp}),
+      '빈 schema_id': _jwt({'sub': 's', 'schema_id': '', 'exp': _exp}),
+      '본문이 객체가 아님': JWT('text').sign(SecretKey('test-only')),
     };
     cases.forEach((name, token) {
       test(name, () => expect(AccessTokenClaims.tryParse(token), isNull));

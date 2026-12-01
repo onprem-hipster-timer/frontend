@@ -13,6 +13,12 @@ class _BlockedTabStorage implements TabStorage {
   void delete(String key) => throw StateError('blocked');
 }
 
+/// 읽을 수는 있지만 지울 수 없는 저장소
+class _UndeletableTabStorage extends InMemoryTabStorage {
+  @override
+  void delete(String key) => throw StateError('blocked');
+}
+
 const _pending = PendingAuthorization(
   state: 'state-1',
   codeVerifier: 'verifier-1',
@@ -72,6 +78,22 @@ void main() {
     storage.values[pendingAuthorizationKey] = '{"state":"s"}';
     expect(store.take(), isNull);
     expect(storage.values, isEmpty);
+  });
+
+  test('지울 수 없는 요청은 꺼내지 않는다', () {
+    final undeletable = PendingAuthorizationStore(_UndeletableTabStorage())
+      ..save(_pending);
+
+    expect(undeletable.take(), isNull);
+  });
+
+  test('형식이 다른 값은 null로 꺼낸다', () {
+    storage.values[pendingAuthorizationKey] =
+        '{"state":1,"code_verifier":[],"return_to":{}}';
+    expect(store.take(), isNull);
+
+    storage.values[pendingAuthorizationKey] = '[]';
+    expect(store.take(), isNull);
   });
 
   test('저장소를 쓸 수 없으면 남길 때는 예외가 나고 꺼낼 때는 null이다', () {

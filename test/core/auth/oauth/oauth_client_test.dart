@@ -249,6 +249,17 @@ void main() {
         '400 본문에 error 없음': (_) async => _json(400, {}),
         '200인데 refresh_token 없음': (_) async =>
             _json(200, {'access_token': 'at-2'}),
+        '200인데 토큰이 빈 문자열': (_) async =>
+            _json(200, {'access_token': '', 'refresh_token': ''}),
+        '200인데 토큰이 문자열이 아님': (_) async => _json(200, {
+          'access_token': 1,
+          'refresh_token': ['x'],
+        }),
+        '500 본문의 error가 access_denied': (_) async =>
+            _oauthError(500, 'access_denied'),
+        '400 본문의 error가 문자열이 아님': (_) async => _json(400, {
+          'error': {'id': 'invalid_grant'},
+        }),
         '200인데 JSON이 아님': (_) async => ResponseBody.fromString(
           '<html></html>',
           200,
