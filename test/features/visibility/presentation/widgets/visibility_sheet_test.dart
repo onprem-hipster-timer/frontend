@@ -69,7 +69,7 @@ void main() {
   );
 
   group('저장하기 전에 볼 수 있는 사람을 알린다', () {
-    testWidgets('비공개는 나만 본다', (tester) async {
+    testWidgets('나만 보기를 고르면 나만 본다고 알린다', (tester) async {
       await open(tester);
 
       expect(find.text('저장하면 나만 볼 수 있습니다'), findsOneWidget);
@@ -146,7 +146,7 @@ void main() {
       expect(canSave(tester), isFalse);
 
       // 다른 범위로 돌아갈 수 있다
-      await choose(tester, '비공개');
+      await choose(tester, '나만 보기');
       expect(canSave(tester), isTrue);
     });
   });
@@ -182,7 +182,7 @@ void main() {
       expect(savedCount, 1);
     });
 
-    testWidgets('비공개로 바꾸면 설정을 지운다(DELETE)', (tester) async {
+    testWidgets('나만 보기로 바꾸면 설정을 지운다(DELETE)', (tester) async {
       client.put(
         ResourceType.schedule,
         's-1',
@@ -193,7 +193,7 @@ void main() {
       );
 
       await open(tester);
-      await choose(tester, '비공개');
+      await choose(tester, '나만 보기');
       await tapInSheet(tester, saveButton());
 
       expect(client.calls, ['get:schedule/s-1', 'delete:schedule/s-1']);

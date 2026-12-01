@@ -5,7 +5,7 @@ import 'package:momeet/shared/api/rest/export.dart';
 ///
 /// 테스트: test/features/visibility/presentation/widgets/visibility_sheet_test.dart
 class VisibilityChoice {
-  /// 저장된 설정 [saved]로 시작한다. 없으면 비공개
+  /// 저장된 설정 [saved]로 시작한다. 없으면 나만 보기
   VisibilityChoice.from(VisibilityRead? saved)
     : level = saved?.level ?? VisibilityLevel.private,
       friendIds = {...?saved?.allowedUserIds},
@@ -35,7 +35,7 @@ class VisibilityChoice {
     _ => true,
   };
 
-  /// 저장할 공유 설정. 그 범위가 쓰는 목록만 담는다. 비공개면 null (설정을 지운다)
+  /// 저장할 공유 설정. 그 범위가 쓰는 목록만 담는다. 나만 보기면 null (설정을 지운다)
   VisibilityUpdate? update(List<FriendRead>? friends) => switch (level) {
     VisibilityLevel.private => null,
     VisibilityLevel.selected => VisibilityUpdate(

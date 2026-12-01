@@ -346,7 +346,7 @@ void main() {
       );
     });
 
-    testWidgets('설정이 없던 타이머도 비공개로 저장하면 설정을 지운다', (tester) async {
+    testWidgets('설정이 없던 타이머도 나만 보기로 저장하면 설정을 지운다', (tester) async {
       await open(tester);
       expect(chosen(tester), VisibilityLevel.private);
 
@@ -478,7 +478,7 @@ void main() {
           await open(tester);
           expect(tester.takeException(), isNull);
 
-          for (final label in ['친구 공개', '비공개', '선택한 친구']) {
+          for (final label in ['친구 공개', '나만 보기', '선택한 친구']) {
             await choose(tester, label);
             expect(tester.takeException(), isNull, reason: label);
           }

@@ -79,11 +79,11 @@ void main() {
       )
       .icon;
 
-  testWidgets('설정이 없으면 공유 설정 줄에 비공개를 보인다', (tester) async {
+  testWidgets('설정이 없으면 공유 설정 줄에 나만 보기를 보인다', (tester) async {
     await pumpDetail(tester, schedule());
 
     expect(
-      find.descendant(of: tile(), matching: find.text('비공개')),
+      find.descendant(of: tile(), matching: find.text('나만 보기')),
       findsOneWidget,
     );
     expect(tileIcon(tester), Icons.lock_outline);
@@ -155,7 +155,7 @@ void main() {
     expect(tileIcon(tester), Icons.group_outlined);
   });
 
-  testWidgets('비공개로 되돌리면 설정을 지우고 줄이 비공개를 보인다', (tester) async {
+  testWidgets('나만 보기로 되돌리면 설정을 지우고 줄에 나만 보기를 보인다', (tester) async {
     await pumpDetail(tester, schedule(level: VisibilityLevel.friends));
     visibility.put(
       ResourceType.schedule,
@@ -165,13 +165,13 @@ void main() {
     await openSheet(tester);
     await tapInSheet(
       tester,
-      find.widgetWithText(RadioListTile<VisibilityLevel>, '비공개'),
+      find.widgetWithText(RadioListTile<VisibilityLevel>, '나만 보기'),
     );
     await tapInSheet(tester, find.widgetWithText(FilledButton, '저장'));
 
     expect(visibility.calls.last, 'delete:schedule/schedule-1');
     expect(
-      find.descendant(of: tile(), matching: find.text('비공개')),
+      find.descendant(of: tile(), matching: find.text('나만 보기')),
       findsOneWidget,
     );
   });
@@ -191,7 +191,7 @@ void main() {
     Navigator.of(tester.element(find.byType(BottomSheet))).pop();
     await tester.pumpAndSettle();
     expect(
-      find.descendant(of: tile(), matching: find.text('비공개')),
+      find.descendant(of: tile(), matching: find.text('나만 보기')),
       findsOneWidget,
     );
   });

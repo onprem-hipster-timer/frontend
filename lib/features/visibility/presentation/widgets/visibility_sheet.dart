@@ -11,9 +11,8 @@ import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/domain/terms.dart';
 import 'package:momeet/shared/providers/friend_providers.dart';
 
-/// 공유 범위 선택지의 설명
+/// 공유 범위 선택지의 설명. 나만 보기는 이름으로 충분해 두지 않는다
 const _descriptions = {
-  VisibilityLevel.private: '나만 봄',
   VisibilityLevel.friends: '모든 친구',
   VisibilityLevel.selected: '고른 친구만',
   VisibilityLevel.allowedEmails: '친구가 아니어도 적은 이메일·도메인의 사용자',
@@ -22,7 +21,7 @@ const _descriptions = {
 /// [target]의 공유 범위를 고르는 바텀 시트를 연다. 선택지는 [levels]를 이 순서로 보인다
 ///
 /// 지금 설정을 읽어 고른 상태로 보여 주고, 저장하기 전에 누가 볼 수 있는지 알린다.
-/// 저장하면 비공개는 설정을 지우고(DELETE), 그 외는 그 범위가 쓰는 목록만 보낸다(PUT).
+/// 저장하면 나만 보기는 설정을 지우고(DELETE), 그 외는 그 범위가 쓰는 목록만 보낸다(PUT).
 /// 저장하면 시트를 닫고 알린 뒤 [onSaved]로 화면에 반영한다. 저장하는 사이 시트가 닫혀도 그렇게 한다.
 /// 저장에 실패하면 알리고 고른 값을 둔 채 머문다.
 /// [notice]를 주면 선택지 위에 알린다(함께 보이는 것 등).
@@ -281,7 +280,10 @@ class _LevelChoices extends StatelessWidget {
               value: level,
               enabled: enabled,
               title: Text(visibilityLevelLabel(level)),
-              subtitle: Text(_descriptions[level]!),
+              subtitle: switch (_descriptions[level]) {
+                final description? => Text(description),
+                null => null,
+              },
             ),
         ],
       ),
