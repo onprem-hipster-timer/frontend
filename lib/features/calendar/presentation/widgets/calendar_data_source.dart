@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
 import 'package:momeet/core/utils/color_utils.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/utils/schedule_formatters.dart'
     as fmt;
 import 'package:momeet/shared/api/rest/export.dart';
@@ -16,12 +17,18 @@ class ScheduleCalendarDataSource extends CalendarDataSource {
     : _sharedIds = {
         for (final schedule in schedules)
           if (schedule.isShared) schedule.id,
+      },
+      _addresses = {
+        for (final schedule in schedules)
+          schedule.id: ScheduleAddress.of(schedule),
       } {
     appointments = schedules.map(_mapToAppointment).toList();
   }
 
   /// 빈 DataSource 생성
-  ScheduleCalendarDataSource.empty() : _sharedIds = const {} {
+  ScheduleCalendarDataSource.empty()
+    : _sharedIds = const {},
+      _addresses = const {} {
     appointments = <Appointment>[];
   }
 
@@ -30,6 +37,13 @@ class ScheduleCalendarDataSource extends CalendarDataSource {
 
   /// [appointmentId]가 다른 사람이 공유한 일정인지. 보기만 하고 옮기거나 고칠 수 없다
   bool isShared(Object? appointmentId) => _sharedIds.contains(appointmentId);
+
+  /// 일정 id별로 서버에서 그 일정을 가리키는 값
+  final Map<String, ScheduleAddress> _addresses;
+
+  /// [appointmentId] 일정을 서버에서 가리키는 값. 이 DataSource의 일정이 아니면 null
+  ScheduleAddress? addressOf(Object? appointmentId) =>
+      _addresses[appointmentId];
 
   /// ScheduleRead를 Appointment로 변환
   Appointment _mapToAppointment(ScheduleRead schedule) {

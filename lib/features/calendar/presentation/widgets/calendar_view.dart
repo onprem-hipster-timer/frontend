@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/providers/calendar_providers.dart';
 import 'package:momeet/features/calendar/presentation/widgets/calendar_view_actions.dart';
 import 'package:momeet/features/calendar/presentation/widgets/calendar_view_view.dart';
@@ -16,7 +17,7 @@ class CalendarViewWidget extends ConsumerWidget {
   });
 
   /// 일정을 탭했을 때 콜백
-  final void Function(String scheduleId)? onScheduleTap;
+  final ValueChanged<ScheduleAddress>? onScheduleTap;
 
   /// 날짜를 길게 눌렀을 때 콜백 (새 일정 생성용)
   final void Function(DateTime date)? onDateLongPress;

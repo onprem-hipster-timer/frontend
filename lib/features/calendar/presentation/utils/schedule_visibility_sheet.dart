@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/providers/calendar_providers.dart';
 import 'package:momeet/features/calendar/presentation/providers/schedule_detail_providers.dart';
 import 'package:momeet/features/visibility/data/rest_resource_visibility.dart';
@@ -32,7 +33,9 @@ Future<void> showScheduleVisibilitySheet(
         : '${Terms.todo}의 마감으로 만든 일정이라 ${Terms.todo}의 제목·설명·태그·마감 시각도 '
               '함께 보입니다. ${Terms.todo} 자체는 따로 공유해야 보입니다.',
     onSaved: (container) async {
-      container.invalidate(scheduleDetailProvider(schedule.id));
+      container.invalidate(
+        scheduleDetailProvider(ScheduleAddress.of(schedule)),
+      );
       container.invalidate(currentSchedulesProvider);
     },
   );

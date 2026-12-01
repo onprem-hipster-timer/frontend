@@ -116,6 +116,7 @@ String _screenName(AppRoute route) => switch (route) {
   AppRoute.accountDeletion => '탈퇴 대기',
   AppRoute.calendar => '캘린더',
   AppRoute.scheduleDetail => '일정 상세',
+  AppRoute.scheduleOccurrenceDetail => '일정 상세',
   AppRoute.todo => Terms.todo,
   AppRoute.sharedTodos => '공유받은 ${Terms.todo}',
   AppRoute.todoGroupDetail => Terms.todoGroup,

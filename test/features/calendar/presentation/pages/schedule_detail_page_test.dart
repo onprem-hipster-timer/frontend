@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/core/providers/retry_policy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,9 +57,9 @@ void main() {
     Object? scheduleError,
   }) {
     return pumpApp(
-      const ScheduleDetailPage(scheduleId: testScheduleId),
+      ScheduleDetailPage(address: ScheduleAddress(testScheduleId)),
       overrides: [
-        scheduleDetailProvider(testScheduleId).overrideWith(
+        scheduleDetailProvider(ScheduleAddress(testScheduleId)).overrideWith(
           (ref) => scheduleError != null
               ? Future<ScheduleRead>.error(scheduleError)
               : Future.value(schedule ?? testSchedule),
@@ -288,8 +289,9 @@ void main() {
             routes: [
               GoRoute(
                 path: 'detail',
-                builder: (context, state) =>
-                    const ScheduleDetailPage(scheduleId: testScheduleId),
+                builder: (context, state) => ScheduleDetailPage(
+                  address: ScheduleAddress(testScheduleId),
+                ),
               ),
             ],
           ),
@@ -300,7 +302,7 @@ void main() {
           retry: appRetry,
           overrides: [
             scheduleDetailProvider(
-              testScheduleId,
+              ScheduleAddress(testScheduleId),
             ).overrideWith((ref) => Future.value(testSchedule)),
             scheduleTimersProvider(
               testScheduleId,

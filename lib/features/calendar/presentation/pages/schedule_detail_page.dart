@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:momeet/shared/api/rest/export.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/providers/schedule_detail_providers.dart';
 import 'package:momeet/features/calendar/presentation/providers/schedule_mutations.dart';
 import 'package:momeet/features/calendar/presentation/utils/linked_todo_navigation.dart';
@@ -19,9 +20,10 @@ import 'package:momeet/shared/ui/ui.dart';
 /// 일정 정보, 공유 설정, 타이머 이력, TODO 변환, 수정/삭제 기능을 제공합니다.
 /// 다른 사람이 공유한 일정은 공유한 사람과 일정 정보만 보인다.
 class ScheduleDetailPage extends ConsumerStatefulWidget {
-  final String scheduleId;
+  /// 보일 일정. 반복 일정의 회차는 원본 일정과 회차 시작 시각이다
+  final ScheduleAddress address;
 
-  const ScheduleDetailPage({super.key, required this.scheduleId});
+  const ScheduleDetailPage({super.key, required this.address});
 
   @override
   ConsumerState<ScheduleDetailPage> createState() => _ScheduleDetailPageState();
@@ -35,7 +37,7 @@ class _ScheduleDetailPageState extends ConsumerState<ScheduleDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final scheduleAsync = ref.watch(scheduleDetailProvider(widget.scheduleId));
+    final scheduleAsync = ref.watch(scheduleDetailProvider(widget.address));
     final isBusy =
         ref.watch(deleteScheduleMutation).isPending ||
         ref.watch(convertToTodoMutation).isPending ||
@@ -85,8 +87,7 @@ class _ScheduleDetailPageState extends ConsumerState<ScheduleDetailPage> {
         loading: () => const AppLoading(),
         error: (error, stack) => AppErrorState(
           title: '일정을 불러올 수 없습니다',
-          onRetry: () =>
-              ref.invalidate(scheduleDetailProvider(widget.scheduleId)),
+          onRetry: () => ref.invalidate(scheduleDetailProvider(widget.address)),
         ),
       ),
     );
@@ -103,9 +104,8 @@ class _ScheduleDetailPageState extends ConsumerState<ScheduleDetailPage> {
     try {
       await convertToTodoMutation.run(
         ref,
-        (tsx) => tsx
-            .get(scheduleMutationsProvider.notifier)
-            .convertToTodo(schedule.id),
+        (tsx) =>
+            tsx.get(scheduleMutationsProvider.notifier).convertToTodo(schedule),
       );
 
       if (context.mounted) {
@@ -114,7 +114,8 @@ class _ScheduleDetailPageState extends ConsumerState<ScheduleDetailPage> {
         final container = ProviderScope.containerOf(context, listen: false);
         showTodoConvertedNotice(
           context,
-          onShowTodo: () => goToTodoOfSchedule(container, router, schedule.id),
+          onShowTodo: () =>
+              goToTodoOfSchedule(container, router, widget.address),
         );
       }
     } catch (error) {
@@ -180,7 +181,7 @@ class _ScheduleDetailPageState extends ConsumerState<ScheduleDetailPage> {
           (tsx) => tsx
               .get(scheduleMutationsProvider.notifier)
               .deleteSchedule(
-                schedule.id,
+                widget.address,
                 sourceTodoPolicy: sourceTodoPolicy,
                 linkedTimerPolicy: linkedTimerPolicy,
               ),

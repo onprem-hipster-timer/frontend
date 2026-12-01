@@ -6,6 +6,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:layout_audit/layout_audit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/pages/calendar_page.dart';
 import 'package:momeet/features/calendar/presentation/pages/schedule_detail_page.dart';
 import 'package:momeet/features/calendar/presentation/providers/calendar_providers.dart';
@@ -140,7 +141,7 @@ void main() {
     build: (text) => wrapWithApp(
       overrides: [
         scheduleDetailProvider(
-          'schedule-0',
+          ScheduleAddress('schedule-0'),
         ).overrideWith((ref) async => schedules(text.value).first),
         scheduleTimersProvider('schedule-0').overrideWith(
           (ref) async => [
@@ -152,7 +153,7 @@ void main() {
           ],
         ),
       ],
-    )(const ScheduleDetailPage(scheduleId: 'schedule-0')),
+    )(ScheduleDetailPage(address: ScheduleAddress('schedule-0'))),
   );
 
   testLayoutAudit(
@@ -161,11 +162,11 @@ void main() {
     build: (text) => wrapWithApp(
       overrides: [
         scheduleDetailProvider(
-          'schedule-0',
+          ScheduleAddress('schedule-0'),
         ).overrideWith((ref) async => withShared(text.value).first),
         friendsNamed(text.value),
       ],
-    )(const ScheduleDetailPage(scheduleId: 'schedule-0')),
+    )(ScheduleDetailPage(address: ScheduleAddress('schedule-0'))),
   );
 
   testLayoutAudit(

@@ -19,7 +19,9 @@ import 'package:momeet/features/calendar/presentation/widgets/schedule_appointme
 import 'package:momeet/features/calendar/presentation/widgets/schedule_list_sheet.dart';
 import 'package:momeet/features/timer/presentation/providers/timer_providers.dart';
 import 'package:momeet/router.dart';
+import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
+import 'package:momeet/shared/providers/friend_providers.dart';
 
 import '../../helpers/fake_rest_clients.dart';
 import '../../helpers/kratos_mocks.dart';
@@ -70,6 +72,7 @@ void main() {
           schedulesApiProvider.overrideWithValue(schedules),
           calendarSettingsProvider.overrideWith(_November.new),
           currentHolidaysProvider.overrideWith((ref) async => const []),
+          friendsProvider.overrideWith((ref) async => const []),
           scheduleTimersProvider(
             'schedule-1',
           ).overrideWith((ref) async => const []),
@@ -192,6 +195,143 @@ void main() {
     await tapBack(tester);
 
     expectCalendar(router);
+  });
+
+  testWidgets('상세에서 일정을 지우면 그 일정의 id로 요청한다', (tester) async {
+    final router = await pumpApp(tester);
+    await openFromCalendar(tester, router);
+
+    await tapVisible(tester, find.widgetWithText(FilledButton, '삭제'));
+    await tapVisible(tester, find.widgetWithText(FilledButton, '삭제').last);
+
+    expect(schedules.calls, ['get:schedule-1', 'delete:schedule-1']);
+  }, variant: webLike);
+
+  group('반복 일정의 회차', () {
+    // 서버는 회차를 돌려줄 때마다 새 id를 붙이므로, 회차는 원본 일정 id와 회차 시작 시각으로만 다시 찾는다
+    final instanceStart = DateTime.utc(2026, 11, 18, 5);
+    final occurrence =
+        makeSchedule(
+          id: 'never-sent',
+          title: '주간 회의',
+          startTime: instanceStart,
+          endTime: instanceStart.add(const Duration(hours: 1)),
+        ).copyWith(
+          parentId: 'series-1',
+          instanceStart: instanceStart,
+          ownerId: 'me',
+        );
+    const occurrenceCall = 'series-1@2026-11-18T05:00:00.000Z';
+
+    /// 브라우저 주소의 일정 id와 회차 시작 시각
+    (String, DateTime) detailOf(GoRouter router) {
+      final segments = router.routeInformationProvider.value.uri.pathSegments;
+      expect(segments, hasLength(3));
+      expect(segments.first, 'schedule');
+      return (segments[1], DateTime.parse(segments[2]));
+    }
+
+    /// 달력에서 회차를 눌러 상세를 연다
+    Future<GoRouter> openOccurrence(
+      WidgetTester tester,
+      ScheduleRead occurrence,
+    ) async {
+      schedules = FakeSchedulesClient([occurrence]);
+      final router = await pumpApp(tester);
+      await tester.tap(find.byType(ScheduleAppointmentBlock));
+      await tester.pumpAndSettle();
+      return router;
+    }
+
+    testWidgets('달력에서 회차를 누르면 원본 일정과 회차 시작 시각으로 읽어 상세를 열고, 뒤로 가면 달력 주소다', (
+      tester,
+    ) async {
+      final router = await openOccurrence(tester, occurrence);
+
+      expect(find.byType(ScheduleDetailPage), findsOneWidget);
+      expect(find.text('주간 회의'), findsOneWidget);
+      expect(schedules.calls, ['get:$occurrenceCall']);
+      final (id, at) = detailOf(router);
+      expect(id, 'series-1');
+      expect(at, instanceStart);
+
+      await tapBack(tester);
+
+      expectCalendar(router);
+    }, variant: webLike);
+
+    testWidgets('회차 상세의 주소로 다시 열면 같은 회차를 읽는다', (tester) async {
+      final router = await openOccurrence(tester, occurrence);
+      final location = router.routeInformationProvider.value.uri.toString();
+      schedules.calls.clear();
+
+      tester.binding.platformDispatcher.defaultRouteNameTestValue = location;
+      addTearDown(
+        tester.binding.platformDispatcher.clearDefaultRouteNameTestValue,
+      );
+      // 새로 띄운 앱이 브라우저 주소로 처음 화면을 연다
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(tester);
+
+      expect(find.byType(ScheduleDetailPage), findsOneWidget);
+      expect(find.text('주간 회의'), findsOneWidget);
+      expect(schedules.calls, ['get:$occurrenceCall']);
+    }, variant: webLike);
+
+    for (final (name, location) in [
+      ('시차를 붙인 시각', '/schedule/series-1/2026-11-18T14%3A00%3A00%2B09%3A00'),
+      ('더하기를 인코딩하지 않은 시각', '/schedule/series-1/2026-11-18T14:00:00+09:00'),
+    ]) {
+      testWidgets('주소의 회차 시작 시각이 $name이어도 같은 회차를 읽는다', (tester) async {
+        schedules = FakeSchedulesClient([occurrence]);
+        tester.binding.platformDispatcher.defaultRouteNameTestValue = location;
+        addTearDown(
+          tester.binding.platformDispatcher.clearDefaultRouteNameTestValue,
+        );
+        await pumpApp(tester);
+
+        expect(find.text('주간 회의'), findsOneWidget);
+        expect(schedules.calls, ['get:$occurrenceCall']);
+      });
+    }
+
+    testWidgets('회차 상세에서 지우면 원본 일정과 회차 시작 시각으로 지우고 달력으로 돌아간다', (tester) async {
+      final router = await openOccurrence(tester, occurrence);
+
+      await tapVisible(tester, find.widgetWithText(FilledButton, '삭제'));
+      await tapVisible(tester, find.widgetWithText(FilledButton, '삭제').last);
+
+      expect(schedules.calls.last, 'delete:$occurrenceCall');
+      expect(schedules.schedules, isEmpty);
+      expectCalendar(router);
+    }, variant: webLike);
+
+    testWidgets('회차 상세에서 고치면 원본 일정과 회차 시작 시각으로 보낸다', (tester) async {
+      await openOccurrence(tester, occurrence);
+
+      await tapVisible(tester, find.widgetWithText(OutlinedButton, '수정'));
+      await tester.enterText(
+        find.widgetWithText(TextFormField, '주간 회의'),
+        '주간 회의 2',
+      );
+      await tapVisible(tester, find.text('수정').last);
+
+      expect(schedules.calls.last, 'patch:$occurrenceCall');
+      expect(schedules.updated.single.$2.title, '주간 회의 2');
+    }, variant: webLike);
+
+    testWidgets('공유받은 회차를 누르면 원본 일정과 회차 시작 시각으로 읽어 보기만 하는 상세를 연다', (
+      tester,
+    ) async {
+      await openOccurrence(
+        tester,
+        occurrence.copyWith(ownerId: 'friend-1', isShared: true),
+      );
+
+      expect(schedules.calls, ['get:$occurrenceCall']);
+      expect(find.text('공유받은 일정이라 보기만 할 수 있습니다'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, '삭제'), findsNothing);
+    }, variant: webLike);
   });
 }
 

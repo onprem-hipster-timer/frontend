@@ -16,6 +16,7 @@ import 'package:momeet/features/calendar/presentation/pages/calendar_page.dart'
     deferred as calendar;
 import 'package:momeet/features/calendar/presentation/pages/schedule_detail_page.dart'
     deferred as schedule_detail;
+import 'package:momeet/features/calendar/presentation/utils/schedule_detail_route.dart';
 import 'package:momeet/features/timer/presentation/pages/timer_page.dart'
     deferred as timer;
 import 'package:momeet/features/todo/todo.dart' deferred as todo;
@@ -241,19 +242,24 @@ final routerProvider = Provider<GoRouter>((ref) {
                   builder: (_) => calendar.CalendarPage(),
                 ),
                 routes: [
-                  GoRoute(
-                    path: 'schedule/:scheduleId',
-                    name: AppRoute.scheduleDetail.name,
-                    builder: (context, state) {
-                      final scheduleId = state.pathParameters['scheduleId']!;
-                      return DeferredWidget(
-                        loader: schedule_detail.loadLibrary,
-                        builder: (_) => schedule_detail.ScheduleDetailPage(
-                          scheduleId: scheduleId,
-                        ),
-                      );
-                    },
-                  ),
+                  for (final route in [
+                    AppRoute.scheduleDetail,
+                    AppRoute.scheduleOccurrenceDetail,
+                  ])
+                    GoRoute(
+                      // 달력(/) 아래의 상대 경로
+                      path: route.path.substring(1),
+                      name: route.name,
+                      builder: (context, state) {
+                        final address = scheduleAddressOf(state);
+                        return DeferredWidget(
+                          loader: schedule_detail.loadLibrary,
+                          builder: (_) => schedule_detail.ScheduleDetailPage(
+                            address: address,
+                          ),
+                        );
+                      },
+                    ),
                 ],
               ),
             ],

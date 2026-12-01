@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/pages/schedule_detail_page.dart';
 import 'package:momeet/features/calendar/presentation/providers/schedule_detail_providers.dart';
 import 'package:momeet/shared/api/rest/export.dart';
@@ -42,7 +43,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       pumpApp(
-        const ScheduleDetailPage(scheduleId: 'schedule-1'),
+        ScheduleDetailPage(address: ScheduleAddress('schedule-1')),
         overrides: [
           schedulesApiProvider.overrideWithValue(schedules),
           visibilityApiProvider.overrideWithValue(visibility),

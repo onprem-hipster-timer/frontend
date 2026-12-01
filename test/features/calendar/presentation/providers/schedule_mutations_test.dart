@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/providers/schedule_mutations.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
@@ -75,7 +76,7 @@ void main() {
         c,
         (tsx) => tsx
             .get(scheduleMutationsProvider.notifier)
-            .updateSchedule('s1', ScheduleUpdate(title: 's2')),
+            .updateSchedule(ScheduleAddress('s1'), ScheduleUpdate(title: 's2')),
       );
 
       verify(
@@ -100,8 +101,9 @@ void main() {
       final c = makeContainer();
       await deleteScheduleMutation.run(
         c,
-        (tsx) =>
-            tsx.get(scheduleMutationsProvider.notifier).deleteSchedule('s1'),
+        (tsx) => tsx
+            .get(scheduleMutationsProvider.notifier)
+            .deleteSchedule(ScheduleAddress('s1')),
       );
 
       verify(
@@ -128,7 +130,7 @@ void main() {
       await c
           .read(scheduleMutationsProvider.notifier)
           .deleteSchedule(
-            's1',
+            ScheduleAddress('s1'),
             sourceTodoPolicy: SourceTodoPolicy.keepDeadline,
           );
 
@@ -156,7 +158,10 @@ void main() {
       final c = makeContainer();
       await c
           .read(scheduleMutationsProvider.notifier)
-          .deleteSchedule('s1', linkedTimerPolicy: LinkedTimerPolicy.unlink);
+          .deleteSchedule(
+            ScheduleAddress('s1'),
+            linkedTimerPolicy: LinkedTimerPolicy.unlink,
+          );
 
       verify(
         () => api.deleteScheduleV1SchedulesScheduleIdDelete(
@@ -180,8 +185,9 @@ void main() {
       final c = makeContainer();
       await convertToTodoMutation.run(
         c,
-        (tsx) =>
-            tsx.get(scheduleMutationsProvider.notifier).convertToTodo('s1'),
+        (tsx) => tsx
+            .get(scheduleMutationsProvider.notifier)
+            .convertToTodo(makeSchedule(id: 's1')),
       );
 
       verify(
@@ -203,7 +209,7 @@ void main() {
 
       final c = makeContainer();
       await notifier(c).moveSchedule(
-        's1',
+        ScheduleAddress('s1'),
         newStartTime: DateTime.utc(2026, 1, 2, 9),
         newEndTime: DateTime.utc(2026, 1, 2, 10),
       );
@@ -234,8 +240,9 @@ void main() {
 
       await deleteScheduleMutation.run(
         c,
-        (tsx) =>
-            tsx.get(scheduleMutationsProvider.notifier).deleteSchedule('s1'),
+        (tsx) => tsx
+            .get(scheduleMutationsProvider.notifier)
+            .deleteSchedule(ScheduleAddress('s1')),
       );
 
       expect(c.read(deleteScheduleMutation).isSuccess, isTrue);
@@ -257,8 +264,9 @@ void main() {
       await expectLater(
         deleteScheduleMutation.run(
           c,
-          (tsx) =>
-              tsx.get(scheduleMutationsProvider.notifier).deleteSchedule('s1'),
+          (tsx) => tsx
+              .get(scheduleMutationsProvider.notifier)
+              .deleteSchedule(ScheduleAddress('s1')),
         ),
         throwsA(
           predicate((Object? e) => e.toString().contains('delete-failed')),

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/shared/ui/ui.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/providers/calendar_providers.dart';
 import 'package:momeet/features/calendar/presentation/providers/holiday_provider.dart';
 import 'package:momeet/features/calendar/presentation/utils/schedule_formatters.dart'
@@ -64,13 +65,14 @@ void moveDraggedSchedule(
   final droppingTime = details.droppingTime;
   if (appointment == null || id == null || droppingTime == null) return;
   if (_keepShared(context, ref, id)) return;
+  final address = _addressOf(ref, id);
   final duration = appointment.endTime.difference(appointment.startTime);
   updateScheduleMutation.run(
     ref,
     (tsx) => tsx
         .get(scheduleMutationsProvider.notifier)
         .moveSchedule(
-          id,
+          address,
           newStartTime: droppingTime,
           newEndTime: droppingTime.add(duration),
         ),
@@ -89,17 +91,23 @@ void resizeSchedule(
   final id = appointment?.id as String?;
   if (id == null) return;
   if (_keepShared(context, ref, id)) return;
+  final address = _addressOf(ref, id);
   updateScheduleMutation.run(
     ref,
     (tsx) => tsx
         .get(scheduleMutationsProvider.notifier)
         .resizeSchedule(
-          id,
+          address,
           newStartTime: details.startTime,
           newEndTime: details.endTime!,
         ),
   );
 }
+
+/// 달력의 일정 [id]를 서버에서 가리키는 값. 반복 일정의 회차면 원본 일정과 회차 시작 시각이다
+ScheduleAddress _addressOf(WidgetRef ref, String id) =>
+    ref.read(scheduleOnlyDataSourceProvider).value?.addressOf(id) ??
+    ScheduleAddress(id);
 
 /// [id]가 공유받은 일정이면 달력이 옮겨 그린 것을 받은 그대로 다시 그리고 알린다. 공유받은 일정이면 true
 bool _keepShared(BuildContext context, WidgetRef ref, String id) {

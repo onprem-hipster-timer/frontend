@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/core/providers/shared_preferences_provider.dart';
 import 'package:momeet/features/calendar/presentation/pages/calendar_page.dart';
 import 'package:momeet/features/calendar/presentation/pages/schedule_detail_page.dart';
@@ -223,6 +224,40 @@ void main() {
       expect(schedules.updated.single.$1, 'mine-1');
       expect(find.text('공유받은 일정은 옮기거나 길이를 바꿀 수 없습니다'), findsNothing);
     });
+
+    testWidgets('반복 일정의 회차를 끌어 옮기면 원본 일정과 회차 시작 시각으로 보낸다', (tester) async {
+      final instanceStart = DateTime(2026, 11, 9, 16).toUtc();
+      schedules.schedules.add(
+        makeSchedule(
+          id: 'never-sent',
+          title: '주간 회의',
+          startTime: instanceStart,
+          endTime: instanceStart.add(const Duration(hours: 1)),
+        ).copyWith(parentId: 'series-1', instanceStart: instanceStart),
+      );
+      final container = await pumpCalendar(tester);
+      final source = await container.read(
+        scheduleOnlyDataSourceProvider.future,
+      );
+      // 회차는 받을 때마다 id가 바뀌므로 제목으로 찾는다
+      final appointment = source.appointments!.cast<Appointment>().firstWhere(
+        (appointment) => appointment.subject == '주간 회의',
+      );
+      final moved = appointment.startTime.add(const Duration(hours: 1));
+
+      moveDraggedSchedule(
+        tester.element(find.byType(CalendarViewWidget)),
+        tester.state<ConsumerState>(find.byType(CalendarViewWidget)).ref,
+        AppointmentDragEndDetails(appointment, null, null, moved),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        schedules.calls.single,
+        'patch:series-1@${instanceStart.toIso8601String()}',
+      );
+      expect(schedules.updated.single.$2.startTime, moved.toUtc());
+    });
   });
 
   testWidgets('그날 일정 목록에서 공유받은 일정은 공유한 사람을 보인다', (tester) async {
@@ -259,7 +294,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         pumpApp(
-          const ScheduleDetailPage(scheduleId: 'shared-1'),
+          ScheduleDetailPage(address: ScheduleAddress('shared-1')),
           overrides: [
             schedulesApiProvider.overrideWithValue(schedules),
             friendsProvider.overrideWith((ref) async => friendList ?? friends),

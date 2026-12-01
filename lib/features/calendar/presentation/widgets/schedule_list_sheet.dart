@@ -3,10 +3,11 @@ import 'package:momeet/shared/ui/ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:momeet/core/utils/color_utils.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
+import 'package:momeet/features/calendar/presentation/utils/schedule_detail_route.dart';
 import 'package:momeet/features/visibility/presentation/widgets/shared_by_text.dart';
 import 'package:momeet/features/calendar/presentation/utils/schedule_formatters.dart'
     as fmt;
-import 'package:momeet/router.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 
 /// 특정 날짜의 일정 목록을 표시하는 바텀시트
@@ -159,10 +160,7 @@ class _ScheduleTile extends StatelessWidget {
         Navigator.of(context).pop();
         final onTap = this.onTap;
         if (onTap != null) return onTap(schedule);
-        context.goNamed(
-          AppRoute.scheduleDetail.name,
-          pathParameters: {'scheduleId': schedule.id},
-        );
+        goToScheduleDetail(GoRouter.of(context), ScheduleAddress.of(schedule));
       },
     );
   }

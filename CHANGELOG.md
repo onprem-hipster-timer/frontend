@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Visibility
 - 공유 설정이 없는 범위는 타이머·일정·할 일 모두 '나만 보기'로 부른다. 공유 설정 시트의 이 선택지에는 설명을 두지 않는다
 
+### Fixed
+
+#### Calendar
+- 반복 일정의 회차(내 것과 공유받은 것)는 원본 일정 id와 회차 시작 시각(`instance_start`)으로 열고, 고치고, 끌어 옮기고, 지운다. 회차의 상세 주소는 `/schedule/<원본 일정 id>/<회차 시작 시각(UTC ISO 8601)>`이라 다시 열어도 같은 회차를 읽는다
+
 ---
 
 ## [v2026.11.26-36c99da0] - 2026-11-26

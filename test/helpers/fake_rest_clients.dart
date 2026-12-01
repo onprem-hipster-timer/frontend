@@ -475,8 +475,40 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
   /// 목록 조회마다 받은 `scope`.
   final readScopes = <ResourceScope?>[];
 
+  /// 일정 하나에 보낸 요청. `get:s-1`, 반복 일정의 회차면 `delete:series-1@2026-11-18T01:00:00.000Z`처럼
+  /// 원본 일정 id와 회차 시작 시각(UTC)이다
+  final calls = <String>[];
+
+  /// 회차에 붙여 준 id의 수
+  var _issued = 0;
+
   void _failWrite() {
     if (writeError != null) throw writeError!;
+  }
+
+  void _call(String method, String scheduleId, DateTime? instanceStart) =>
+      calls.add(
+        instanceStart == null
+            ? '$method:$scheduleId'
+            : '$method:$scheduleId@${instanceStart.toUtc().toIso8601String()}',
+      );
+
+  /// 서버처럼 반복 일정의 회차(`parentId`가 있는 일정)는 돌려줄 때마다 새 id를 붙인다
+  ScheduleRead _issue(ScheduleRead schedule) => schedule.parentId == null
+      ? schedule
+      : schedule.copyWith(id: 'occurrence-${++_issued}');
+
+  /// [scheduleId] 일정의 자리. [instanceStart]가 있으면 [scheduleId]를 원본으로 둔 그 회차다. 없으면 404
+  int _indexOf(String scheduleId, DateTime? instanceStart) {
+    final index = instanceStart == null
+        ? schedules.indexWhere((s) => s.id == scheduleId)
+        : schedules.indexWhere(
+            (s) =>
+                s.parentId == scheduleId &&
+                (s.instanceStart?.isAtSameMomentAs(instanceStart) ?? false),
+          );
+    if (index < 0) throw httpError('/v1/schedules/$scheduleId', 404);
+    return index;
   }
 
   @override
@@ -493,7 +525,7 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
     if (readError != null) throw readError!;
     return [
       for (final schedule in schedules)
-        if (_inScope(scope, schedule.isShared)) schedule,
+        if (_inScope(scope, schedule.isShared)) _issue(schedule),
     ];
   }
 
@@ -504,8 +536,9 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
     String? timezone,
     RequestOptions? options,
   }) async {
+    _call('get', scheduleId, instanceStart);
     if (readError != null) throw readError!;
-    return schedules.firstWhere((s) => s.id == scheduleId);
+    return _issue(schedules[_indexOf(scheduleId, instanceStart)]);
   }
 
   @override
@@ -537,9 +570,10 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
     String? timezone,
     RequestOptions? options,
   }) async {
+    _call('patch', scheduleId, instanceStart);
     _failWrite();
     updated.add((scheduleId, body, options));
-    final index = schedules.indexWhere((s) => s.id == scheduleId);
+    final index = _indexOf(scheduleId, instanceStart);
     final old = schedules[index];
     final next = old.copyWith(
       title: body.title ?? old.title,
@@ -547,7 +581,7 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
       endTime: body.endTime ?? old.endTime,
     );
     schedules[index] = next;
-    return next;
+    return _issue(next);
   }
 
   @override
@@ -558,9 +592,10 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
     LinkedTimerPolicy? linkedTimerPolicy,
     RequestOptions? options,
   }) async {
+    _call('delete', scheduleId, instanceStart);
     _failWrite();
     deleted.add((scheduleId, sourceTodoPolicy, linkedTimerPolicy));
-    schedules.removeWhere((s) => s.id == scheduleId);
+    schedules.removeAt(_indexOf(scheduleId, instanceStart));
   }
 
   @override

@@ -4,10 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:momeet/core/network/explicit_null_interceptor.dart';
 import 'package:momeet/shared/api/rest/export.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/providers/schedule_mutations.dart';
+import 'package:momeet/features/calendar/presentation/utils/schedule_detail_route.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_form_sheet_view.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_time_range_fields.dart';
-import 'package:momeet/router.dart';
 
 /// 일정 생성/수정을 위한 Modal Bottom Sheet 위젯. 칸은 [ScheduleFormSheetView]
 ///
@@ -83,7 +84,7 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
           (tsx) => tsx
               .get(scheduleMutationsProvider.notifier)
               .updateSchedule(
-                widget.existingSchedule!.id,
+                ScheduleAddress.of(widget.existingSchedule!),
                 scheduleUpdate,
                 options: description.isEmpty
                     ? explicitNulls(['description'])
@@ -122,10 +123,8 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
             '일정이 생성되었습니다',
             kind: AppNoticeKind.success,
             actionLabel: '일정 보기',
-            onAction: () => router.goNamed(
-              AppRoute.scheduleDetail.name,
-              pathParameters: {'scheduleId': created.id},
-            ),
+            onAction: () =>
+                goToScheduleDetail(router, ScheduleAddress(created.id)),
           );
         }
       }
