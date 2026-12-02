@@ -1,13 +1,9 @@
 <script lang="ts">
+  import type { FaqItem } from '#lib/landing/json-ld.js';
   import CardSection from './CardSection.svelte';
 
-  type Item = {
-    question: string;
-    answer: string;
-  };
-
   type Props = {
-    items: Item[];
+    items: FaqItem[];
   };
 
   let { items }: Props = $props();

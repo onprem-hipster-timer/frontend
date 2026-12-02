@@ -47,6 +47,20 @@ describe.each(pages)('$path', ({ page, primaryHref, sections }) => {
     expect(found).toEqual(sections);
   });
 
+  test('그린 본문의 자주 묻는 질문과 구조화 데이터의 질문이 같은 순서로 같다', () => {
+    const match = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(head);
+
+    const graph: { '@type': string; mainEntity?: { name: string }[] }[] =
+      JSON.parse(match?.[1] ?? '')['@graph'] ?? [];
+
+    const structured =
+      graph.find((node) => node['@type'] === 'FAQPage')?.mainEntity?.map((q) => q.name) ?? [];
+
+    const visible = [...body.matchAll(/<dt>([^<]*)<\/dt>/g)].map((m) => m[1]);
+
+    expect(structured).toEqual(visible);
+  });
+
   test.runIf(primaryHref !== null)('첫 화면의 주 동작은 정한 주소로 간다', () => {
     const hero = body.slice(body.indexOf('<section class="hero'));
     const primary = /<a href="([^"]*)" class="btn-primary/.exec(hero);

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { jsonLdScript } from '#lib/landing/json-ld.js';
+  import { faqPage, jsonLdScript, type FaqItem } from '#lib/landing/json-ld.js';
   import CardSection from '#lib/components/CardSection.svelte';
   import ConsentBanner from '#lib/components/ConsentBanner.svelte';
   import CtaBand from '#lib/components/CtaBand.svelte';
@@ -10,6 +10,28 @@
   import SiteFooter from '#lib/components/SiteFooter.svelte';
   import SiteNav from '#lib/components/SiteNav.svelte';
   import '#lib/landing/meet.css';
+
+  const faq: FaqItem[] = [
+    {
+      question: '가입해야 쓸 수 있나요?',
+      answer:
+        '가입하지 않아도 체험하기에서 할 일로 타이머를 시작해 볼 수 있습니다. 집중한 시간을 남기려면 무료로 가입합니다.'
+    },
+    {
+      question: '다른 타이머와 무엇이 다른가요?',
+      answer:
+        '타이머가 할 일에 붙어 있습니다. 무엇에 얼마나 집중했는지 할 일마다 쌓여 보이고, 달력의 시험 일정을 할 일로 바꿔 바로 시작합니다.'
+    },
+    {
+      question: '뽀모도로처럼 쓸 수 있나요?',
+      answer: '네. 25분 집중하고 5분 쉬는 흐름으로 쓰고, 시간은 원하는 대로 바꿉니다.'
+    },
+    {
+      question: '휴대폰에서도 되나요?',
+      answer:
+        '네. 앱을 설치하지 않고 브라우저에서 씁니다. 컴퓨터에서 시작한 타이머가 휴대폰에서도 실시간으로 같이 흐릅니다.'
+    }
+  ];
 
   const jsonLd = `
   {
@@ -28,44 +50,7 @@
         },
         "inLanguage": "ko"
       },
-      {
-        "@type": "FAQPage",
-        "url": "https://mo.momeet.date/timer",
-        "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "가입해야 쓸 수 있나요?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "가입하지 않아도 체험하기에서 할 일로 타이머를 시작해 볼 수 있습니다. 집중한 시간을 남기려면 무료로 가입합니다."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "다른 타이머와 무엇이 다른가요?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "타이머가 할 일에 붙어 있습니다. 무엇에 얼마나 집중했는지 할 일마다 쌓여 보이고, 달력의 시험 일정을 할 일로 바꿔 바로 시작합니다."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "뽀모도로처럼 쓸 수 있나요?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "네. 25분 집중하고 5분 쉬는 흐름으로 쓰고, 시간은 원하는 대로 바꿉니다."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "휴대폰에서도 되나요?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "네. 앱을 설치하지 않고 브라우저에서 씁니다. 컴퓨터에서 시작한 타이머가 휴대폰에서도 실시간으로 같이 흐릅니다."
-            }
-          }
-        ]
-      }
+      ${JSON.stringify(faqPage('https://mo.momeet.date/timer', faq))}
     ]
   }
   `;
@@ -163,29 +148,7 @@
     </div>
   </CardSection>
 
-  <FaqSection
-    items={[
-      {
-        question: '가입해야 쓸 수 있나요?',
-        answer:
-          '가입하지 않아도 체험하기에서 할 일로 타이머를 시작해 볼 수 있습니다. 집중한 시간을 남기려면 무료로 가입합니다.'
-      },
-      {
-        question: '다른 타이머와 무엇이 다른가요?',
-        answer:
-          '타이머가 할 일에 붙어 있습니다. 무엇에 얼마나 집중했는지 할 일마다 쌓여 보이고, 달력의 시험 일정을 할 일로 바꿔 바로 시작합니다.'
-      },
-      {
-        question: '뽀모도로처럼 쓸 수 있나요?',
-        answer: '네. 25분 집중하고 5분 쉬는 흐름으로 쓰고, 시간은 원하는 대로 바꿉니다.'
-      },
-      {
-        question: '휴대폰에서도 되나요?',
-        answer:
-          '네. 앱을 설치하지 않고 브라우저에서 씁니다. 컴퓨터에서 시작한 타이머가 휴대폰에서도 실시간으로 같이 흐릅니다.'
-      }
-    ]}
-  />
+  <FaqSection items={faq} />
 
   <CtaBand title="가입 없이 먼저 써 보세요" mascot>
     {#snippet text()}체험하기에서 할 일로 타이머를 시작해 봅니다.{/snippet}

@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 약관·방침·보호 조치 안내 페이지는 마크다운 변환(`marked`)과 HTML 정리(`DOMPurify`)를 CDN 대신 사이트 빌드에 담는다
 - `sitemap.xml`은 사이트 빌드가 빌드한 페이지에서 만든다(`svelte-sitemap`). 약관·방침·보호 조치 안내가 목록에 들어가고 계정 화면은 빠진다
 - 랜딩·모임 소개·타이머 안내의 본문을 섹션 컴포넌트(`PageHero`, `HowItWorks`, `CardSection`, `FeatureCard`, `FaqSection`, `CtaBand`)로 만든다. 문구와 섹션 순서는 그대로이고, 같은 섹션은 페이지마다 같은 모양이다. 카드와 단계가 스크롤하면 나타나는 것은 랜딩에서만이다. 랜딩도 본문을 `main`으로 묶는다
+- 모임 소개·타이머 안내의 자주 묻는 질문은 페이지에 한 번 적은 목록으로 본문(`FaqSection`)과 구조화 데이터(`FAQPage`)를 함께 만든다
 
 ---
 
