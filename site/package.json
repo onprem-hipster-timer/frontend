@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build && node --test tools/build-output.test.ts",
+    "build": "vite build && node tools/account-start.ts && node --test tools/build-output.test.ts",
     "preview": "vite preview",
     "prepare": "(svelte-kit sync && pnpm api:gen) || echo ''",
     "check": "svelte-kit sync && pnpm api:gen && svelte-check --tsconfig ./tsconfig.json",

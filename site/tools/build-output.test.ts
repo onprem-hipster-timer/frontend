@@ -1,48 +1,94 @@
-// 빌드한 페이지(build/)를 확인한다. pnpm build가 빌드 뒤에 실행한다.
+// 빌드한 페이지(build/)와 그 응답 헤더(../vercel.json)를 확인한다. pnpm build가 빌드 뒤에 실행한다.
 //
 //   node --test tools/build-output.test.ts
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { variables } from '../src/env.ts';
 
 const build = path.resolve(import.meta.dirname, '../build');
 
-const accountPages = readdirSync(path.join(build, 'account')).map((file) => `account/${file}`);
+const accountPages = readdirSync(path.join(build, 'account')).filter((file) =>
+  file.endsWith('.html')
+);
 
 const otherPages = readdirSync(build).filter((file) => file.endsWith('.html'));
 
-const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]*)"/;
-
 const noindex = '<meta name="robots" content="noindex"';
+
+// SvelteKit이 페이지가 뜬 뒤 붙이는 화면 읽기 프로그램용 알림 영역(@sveltejs/kit의 runtime/components/root.svelte)의 style
+const announcerStyle =
+  'position: absolute; left: 0; top: 0; clip: rect(0 0 0 0); clip-path: inset(50%); overflow: hidden; white-space: nowrap; width: 1px; height: 1px';
+
+type Route = { src?: string; headers?: Record<string, string> };
+
+const routes: Route[] = JSON.parse(
+  readFileSync(path.resolve(import.meta.dirname, '../../vercel.json'), 'utf8')
+).routes;
+
+const cspRoutes = routes.filter((route) => route.headers?.['Content-Security-Policy']);
+
+const policy = cspRoutes[0]?.headers?.['Content-Security-Policy'] ?? '';
+
+// Vercel은 src를 주소 전체에 맞춰 본다
+function matches(route: Route, pathname: string): boolean {
+  return new RegExp(`^${route.src}$`).test(pathname);
+}
+
+function directive(name: string): string[] {
+  const found = policy
+    .split(';')
+    .map((part) => part.trim().split(/\s+/))
+    .find(([key]) => key === name);
+
+  return found?.slice(1) ?? [];
+}
 
 function read(page: string): string {
   return readFileSync(path.join(build, page), 'utf8');
 }
 
+function sha256(text: string): string {
+  return `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
+}
+
+async function configured(name: keyof typeof variables): Promise<string> {
+  const result = await variables[name].schema['~standard'].validate(process.env[name]);
+
+  assert.ok('value' in result);
+
+  return String(result.value);
+}
+
 describe('계정 화면', () => {
   it('일곱 화면을 모두 만든다', () => {
-    assert.deepEqual(accountPages.toSorted(), [
-      'account/consent.html',
-      'account/error.html',
-      'account/login.html',
-      'account/recovery.html',
-      'account/registration.html',
-      'account/settings.html',
-      'account/verification.html'
-    ]);
+    assert.deepEqual(
+      accountPages.toSorted(),
+      [
+        'consent.html',
+        'error.html',
+        'login.html',
+        'registration.html',
+        'recovery.html',
+        'settings.html',
+        'verification.html'
+      ].toSorted()
+    );
   });
 
   for (const page of accountPages) {
-    it(`${page}에는 Content-Security-Policy와 noindex가 있다`, () => {
-      const html = read(page);
+    it(`account/${page}에는 인라인 스크립트가 없고 시작 스크립트 파일과 noindex가 있다`, () => {
+      const html = read(`account/${page}`);
 
-      const policy = csp.exec(html)?.[1] ?? '';
+      const name = path.basename(page, '.html');
 
-      assert.match(policy, /default-src 'none'/);
-      assert.match(policy, /connect-src https?:\/\/[^;]+;/);
-      assert.doesNotMatch(policy, /unsafe-inline/);
+      assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)[^>]*>/);
+      assert.ok(html.includes(`<script src="/account/${name}.start.js"></script>`));
+      assert.ok(existsSync(path.join(build, 'account', `${name}.start.js`)));
       assert.ok(html.includes(noindex));
+      assert.doesNotMatch(html, /http-equiv="Content-Security-Policy"/);
     });
   }
 });
@@ -53,11 +99,61 @@ describe('계정 화면이 아닌 페이지', () => {
   });
 
   for (const page of otherPages) {
-    it(`${page}에는 Content-Security-Policy와 noindex가 없다`, () => {
+    it(`${page}에는 noindex와 시작 스크립트 파일이 없다`, () => {
       const html = read(page);
 
-      assert.doesNotMatch(html, csp);
       assert.ok(!html.includes(noindex));
+      assert.ok(!html.includes('.start.js'));
+      assert.doesNotMatch(html, /http-equiv="Content-Security-Policy"/);
     });
   }
+});
+
+describe('계정 화면의 Content-Security-Policy 헤더(vercel.json)', () => {
+  it('정책을 붙이는 규칙은 하나다', () => {
+    assert.equal(cspRoutes.length, 1);
+  });
+
+  it('계정 화면과 그 시작 스크립트에만 붙는다', () => {
+    const [route] = cspRoutes;
+
+    for (const page of accountPages) {
+      const name = path.basename(page, '.html');
+
+      assert.ok(matches(route, `/account/${name}`));
+      assert.ok(matches(route, `/account/${name}.start.js`));
+    }
+
+    for (const pathname of ['/', '/demo', '/meet', '/privacy', '/accounting', '/x/account/login']) {
+      assert.ok(!matches(route, pathname), pathname);
+    }
+  });
+
+  it('스크립트는 이 사이트의 파일만 허용한다', () => {
+    assert.deepEqual(directive('default-src'), ["'none'"]);
+    assert.deepEqual(directive('script-src'), ["'self'"]);
+    assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/);
+  });
+
+  it('인라인 style 속성은 계정 화면에 있는 것과 SvelteKit의 알림 영역 것만 해시로 허용한다', () => {
+    const styles = new Set<string>();
+
+    for (const page of accountPages) {
+      for (const [, style] of read(`account/${page}`).matchAll(/\sstyle="([^"]*)"/g)) {
+        styles.add(sha256(style));
+      }
+    }
+
+    styles.add(sha256(announcerStyle));
+
+    assert.deepEqual(directive('style-src'), ["'self'", "'unsafe-hashes'", ...styles]);
+  });
+
+  it('요청은 빌드한 계정 화면이 쓰는 auth 주소로만 보낸다', async () => {
+    assert.deepEqual(directive('connect-src'), [await configured('AUTH_PUBLIC_URL')]);
+  });
+
+  it('다른 사이트의 프레임 안에 표시되지 않는다', () => {
+    assert.deepEqual(directive('frame-ancestors'), ["'none'"]);
+  });
 });

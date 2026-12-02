@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AUTH_PUBLIC_URL } from '$app/env/public';
 import type { AuthBody, AuthResponse, Flow } from './auth';
 import {
   afterLogin,
@@ -141,7 +142,7 @@ describe('submitVerification', () => {
     const result = await submitVerification(fetcher, flow, { method: 'code', code: '123456' });
 
     expect(result.body.state).toBe('passed_challenge');
-    expect(urls[1]).toBe('http://localhost:8080/identity/self-service/verification/flows?id=v1');
+    expect(urls[1]).toBe(`${AUTH_PUBLIC_URL}/identity/self-service/verification/flows?id=v1`);
   });
 
   it('404가 아니면 제출 응답을 그대로 돌려준다', async () => {

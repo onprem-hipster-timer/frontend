@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AUTH_PUBLIC_URL } from '$app/env/public';
 import {
   accountHref,
   call,
@@ -31,7 +32,7 @@ function server(...answers: Array<[number, AuthBody]>): Server {
 const loginFlow: Flow = {
   id: 'flow-1',
   ui: {
-    action: 'http://localhost:8080/identity/self-service/login?flow=flow-1',
+    action: `${AUTH_PUBLIC_URL}/identity/self-service/login?flow=flow-1`,
     nodes: [{ attributes: { name: 'csrf_token', value: 'csrf-1' }, messages: [] }]
   }
 };
@@ -40,7 +41,7 @@ describe('call', () => {
   it('auth에 쿠키를 함께 보내고 JSON을 받겠다고 알린다', async () => {
     const { fetcher, sent } = server([200, {}]);
 
-    await call(fetcher, 'http://localhost:8080/x');
+    await call(fetcher, `${AUTH_PUBLIC_URL}/x`);
 
     expect(sent[0].init?.credentials).toBe('include');
     expect(sent[0].init?.headers).toEqual({ Accept: 'application/json' });
@@ -51,7 +52,7 @@ describe('call', () => {
       throw new TypeError('Failed to fetch');
     };
 
-    const res = await call(offline, 'http://localhost:8080/x');
+    const res = await call(offline, `${AUTH_PUBLIC_URL}/x`);
 
     expect(res).toEqual({ status: 0, body: {}, retryAfter: null });
   });
@@ -60,7 +61,7 @@ describe('call', () => {
     const html: typeof fetch = async () =>
       new Response('<html>', { status: 502, headers: { 'Retry-After': '5' } });
 
-    const res = await call(html, 'http://localhost:8080/x');
+    const res = await call(html, `${AUTH_PUBLIC_URL}/x`);
 
     expect(res).toEqual({ status: 502, body: {}, retryAfter: '5' });
   });
@@ -74,7 +75,7 @@ describe('loadFlow', () => {
 
     expect(res.body.id).toBe('flow-1');
     expect(sent.map((s) => s.url)).toEqual([
-      'http://localhost:8080/identity/self-service/verification/flows?id=flow-1'
+      `${AUTH_PUBLIC_URL}/identity/self-service/verification/flows?id=flow-1`
     ]);
   });
 
@@ -86,7 +87,7 @@ describe('loadFlow', () => {
 
     await loadFlow(fetcher, 'settings', 'old');
 
-    expect(sent[1].url).toBe('http://localhost:8080/identity/self-service/settings/browser');
+    expect(sent[1].url).toBe(`${AUTH_PUBLIC_URL}/identity/self-service/settings/browser`);
   });
 
   it('flow가 없으면 바로 새 플로우를 만들고, 값이 있는 매개변수만 붙인다', async () => {
@@ -95,7 +96,7 @@ describe('loadFlow', () => {
     await loadFlow(fetcher, 'login', null, { refresh: 'true', login_challenge: null });
 
     expect(sent.map((s) => s.url)).toEqual([
-      'http://localhost:8080/identity/self-service/login/browser?refresh=true'
+      `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true`
     ]);
   });
 
@@ -132,15 +133,15 @@ describe('submitFlow', () => {
 describe('logout', () => {
   it('logout_url을 받아 그 주소로 세션을 끝낸다', async () => {
     const { fetcher, sent } = server(
-      [200, { logout_url: 'http://localhost:8080/identity/self-service/logout?token=t' }],
+      [200, { logout_url: `${AUTH_PUBLIC_URL}/identity/self-service/logout?token=t` }],
       [204, {}]
     );
 
     await logout(fetcher);
 
     expect(sent.map((s) => s.url)).toEqual([
-      'http://localhost:8080/identity/self-service/logout/browser',
-      'http://localhost:8080/identity/self-service/logout?token=t'
+      `${AUTH_PUBLIC_URL}/identity/self-service/logout/browser`,
+      `${AUTH_PUBLIC_URL}/identity/self-service/logout?token=t`
     ]);
   });
 

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { AUTH_PUBLIC_URL } from '$app/env/public';
 import ConsentPage from '../../routes/account/consent/+page.svelte';
 import ErrorPage from '../../routes/account/error/+page.svelte';
 import LoginPage from '../../routes/account/login/+page.svelte';
@@ -49,7 +50,7 @@ function flow(id: string, nodes: Flow['ui']['nodes'] = [], state?: string): Flow
     id,
     state,
     ui: {
-      action: `http://localhost:8080/identity/self-service/submit?flow=${id}`,
+      action: `${AUTH_PUBLIC_URL}/identity/self-service/submit?flow=${id}`,
       messages: [],
       nodes: [{ attributes: { name: 'csrf_token', value: `csrf-${id}` }, messages: [] }, ...nodes]
     }
@@ -80,7 +81,7 @@ describe('로그인 화면', () => {
 
     await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
     expect(sent[0].url).toBe(
-      'http://localhost:8080/identity/self-service/login/browser?refresh=true&login_challenge=ch-1'
+      `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&login_challenge=ch-1`
     );
   });
 
@@ -92,7 +93,7 @@ describe('로그인 화면', () => {
 
     await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
     expect(sent.map((s) => s.url)).toEqual([
-      'http://localhost:8080/identity/self-service/login/flows?id=l9'
+      `${AUTH_PUBLIC_URL}/identity/self-service/login/flows?id=l9`
     ]);
   });
 
@@ -269,7 +270,7 @@ describe('회원가입 화면', () => {
         [
           {
             status: 200,
-            body: { logout_url: 'http://localhost:8080/identity/self-service/logout?token=t' }
+            body: { logout_url: `${AUTH_PUBLIC_URL}/identity/self-service/logout?token=t` }
           }
         ]
       ],
@@ -283,7 +284,7 @@ describe('회원가입 화면', () => {
 
     await expect.element(screen.getByLabelText('이메일')).toBeVisible();
     expect(sent.map((s) => s.url)).toContain(
-      'http://localhost:8080/identity/self-service/logout?token=t'
+      `${AUTH_PUBLIC_URL}/identity/self-service/logout?token=t`
     );
   });
 
@@ -490,7 +491,7 @@ describe('클라이언트 승인 화면', () => {
 
     await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
     expect(sent.map((s) => s.method)).toEqual(['GET']);
-    expect(sent[0].url).toBe('http://localhost:8080/consent/request?consent_challenge=cc-1');
+    expect(sent[0].url).toBe(`${AUTH_PUBLIC_URL}/consent/request?consent_challenge=cc-1`);
   });
 
   it('클라이언트 이름이 없으면 client_id를 보인다', async () => {

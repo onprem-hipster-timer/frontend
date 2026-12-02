@@ -37,21 +37,18 @@ auth(Kratos, Hydra)가 로그인 중에 브라우저를 보내는 화면이다. 
 
 - 화면은 `src/lib/components/*Screen.svelte`, auth 요청과 응답 처리는 `src/lib/account/`에 있다.
 - auth의 `CORS_ALLOWED_ORIGINS`에 이 사이트의 출처를 넣는다.
-- 빌드한 계정 화면에는 `Content-Security-Policy`가 `<meta>`로 들어간다(`src/lib/account/csp.ts`). 요청은 `AUTH_PUBLIC_URL`로만, 스크립트·스타일·글꼴·그림은 이 사이트에서만 받는다. 다른 페이지에는 넣지 않는다.
+- 계정 화면의 `Content-Security-Policy`는 배포한 사이트가 응답 헤더로 붙인다(`../vercel.json`의 `/account/(.*)` 규칙). 요청은 `AUTH_PUBLIC_URL`로만 보내고, 스크립트·스타일·글꼴·그림은 이 사이트에서만 받으며, 다른 사이트의 프레임 안에 표시되지 않는다. 인라인 스크립트는 허용하지 않고, 인라인 `style` 속성은 해시로 지정한 것만 허용한다. 다른 페이지에는 붙이지 않는다.
+- 그래서 `pnpm build`는 계정 화면에서 SvelteKit이 넣는 시작 스크립트를 `build/account/<화면>.start.js`로 옮긴다(`tools/account-start.ts`). 개발 서버(`pnpm dev`)와 로컬에서는 이 헤더가 없고 시작 스크립트도 페이지 안에 있다.
 - 계정 화면에는 `<meta name="robots" content="noindex" />`가 들어간다(`src/routes/account/+layout.svelte`).
-- `pnpm build`는 빌드 뒤 `tools/build-output.test.ts`로 위 두 가지를 확인한다.
+- `pnpm build`는 빌드 뒤 `tools/build-output.test.ts`로 위 내용과 `vercel.json`의 헤더 규칙을 확인한다. 헤더의 `connect-src`는 빌드할 때의 `AUTH_PUBLIC_URL`과 같아야 하고, 인라인 `style` 속성의 해시는 계정 화면에 있는 것과 맞아야 한다. SvelteKit을 올린 뒤 이 확인이 실패하면 시작 스크립트나 `style` 속성이 바뀐 것이다.
 
 ### 설정
 
-| 환경 변수         | 내용                                                                  | 기본값                  |
-| ----------------- | --------------------------------------------------------------------- | ----------------------- |
-| `AUTH_PUBLIC_URL` | auth의 외부 주소(auth의 `AUTH_PUBLIC_URL`과 같은 값). 끝에 `/`가 없다 | `http://localhost:8080` |
+| 환경 변수         | 내용                                                                  | 기본값                     |
+| ----------------- | --------------------------------------------------------------------- | -------------------------- |
+| `AUTH_PUBLIC_URL` | auth의 외부 주소(auth의 `AUTH_PUBLIC_URL`과 같은 값). 끝에 `/`가 없다 | `https://auth.momeet.date` |
 
-빌드할 때 읽어 페이지에 넣는다(`src/env.ts`). 배포하는 곳의 주소로 빌드한다.
-
-```bash
-AUTH_PUBLIC_URL=https://auth.example.com pnpm build
-```
+빌드할 때 읽어 페이지에 넣는다(`src/env.ts`). 기본값은 운영 주소이고 `../vercel.json`의 헤더에도 같은 주소가 있다. 다른 주소로 배포하면 배포 워크플로가 저장소 변수 `AUTH_PUBLIC_URL`로 둘 다 바꾼다(`../docs/deployment.md`).
 
 ### 로컬 auth와 함께 실행
 
@@ -76,10 +73,10 @@ auth 저장소의 시험 구성(`examples/screens/try`)을 이 사이트의 개�
    docker compose -f examples/screens/try/compose.yaml up -d --wait
    ```
 
-3. 이 디렉터리에서 개발 서버를 띄운다. 주소는 `localhost`로 연다(auth와 같은 사이트여야 쿠키가 오간다).
+3. 이 디렉터리에서 시험 구성의 auth 주소로 개발 서버를 띄운다. 주소는 `localhost`로 연다(auth와 같은 사이트여야 쿠키가 오간다).
 
    ```bash
-   pnpm dev --host localhost --port 5173 --strictPort
+   AUTH_PUBLIC_URL=http://localhost:8080 pnpm dev --host localhost --port 5173 --strictPort
    ```
 
 4. 받은 메일(인증 코드, 복구 코드)은 `http://localhost:8025`에서 본다. 클라이언트를 등록하고 인가 요청을 시작하는 순서는 auth 저장소의 `docs/start/screens.md`에 있다.
@@ -89,7 +86,7 @@ auth 저장소의 시험 구성(`examples/screens/try`)을 이 사이트의 개�
 ```bash
 pnpm install
 pnpm dev            # 개발 서버
-pnpm build          # build/ 에 정적 파일 생성 + 빌드 결과 확인
+pnpm build          # build/ 에 정적 파일 생성 + 계정 화면 시작 스크립트 분리 + 빌드 결과 확인
 pnpm format         # prettier 적용
 pnpm lint           # prettier 검사 + eslint + oxlint(anti-slop) + 스토리 검사
 pnpm check          # 타입 검사
