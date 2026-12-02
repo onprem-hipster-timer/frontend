@@ -220,6 +220,13 @@ bool _leavesApp(String? location) =>
         location.startsWith('//') ||
         location.contains('://'));
 
-/// [blocked]를 막은 주소로 보여 주는 보안 경고
+/// [blocked]를 막은 주소로 보여 주는 보안 경고. [blocked]가 이미 앱의 보안 경고 주소면 그대로 둔다
 String _warning(String blocked) =>
+    !_leavesApp(blocked) &&
+        Uri.tryParse(blocked)?.path == AppRoute.securityWarning.path
+    ? blocked
+    : securityWarningFor(blocked);
+
+/// [blocked]를 막은 주소로 보여 주는 보안 경고 주소
+String securityWarningFor(String blocked) =>
     '${AppRoute.securityWarning.path}?blocked=${Uri.encodeComponent(blocked)}';
