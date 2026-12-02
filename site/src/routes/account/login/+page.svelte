@@ -121,8 +121,14 @@
   onMount(() => {
     const params = new URLSearchParams(location.search);
 
+    const id = params.get('flow');
+
     urlChallenge = accountLoginChallenge(params.get('login_challenge'));
-    screen.run(() => start(params.get('flow')));
+
+    // 인가 요청 없이 로그인하면 앱이 토큰을 받으려고 비밀번호를 다시 묻는다. 앱의 로그인부터 시작한다
+    if (!urlChallenge && !id) return location.replace(accountHref('login', null, null));
+
+    screen.run(() => start(id));
   });
 </script>
 

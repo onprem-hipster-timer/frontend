@@ -73,6 +73,27 @@ function openAt(search: string) {
   history.replaceState(null, '', `${location.pathname}${search}`);
 }
 
+type Visit = { url: string; type: NavigationType };
+
+let stopWatching = () => {};
+
+// 화면이 브라우저를 보낸 주소와 방식(push는 방문 기록에 남기고, replace는 지금 주소를 바꾼다).
+// 테스트 화면이 바뀌지 않게 해시만 바꾸는 이동만 따른다. 주소를 연 뒤에 부른다
+function watchNavigation(): Visit[] {
+  const visits: Visit[] = [];
+
+  const record = (event: NavigateEvent) => {
+    visits.push({ url: event.destination.url, type: event.navigationType });
+
+    if (!event.hashChange) event.preventDefault();
+  };
+
+  navigation.addEventListener('navigate', record);
+  stopWatching = () => navigation.removeEventListener('navigate', record);
+
+  return visits;
+}
+
 let originalSearch = '';
 
 beforeEach(() => {
@@ -83,11 +104,15 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  stopWatching();
   vi.unstubAllGlobals();
   history.replaceState(null, '', `${location.pathname}${originalSearch}`);
 });
 
 describe('로그인 화면', () => {
+  // Hydra가 login_challenge를 붙여 연다
+  beforeEach(() => openAt('?login_challenge=ch-1'));
+
   it('Hydra가 보낸 login_challenge와 refresh=true로 로그인 플로우를 만든다', async () => {
     const sent = auth([['/login/browser', [{ status: 200, body: flow('l1') }]]]);
 
@@ -98,6 +123,37 @@ describe('로그인 화면', () => {
     expect(sent[0].url).toBe(
       `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&login_challenge=ch-1`
     );
+  });
+
+  it('주소에 login_challenge도 flow도 없으면 플로우를 만들지 않고 앱의 로그인으로 주소를 바꾼다', async () => {
+    const sent = auth([['/login/browser', [{ status: 200, body: flow('l1') }]]]);
+
+    openAt('');
+    const visits = watchNavigation();
+
+    await render(LoginPage);
+
+    await vi.waitFor(() =>
+      expect(visits).toEqual([{ url: new URL('/#/login', location.href).href, type: 'replace' }])
+    );
+    expect(sent).toEqual([]);
+  });
+
+  it('주소에 login_challenge가 없어도 같은 탭의 앱 요청에서 복원하면 그 인가 요청으로 플로우를 만든다', async () => {
+    sessionStorage.setItem('momeet.oauth_pending', 'pending');
+    accountLoginChallenge('ch-saved');
+
+    const sent = auth([['/login/browser', [{ status: 200, body: flow('l1') }]]]);
+
+    openAt('');
+    const visits = watchNavigation();
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    expect(sent.map((s) => s.url)).toEqual([
+      `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&login_challenge=ch-saved`
+    ]);
+    expect(visits).toEqual([]);
   });
 
   it('주소에 flow가 있으면 새로 만들지 않고 그 플로우를 읽는다', async () => {
@@ -311,12 +367,13 @@ describe('로그인 화면', () => {
     await expect.element(screen.getByLabelText('이메일')).toHaveValue('haneul@example.com');
   });
 
-  it('인가 요청 없이 로그인해도 앱에서 계속할 수 있는 링크를 보인다', async () => {
+  it('인가 요청 없는 플로우로 로그인해도 앱에서 계속할 수 있는 링크를 보인다', async () => {
     auth([
-      ['/login/browser', [{ status: 200, body: flow('l1') }]],
+      ['/login/flows', [{ status: 200, body: flow('l1') }]],
       ['/submit', [{ status: 200, body: { session: { id: 's1' } } }]]
     ]);
 
+    openAt('?flow=l1');
     const screen = await render(LoginPage);
 
     await screen.getByLabelText('이메일').fill('haneul@example.com');
@@ -439,6 +496,8 @@ function googleRedirect() {
 }
 
 describe('Google 로그인', () => {
+  beforeEach(() => openAt('?login_challenge=ch-1'));
+
   it('로그인 플로우에 Google이 없으면 Google 버튼을 두지 않는다', async () => {
     auth([['/login/browser', [{ status: 200, body: flow('l1') }]]]);
 
