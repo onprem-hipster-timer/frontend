@@ -136,7 +136,7 @@
   <title>로그인 | momeet</title>
 </svelte:head>
 
-{#if guest && guestOpen && meeting}
+{#if guest && guestOpen && meeting && !requestExpired}
   {@const { strand, turnstile } = guest}
   <GuestLoginScreen
     bind:name={strand.name}

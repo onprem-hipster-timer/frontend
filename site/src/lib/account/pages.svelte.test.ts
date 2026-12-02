@@ -1029,6 +1029,33 @@ describe('게스트 참여', () => {
     await vi.waitFor(() => expect(visits).toEqual([{ url: hydraContinue(), type: 'replace' }]));
   });
 
+  it('게스트 로그인 제출이 만료되었는데 인가 요청도 만료되었으면 게스트 폼 대신 다시 로그인 버튼을 둔다', async () => {
+    const sent = auth([
+      [
+        '/login/browser',
+        [
+          { status: 200, body: challengedFlow('l1') },
+          { status: 410, body: { error: { id: 'self_service_flow_expired' } } }
+        ]
+      ],
+      [guestLookup, [{ status: 200, body: { handle: 'g1@guest.invalid' } }]],
+      ['/submit', [{ status: 410, body: { error: { id: 'self_service_flow_expired' } } }]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByRole('button', { name: '게스트로 참여' }).click();
+    await screen.getByLabelText('닉네임').fill('민수');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('1234');
+    await screen.getByRole('button', { name: /^(들어가기|참여하기)$/ }).click();
+
+    await expect
+      .element(screen.getByRole('link', { name: '다시 로그인' }))
+      .toHaveAttribute('href', '/#/login');
+    await expect.element(screen.getByLabelText('닉네임')).not.toBeInTheDocument();
+    expect(sent.filter((s) => s.url.includes('/login/browser'))).toHaveLength(2);
+  });
+
   it('들어가기를 연달아 눌러도 찾기, 만들기, 로그인 제출을 한 번씩만 보낸다', async () => {
     let finish: (answer: { status: number; body: AuthBody }) => void = () => {};
 
