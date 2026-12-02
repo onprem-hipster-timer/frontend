@@ -54,7 +54,9 @@ class ScheduleTimeRangeFields extends StatelessWidget {
     final allDay = value.allDay;
     final format = allDay ? _dateFormat : _dateTimeFormat;
     final icon = allDay ? Icons.calendar_today : Icons.schedule;
+    // 칸 위로 떠오른 이름표가 윗줄 상자에 걸치지 않게 폼의 칸 간격을 둔다
     return Column(
+      spacing: AppFormSheet.fieldSpacing,
       children: [
         SwitchListTile(
           title: const Text('종일'),
