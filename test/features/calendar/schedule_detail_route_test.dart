@@ -222,6 +222,8 @@ void main() {
           ownerId: 'me',
         );
     const occurrenceCall = 'series-1@2026-11-18T05:00:00.000Z';
+    // 회차 상세는 공유 범위를 보이려고 원본 일정도 읽는다
+    const seriesRead = 'get:series-1';
 
     /// 브라우저 주소의 일정 id와 회차 시작 시각
     (String, DateTime) detailOf(GoRouter router) {
@@ -250,7 +252,7 @@ void main() {
 
       expect(find.byType(ScheduleDetailPage), findsOneWidget);
       expect(find.text('주간 회의'), findsOneWidget);
-      expect(schedules.calls, ['get:$occurrenceCall']);
+      expect(schedules.calls, ['get:$occurrenceCall', seriesRead]);
       final (id, at) = detailOf(router);
       expect(id, 'series-1');
       expect(at, instanceStart);
@@ -275,7 +277,7 @@ void main() {
 
       expect(find.byType(ScheduleDetailPage), findsOneWidget);
       expect(find.text('주간 회의'), findsOneWidget);
-      expect(schedules.calls, ['get:$occurrenceCall']);
+      expect(schedules.calls, ['get:$occurrenceCall', seriesRead]);
     }, variant: webLike);
 
     for (final (name, location) in [
@@ -291,7 +293,7 @@ void main() {
         await pumpApp(tester);
 
         expect(find.text('주간 회의'), findsOneWidget);
-        expect(schedules.calls, ['get:$occurrenceCall']);
+        expect(schedules.calls, ['get:$occurrenceCall', seriesRead]);
       });
     }
 
@@ -331,7 +333,10 @@ void main() {
         await tester.tapAt(lower);
         await tester.pumpAndSettle();
 
-        expect(schedules.calls, ['get:series-1@2026-11-25T05:00:00.000Z']);
+        expect(schedules.calls, [
+          'get:series-1@2026-11-25T05:00:00.000Z',
+          seriesRead,
+        ]);
         expect(detailOf(router).$2, later);
 
         await tapVisible(tester, find.widgetWithText(FilledButton, '삭제'));
@@ -343,10 +348,11 @@ void main() {
         );
         expect(schedules.schedules, hasLength(1));
 
+        schedules.calls.clear();
         await tester.tap(find.byType(ScheduleAppointmentBlock));
         await tester.pumpAndSettle();
 
-        expect(schedules.calls.last, 'get:$occurrenceCall');
+        expect(schedules.calls, ['get:$occurrenceCall', seriesRead]);
       },
       variant: webLike,
     );

@@ -59,7 +59,15 @@ class _ScheduleDetailPageState extends ConsumerState<ScheduleDetailPage> {
                 child: ScheduleDetailBody(
                   schedule: schedule,
                   visibilityTile: VisibilityTile(
-                    level: schedule.visibilityLevel,
+                    // 회차의 공유 범위는 원본 일정의 것이라 원본 일정에서 읽는다. 회차가 아니면 같은 일정이다
+                    level: ref
+                        .watch(
+                          scheduleDetailProvider(
+                            ScheduleAddress(widget.address.id),
+                          ),
+                        )
+                        .value
+                        ?.visibilityLevel,
                     onTap: () => showScheduleVisibilitySheet(context, schedule),
                   ),
                   timerSection: ScheduleTimerSection(scheduleId: schedule.id),

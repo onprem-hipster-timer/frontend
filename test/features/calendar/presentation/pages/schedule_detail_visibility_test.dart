@@ -29,8 +29,13 @@ void main() {
         sourceTodoId: sourceTodoId,
       ).copyWith(visibilityLevel: level, ownerId: 'me');
 
-  Future<void> pumpDetail(WidgetTester tester, ScheduleRead item) async {
-    schedules = FakeSchedulesClient([item]);
+  Future<void> pumpDetail(
+    WidgetTester tester,
+    ScheduleRead item, {
+    List<ScheduleRead> others = const [],
+    ScheduleAddress? address,
+  }) async {
+    schedules = FakeSchedulesClient([item, ...others]);
     visibility = FakeResourceVisibilityClient()
       ..onWrite = (type, id, level) {
         final index = schedules.schedules.indexWhere((s) => s.id == id);
@@ -43,12 +48,12 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       pumpApp(
-        ScheduleDetailPage(address: ScheduleAddress('schedule-1')),
+        ScheduleDetailPage(address: address ?? ScheduleAddress('schedule-1')),
         overrides: [
           schedulesApiProvider.overrideWithValue(schedules),
           visibilityApiProvider.overrideWithValue(visibility),
           scheduleTimersProvider(
-            'schedule-1',
+            (address ?? ScheduleAddress('schedule-1')).id,
           ).overrideWith((ref) async => const []),
           friendsProvider.overrideWith(
             (ref) async => [makeFriend('friend-1', displayName: '영희')],
@@ -195,5 +200,90 @@ void main() {
       find.descendant(of: tile(), matching: find.text('나만 보기')),
       findsOneWidget,
     );
+  });
+
+  group('반복 일정의 회차', () {
+    // 서버는 회차를 돌려줄 때마다 새 id를 붙이고, 회차의 공유 범위는 원본 일정의 것이다
+    final instanceStart = DateTime.utc(2026, 11, 18, 5);
+    final address = ScheduleAddress('series-1', instanceStart: instanceStart);
+    ScheduleRead series({VisibilityLevel? level}) => makeSchedule(
+      id: 'series-1',
+      title: '주간 회의',
+      recurrenceRule: 'FREQ=WEEKLY',
+    ).copyWith(visibilityLevel: level, ownerId: 'me');
+    final occurrence = makeSchedule(id: 'never-sent', title: '주간 회의').copyWith(
+      parentId: 'series-1',
+      instanceStart: instanceStart,
+      ownerId: 'me',
+    );
+
+    testWidgets('회차 상세의 공유 설정 줄은 원본 일정의 범위를 보인다', (tester) async {
+      await pumpDetail(
+        tester,
+        occurrence,
+        others: [series(level: VisibilityLevel.friends)],
+        address: address,
+      );
+
+      expect(
+        find.descendant(of: tile(), matching: find.text('친구 공개')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('회차 상세에서 공유 설정을 저장하면 원본 일정의 설정을 보내고 줄이 새 범위를 보인다', (
+      tester,
+    ) async {
+      await pumpDetail(
+        tester,
+        occurrence,
+        others: [series()],
+        address: address,
+      );
+      await openSheet(tester);
+      await tapInSheet(
+        tester,
+        find.widgetWithText(RadioListTile<VisibilityLevel>, '친구 공개'),
+      );
+      await tapInSheet(tester, find.widgetWithText(FilledButton, '저장'));
+
+      expect(visibility.calls, [
+        'get:schedule/series-1',
+        'put:schedule/series-1',
+      ]);
+      expect(
+        find.descendant(of: tile(), matching: find.text('친구 공개')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('회차 상세에서 나만 보기로 되돌리면 원본 일정의 설정을 지운다', (tester) async {
+      await pumpDetail(
+        tester,
+        occurrence,
+        others: [series(level: VisibilityLevel.friends)],
+        address: address,
+      );
+      visibility.put(
+        ResourceType.schedule,
+        'series-1',
+        const VisibilityUpdate(level: VisibilityLevel.friends),
+      );
+      await openSheet(tester);
+      await tapInSheet(
+        tester,
+        find.widgetWithText(RadioListTile<VisibilityLevel>, '나만 보기'),
+      );
+      await tapInSheet(tester, find.widgetWithText(FilledButton, '저장'));
+
+      expect(visibility.calls, [
+        'get:schedule/series-1',
+        'delete:schedule/series-1',
+      ]);
+      expect(
+        find.descendant(of: tile(), matching: find.text('나만 보기')),
+        findsOneWidget,
+      );
+    });
   });
 }
