@@ -6,18 +6,23 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:layout_audit/layout_audit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/pages/calendar_page.dart';
 import 'package:momeet/features/calendar/presentation/pages/schedule_detail_page.dart';
 import 'package:momeet/features/calendar/presentation/providers/calendar_providers.dart';
 import 'package:momeet/features/calendar/presentation/providers/schedule_detail_providers.dart';
 import 'package:momeet/features/calendar/presentation/state/calendar_state.dart';
+import 'package:momeet/features/calendar/presentation/utils/schedule_visibility_sheet.dart';
 import 'package:momeet/features/calendar/presentation/widgets/holiday_detail_sheet.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_form_sheet.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_appointment_block.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_list_sheet.dart';
 import 'package:momeet/shared/api/rest/export.dart';
+import 'package:momeet/shared/providers/api_providers.dart';
+import 'package:momeet/shared/providers/friend_providers.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
 
+import '../helpers/fake_rest_clients.dart';
 import '../helpers/layout_audit_app.dart';
 import '../helpers/schedule_fixtures.dart';
 import '../helpers/timer_fixtures.dart';
@@ -65,7 +70,23 @@ void main() {
       ),
   ];
 
-  List<Override> calendarOverrides(String text, CalendarViewType viewType) => [
+  // 스트레스 문구 일정을 친구(이름도 [text])가 공유한 것으로 바꾼다
+  List<ScheduleRead> withShared(String text) => [
+    schedules(
+      text,
+    ).first.copyWith(isShared: true, ownerId: 'friend-1', sourceTodoId: null),
+    ...schedules(text).skip(1),
+  ];
+
+  Override friendsNamed(String text) => friendsProvider.overrideWith(
+    (ref) async => [makeFriend('friend-1', displayName: text)],
+  );
+
+  List<Override> calendarOverrides(
+    String text,
+    CalendarViewType viewType, {
+    bool shared = false,
+  }) => [
     calendarSettingsProvider.overrideWith(
       () => _FixedSettings(
         CalendarSettingsState(
@@ -76,7 +97,9 @@ void main() {
         ),
       ),
     ),
-    currentSchedulesProvider.overrideWith((ref) async => schedules(text)),
+    currentSchedulesProvider.overrideWith(
+      (ref) async => shared ? withShared(text) : schedules(text),
+    ),
     currentHolidaysProvider.overrideWith((ref) async => holidays(text)),
   ];
 
@@ -101,6 +124,15 @@ void main() {
         }
       },
     );
+
+    testLayoutAudit(
+      'calendar_page_${viewType.name}_shared',
+      subject: '${viewType.name} 보기 공유받은 일정',
+      build: (text) => wrapWithApp(
+        overrides: calendarOverrides(text.value, viewType, shared: true),
+      )(const CalendarPage()),
+      verify: expectNoHiddenSchedule,
+    );
   }
 
   testLayoutAudit(
@@ -109,7 +141,7 @@ void main() {
     build: (text) => wrapWithApp(
       overrides: [
         scheduleDetailProvider(
-          'schedule-0',
+          ScheduleAddress('schedule-0'),
         ).overrideWith((ref) async => schedules(text.value).first),
         scheduleTimersProvider('schedule-0').overrideWith(
           (ref) async => [
@@ -121,7 +153,20 @@ void main() {
           ],
         ),
       ],
-    )(const ScheduleDetailPage(scheduleId: 'schedule-0')),
+    )(ScheduleDetailPage(address: ScheduleAddress('schedule-0'))),
+  );
+
+  testLayoutAudit(
+    'schedule_detail_page_shared',
+    subject: '일정 제목·공유한 친구 이름',
+    build: (text) => wrapWithApp(
+      overrides: [
+        scheduleDetailProvider(
+          ScheduleAddress('schedule-0'),
+        ).overrideWith((ref) async => withShared(text.value).first),
+        friendsNamed(text.value),
+      ],
+    )(ScheduleDetailPage(address: ScheduleAddress('schedule-0'))),
   );
 
   testLayoutAudit(
@@ -135,10 +180,87 @@ void main() {
   );
 
   testLayoutAudit(
+    'schedule_form_sheet_new',
+    subject: '일정 제목',
+    build: (text) => wrapWithApp()(
+      SingleChildScrollView(
+        child: ScheduleFormSheet(
+          initialStartTime: DateTime(2026, 3, 2, 10),
+          initialEndTime: DateTime(2026, 3, 2, 11),
+          initialTitle: text.value,
+        ),
+      ),
+    ),
+  );
+
+  testLayoutAudit(
     'schedule_list_sheet',
     subject: '일정 제목',
     build: (text) => wrapWithApp()(
       ScheduleListSheet(date: day, schedules: schedules(text.value)),
+    ),
+  );
+
+  // 저장된 설정 [saved]로 할 일 마감에서 만든 일정의 공유 설정 시트를 연다. 친구 이름에 [text]를 넣는다
+  Widget visibilitySheet(String text, VisibilityUpdate? saved) {
+    final client = FakeResourceVisibilityClient();
+    if (saved != null) client.put(ResourceType.schedule, 'schedule-0', saved);
+    return wrapWithApp(
+      overrides: [
+        visibilityApiProvider.overrideWithValue(client),
+        friendsProvider.overrideWith(
+          (ref) async => [
+            makeFriend('friend-1', displayName: text),
+            makeFriend('friend-2', displayName: '민수'),
+          ],
+        ),
+      ],
+    )(
+      OpenOnStart(
+        open: (context) => showScheduleVisibilitySheet(
+          context,
+          schedules(text).first.copyWith(sourceTodoId: 'todo-1'),
+        ),
+      ),
+    );
+  }
+
+  testLayoutAudit(
+    'schedule_visibility_sheet',
+    subject: '친구 이름',
+    build: (text) => visibilitySheet(text.value, null),
+  );
+
+  testLayoutAudit(
+    'schedule_visibility_sheet_selected',
+    subject: '친구 이름',
+    build: (text) => visibilitySheet(
+      text.value,
+      const VisibilityUpdate(
+        level: VisibilityLevel.selected,
+        allowedUserIds: ['friend-1'],
+      ),
+    ),
+  );
+
+  testLayoutAudit(
+    'schedule_visibility_sheet_emails',
+    subject: '허용한 이메일·도메인',
+    build: (text) => visibilitySheet(
+      text.value,
+      VisibilityUpdate(
+        level: VisibilityLevel.allowedEmails,
+        allowedEmails: ['${text.value}@example.com', 'kim@partner.com'],
+        allowedDomains: [text.value, 'company.co.kr'],
+      ),
+    ),
+  );
+
+  testLayoutAudit(
+    'schedule_list_sheet_shared',
+    subject: '일정 제목·공유한 친구 이름',
+    build: (text) => wrapWithApp(overrides: [friendsNamed(text.value)])(
+      ScheduleListSheet(date: day, schedules: withShared(text.value)),
     ),
   );
 

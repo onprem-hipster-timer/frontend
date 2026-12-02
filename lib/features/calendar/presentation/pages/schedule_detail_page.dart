@@ -2,22 +2,28 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:momeet/shared/api/rest/export.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/providers/schedule_detail_providers.dart';
 import 'package:momeet/features/calendar/presentation/providers/schedule_mutations.dart';
 import 'package:momeet/features/calendar/presentation/utils/linked_todo_navigation.dart';
+import 'package:momeet/features/calendar/presentation/utils/schedule_visibility_sheet.dart';
 import 'package:momeet/features/calendar/presentation/utils/source_todo_policy_dialog.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_detail_body.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_form_sheet.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_timer_section.dart';
+import 'package:momeet/features/calendar/presentation/widgets/shared_schedule_body.dart';
 import 'package:momeet/features/timer/presentation/utils/linked_timer_policy_dialog.dart';
+import 'package:momeet/features/visibility/presentation/widgets/visibility_tile.dart';
 import 'package:momeet/shared/ui/ui.dart';
 
 /// 캘린더에서 일정을 탭하면 이동하는 풀스크린 상세 페이지.
-/// 일정 정보, 타이머 이력, TODO 변환, 수정/삭제 기능을 제공합니다.
+/// 일정 정보, 공유 설정, 타이머 이력, TODO 변환, 수정/삭제 기능을 제공합니다.
+/// 다른 사람이 공유한 일정은 공유한 사람과 일정 정보만 보인다.
 class ScheduleDetailPage extends ConsumerStatefulWidget {
-  final String scheduleId;
+  /// 보일 일정. 반복 일정의 회차는 원본 일정과 회차 시작 시각이다
+  final ScheduleAddress address;
 
-  const ScheduleDetailPage({super.key, required this.scheduleId});
+  const ScheduleDetailPage({super.key, required this.address});
 
   @override
   ConsumerState<ScheduleDetailPage> createState() => _ScheduleDetailPageState();
@@ -31,7 +37,7 @@ class _ScheduleDetailPageState extends ConsumerState<ScheduleDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final scheduleAsync = ref.watch(scheduleDetailProvider(widget.scheduleId));
+    final scheduleAsync = ref.watch(scheduleDetailProvider(widget.address));
     final isBusy =
         ref.watch(deleteScheduleMutation).isPending ||
         ref.watch(convertToTodoMutation).isPending ||
@@ -46,34 +52,53 @@ class _ScheduleDetailPageState extends ConsumerState<ScheduleDetailPage> {
         ),
       ),
       body: scheduleAsync.when(
-        data: (schedule) => SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ScheduleDetailBody(
-            schedule: schedule,
-            timerSection: ScheduleTimerSection(scheduleId: schedule.id),
-            converting:
-                _pendingAction == _PendingAction.convert ||
-                _pendingAction == _PendingAction.openLinked,
-            deleting: _pendingAction == _PendingAction.delete,
-            onOpenLinked: isBusy
-                ? null
-                : () => _navigateToLinkedTodo(context, schedule.sourceTodoId!),
-            onConvert: isBusy
-                ? null
-                : () => _handleConvertToTodo(context, ref, schedule),
-            onEdit: isBusy
-                ? null
-                : () => showScheduleEditSheet(context, schedule),
-            onDelete: isBusy
-                ? null
-                : () => _handleDelete(context, ref, schedule),
-          ),
-        ),
+        data: (schedule) => schedule.isShared
+            ? SharedScheduleBody(schedule: schedule)
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: ScheduleDetailBody(
+                  schedule: schedule,
+                  visibilityTile: VisibilityTile(
+                    // 회차의 공유 범위는 원본 일정의 것이라 원본 일정에서 읽는다. 회차가 아니면 같은 일정이다
+                    level: ref
+                        .watch(
+                          scheduleDetailProvider(
+                            ScheduleAddress(widget.address.id),
+                          ),
+                        )
+                        .value
+                        ?.visibilityLevel,
+                    onTap: () => showScheduleVisibilitySheet(context, schedule),
+                  ),
+                  // 타이머는 원본 일정에 붙으므로 회차는 원본 일정의 타이머를 모두 보인다
+                  timerSection: ScheduleTimerSection(
+                    scheduleId: widget.address.id,
+                  ),
+                  converting:
+                      _pendingAction == _PendingAction.convert ||
+                      _pendingAction == _PendingAction.openLinked,
+                  deleting: _pendingAction == _PendingAction.delete,
+                  onOpenLinked: isBusy
+                      ? null
+                      : () => _navigateToLinkedTodo(
+                          context,
+                          schedule.sourceTodoId!,
+                        ),
+                  onConvert: isBusy
+                      ? null
+                      : () => _handleConvertToTodo(context, ref, schedule),
+                  onEdit: isBusy
+                      ? null
+                      : () => showScheduleEditSheet(context, schedule),
+                  onDelete: isBusy
+                      ? null
+                      : () => _handleDelete(context, ref, schedule),
+                ),
+              ),
         loading: () => const AppLoading(),
         error: (error, stack) => AppErrorState(
           title: '일정을 불러올 수 없습니다',
-          onRetry: () =>
-              ref.invalidate(scheduleDetailProvider(widget.scheduleId)),
+          onRetry: () => ref.invalidate(scheduleDetailProvider(widget.address)),
         ),
       ),
     );
@@ -90,9 +115,8 @@ class _ScheduleDetailPageState extends ConsumerState<ScheduleDetailPage> {
     try {
       await convertToTodoMutation.run(
         ref,
-        (tsx) => tsx
-            .get(scheduleMutationsProvider.notifier)
-            .convertToTodo(schedule.id),
+        (tsx) =>
+            tsx.get(scheduleMutationsProvider.notifier).convertToTodo(schedule),
       );
 
       if (context.mounted) {
@@ -101,7 +125,8 @@ class _ScheduleDetailPageState extends ConsumerState<ScheduleDetailPage> {
         final container = ProviderScope.containerOf(context, listen: false);
         showTodoConvertedNotice(
           context,
-          onShowTodo: () => goToTodoOfSchedule(container, router, schedule.id),
+          onShowTodo: () =>
+              goToTodoOfSchedule(container, router, widget.address),
         );
       }
     } catch (error) {
@@ -167,7 +192,7 @@ class _ScheduleDetailPageState extends ConsumerState<ScheduleDetailPage> {
           (tsx) => tsx
               .get(scheduleMutationsProvider.notifier)
               .deleteSchedule(
-                schedule.id,
+                widget.address,
                 sourceTodoPolicy: sourceTodoPolicy,
                 linkedTimerPolicy: linkedTimerPolicy,
               ),

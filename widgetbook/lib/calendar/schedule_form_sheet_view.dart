@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_form_sheet_view.dart';
+import 'package:momeet/features/visibility/presentation/widgets/visibility_button.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
@@ -18,6 +19,12 @@ Widget scheduleFormSheetView(BuildContext context) {
     description: '시작이 그날 0시, 끝이 다음 날 0시인 시간을 받으면 종일로 연다',
   );
   final long = knobs.boolean(label: '긴 제목', description: '일정 수정에서 채워 둔 제목');
+  final level = knobs.object.dropdown(
+    label: '공유 범위',
+    description: '새 일정에만 공유 설정 줄이 있다. 누르면 공유 설정 시트가 열리고, 고른 범위는 일정을 만든 뒤 보낸다',
+    options: resourceVisibilityLevels,
+    labelBuilder: visibilityLevelLabel,
+  );
   final busy = knobs.boolean(
     label: '저장 중',
     description: '저장·수정을 누른 뒤 끝날 때까지 버튼에 진행 표시를 둔다',
@@ -45,6 +52,8 @@ Widget scheduleFormSheetView(BuildContext context) {
       existingSchedule: schedule,
       busy: busy,
       onSubmit: (_, _, _) => Navigator.of(context).pop(),
+      visibilityLevel: level,
+      onEditVisibility: edit ? null : () {},
     ),
   );
 }

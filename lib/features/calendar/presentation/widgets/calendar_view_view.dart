@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:momeet/router.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/ui/ui.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
 import 'package:momeet/features/calendar/domain/holidays.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
+import 'package:momeet/features/calendar/presentation/utils/schedule_detail_route.dart';
 import 'package:momeet/features/calendar/presentation/utils/calendar_date_utils.dart';
 import 'package:momeet/features/calendar/presentation/utils/schedule_formatters.dart'
     as fmt;
@@ -14,6 +15,14 @@ import 'package:momeet/features/calendar/presentation/widgets/calendar_month_cel
 import 'package:momeet/features/calendar/presentation/widgets/calendar_view_style.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_appointment_block.dart';
 import 'package:momeet/features/calendar/presentation/widgets/calendar_data_source.dart';
+
+/// [details]가 그리는 일정이 [source]에서 공유받은 일정인지
+bool _sharedIn(
+  ScheduleCalendarDataSource? source,
+  CalendarAppointmentDetails details,
+) =>
+    source?.isShared((details.appointments.firstOrNull as Appointment?)?.id) ??
+    false;
 
 /// 빈 CalendarDataSource (로딩용)
 class _EmptyDataSource extends ScheduleCalendarDataSource {
@@ -52,7 +61,7 @@ class CalendarViewWidgetView extends StatefulWidget {
   final ValueChanged<DateTime> onDisplayDateChanged;
 
   /// 일정을 탭했을 때 콜백
-  final void Function(String scheduleId)? onScheduleTap;
+  final ValueChanged<ScheduleAddress>? onScheduleTap;
 
   /// 월 보기 칸의 "+N"을 누른 날
   final ValueChanged<DateTime> onMoreTap;
@@ -163,9 +172,9 @@ class _CalendarViewWidgetViewState extends State<CalendarViewWidgetView> {
                   ScheduleAppointmentBlock(
                     details: details,
                     viewType: settings.viewType,
+                    shared: _sharedIn(loaded, details),
                   ),
             ),
-
             if (loaded == null) const Positioned.fill(child: _LoadingVeil()),
           ],
         );
@@ -223,10 +232,10 @@ class _CalendarViewWidgetViewState extends State<CalendarViewWidgetView> {
         details.appointments!.isNotEmpty) {
       // 일정 탭 (휴일은 Appointment에서 제외됨)
       final appointment = details.appointments!.first as Appointment;
-      final appointmentId = appointment.id as String?;
+      final address = widget.schedules.value?.addressOf(appointment.id);
 
-      if (appointmentId != null) {
-        _handleScheduleTap(appointmentId);
+      if (address != null) {
+        _handleScheduleTap(address);
       }
     } else if (details.targetElement == CalendarElement.moreAppointmentRegion &&
         details.date != null) {
@@ -240,16 +249,13 @@ class _CalendarViewWidgetViewState extends State<CalendarViewWidgetView> {
   }
 
   /// 일정을 누르면 [CalendarViewWidgetView.onScheduleTap]을, 없으면 일정 상세로 간다
-  void _handleScheduleTap(String scheduleId) {
+  void _handleScheduleTap(ScheduleAddress address) {
     final onScheduleTap = widget.onScheduleTap;
     if (onScheduleTap != null) {
-      onScheduleTap(scheduleId);
+      onScheduleTap(address);
       return;
     }
-    context.goNamed(
-      AppRoute.scheduleDetail.name,
-      pathParameters: {'scheduleId': scheduleId},
-    );
+    goToScheduleDetail(GoRouter.of(context), address);
   }
 
   /// 일·주 보기의 공휴일 구역. build에서 부르므로 공휴일을 나중에 불러와도 반영된다
