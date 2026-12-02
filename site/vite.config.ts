@@ -12,6 +12,9 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 const dirname =
   typeof __dirname !== 'undefined' ? __dirname : path.dirname(fileURLToPath(import.meta.url));
 
+// 합친 빌드(tool/build_web.sh)에서 앱(Flutter) 빌드가 내보내는 주소
+const appPaths = ['/'];
+
 // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
   plugins: [
@@ -25,6 +28,14 @@ export default defineConfig({
           filename.split(/[/\\]/).includes('node_modules') ? undefined : true
       },
       adapter: adapter(),
+      // /privacy/처럼 끝에 /가 붙은 주소로 열어도 같은 _app 파일을 찾게 절대 경로로 쓴다
+      paths: { relative: false },
+      prerender: {
+        // 앱(Flutter) 빌드가 내보내는 주소는 이 사이트에 없으므로 링크 검사에서 뺀다
+        handleHttpError: ({ path, message }) => {
+          if (!appPaths.includes(path)) throw new Error(message);
+        }
+      },
       extensions: ['.svelte', '.svx', '.md']
     })
   ],

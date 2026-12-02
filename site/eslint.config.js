@@ -40,6 +40,9 @@ export default defineConfig(
   {
     // Override or add rule settings here, such as:
     // 'svelte/button-has-type': 'error'
-    rules: {}
+    rules: {
+      // 링크가 앱(Flutter)의 주소(/#/login 등)도 가리키고, 사이트는 base 경로 없이 배포한다
+      'svelte/no-navigation-without-resolve': ['error', { ignoreLinks: true }]
+    }
   }
 );

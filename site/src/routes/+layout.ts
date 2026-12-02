@@ -1,4 +1,2 @@
-// 정적 호스팅(adapter-static)에서 SPA로 동작한다. 데이터는 모두 브라우저에서 API로 불러온다.
+// 모든 페이지를 빌드 때 HTML로 만든다(adapter-static). 앱(Flutter)을 띄우는 페이지는 (landing)/+layout.ts를 본다
 export const prerender = true;
-
-export const ssr = false;

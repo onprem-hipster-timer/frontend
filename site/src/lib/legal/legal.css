@@ -20,8 +20,16 @@ body {
   margin: 0;
   background: var(--legal-surface);
   color: var(--legal-ink);
-  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
-    system-ui, Roboto, 'Helvetica Neue', 'Noto Sans KR', sans-serif;
+  font-family:
+    'Pretendard Variable',
+    Pretendard,
+    -apple-system,
+    BlinkMacSystemFont,
+    system-ui,
+    Roboto,
+    'Helvetica Neue',
+    'Noto Sans KR',
+    sans-serif;
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
 }
@@ -52,8 +60,13 @@ body {
   border-radius: 50%;
 }
 
-.legal-nav .legal-back:hover { background: var(--legal-surface-alt); }
-.legal-nav .legal-back:focus-visible { outline: 2px solid var(--legal-ink); outline-offset: 2px; }
+.legal-nav .legal-back:hover {
+  background: var(--legal-surface-alt);
+}
+.legal-nav .legal-back:focus-visible {
+  outline: 2px solid var(--legal-ink);
+  outline-offset: 2px;
+}
 
 .legal-article {
   max-width: 760px;
@@ -64,12 +77,33 @@ body {
   overflow-wrap: anywhere;
 }
 
-.legal-article h1 { font-size: 1.75rem; line-height: 1.3; margin: 0 0 0.6em; }
-.legal-article h2 { font-size: 1.25rem; margin: 2em 0 0.6em; }
-.legal-article h3 { font-size: 1.05rem; margin: 1.6em 0 0.5em; }
-.legal-article p, .legal-article ul, .legal-article ol { margin: 0.6em 0; }
-.legal-article ul, .legal-article ol { padding-left: 1.4em; }
-.legal-article a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
+.legal-article h1 {
+  font-size: 1.75rem;
+  line-height: 1.3;
+  margin: 0 0 0.6em;
+}
+.legal-article h2 {
+  font-size: 1.25rem;
+  margin: 2em 0 0.6em;
+}
+.legal-article h3 {
+  font-size: 1.05rem;
+  margin: 1.6em 0 0.5em;
+}
+.legal-article p,
+.legal-article ul,
+.legal-article ol {
+  margin: 0.6em 0;
+}
+.legal-article ul,
+.legal-article ol {
+  padding-left: 1.4em;
+}
+.legal-article a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 .legal-article code {
   font-size: 0.9em;
   background: var(--legal-surface-alt);
@@ -87,7 +121,8 @@ body {
   font-size: 0.9em;
 }
 
-.legal-article th, .legal-article td {
+.legal-article th,
+.legal-article td {
   border: 1px solid var(--legal-line);
   padding: 0.5em 0.75em;
   text-align: left;
@@ -95,7 +130,10 @@ body {
   min-width: 6em;
 }
 
-.legal-article th { background: var(--legal-surface-alt); white-space: nowrap; }
+.legal-article th {
+  background: var(--legal-surface-alt);
+  white-space: nowrap;
+}
 
 .legal-meta {
   margin-top: 2.5em;
@@ -103,4 +141,8 @@ body {
   color: var(--legal-ink-light);
 }
 
-.legal-meta a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
+.legal-meta a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
