@@ -91,7 +91,7 @@ jobs:
             host_escaped="$(printf '%s' "${SITE_URL#*://}" | sed 's/[&#\\]/\\&/g')"
             sed -i \
               -e "s#https://mo\.momeet\.date#${url_escaped}#g" \
-              -e "s#<meta property=\"twitter:domain\" content=\"mo\.momeet\.date\">#<meta property=\"twitter:domain\" content=\"${host_escaped}\">#" \
+              -e "s#<meta property=\"twitter:domain\" content=\"mo\.momeet\.date\"#<meta property=\"twitter:domain\" content=\"${host_escaped}\"#" \
               index.html meet.html demo.html timer.html sitemap.xml robots.txt
           fi
           if [ -n "${NAVER_SITE_VERIFICATION}" ]; then

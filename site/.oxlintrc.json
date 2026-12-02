@@ -1,6 +1,12 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "ignorePatterns": [".claude/**", ".storybook/**", ".svelte-kit/**", "tools/oxlint/anti-slop/**"],
+  "ignorePatterns": [
+    ".claude/**",
+    ".storybook/**",
+    ".svelte-kit/**",
+    "tools/oxlint/anti-slop/**",
+    "static/**"
+  ],
   "jsPlugins": [{ "name": "anti-slop", "specifier": "./tools/oxlint/anti-slop/index.ts" }],
   "rules": {
     "oxc/no-accumulating-spread": "error",

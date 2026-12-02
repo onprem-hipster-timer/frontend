@@ -30,8 +30,16 @@ body {
 }
 
 body.landing-active {
-  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
-    system-ui, Roboto, 'Helvetica Neue', 'Noto Sans KR', sans-serif;
+  font-family:
+    'Pretendard Variable',
+    Pretendard,
+    -apple-system,
+    BlinkMacSystemFont,
+    system-ui,
+    Roboto,
+    'Helvetica Neue',
+    'Noto Sans KR',
+    sans-serif;
   color: var(--ink);
   background: var(--surface);
   line-height: 1.65;
@@ -80,7 +88,9 @@ body.landing-active {
   padding: 0.5rem 1.25rem;
   border: 1px solid var(--ink);
   border-radius: 50px;
-  transition: background 0.2s, color 0.2s;
+  transition:
+    background 0.2s,
+    color 0.2s;
 }
 
 .nav-link:hover {
@@ -100,7 +110,7 @@ body.landing-active {
 }
 
 /* 지금 보고 있는 페이지의 링크 */
-.nav-link[aria-current="page"] {
+.nav-link[aria-current='page'] {
   color: var(--ink);
   font-weight: 650;
 }
@@ -123,7 +133,7 @@ body.landing-active {
   left: 0;
   right: 0;
   bottom: 0;
-  background: url('svg/bg-hero-grid.svg') center top / 960px auto no-repeat;
+  background: url('/landing/svg/bg-hero-grid.svg') center top / 960px auto no-repeat;
   pointer-events: none;
   z-index: -1;
 }
@@ -211,7 +221,7 @@ body.landing-active {
   right: -200px;
   width: 600px;
   height: 600px;
-  background: url('svg/bg-features-blob.svg') center / contain no-repeat;
+  background: url('/landing/svg/bg-features-blob.svg') center / contain no-repeat;
   pointer-events: none;
   z-index: -1;
 }
@@ -281,7 +291,9 @@ body.landing-active {
   padding: 2rem;
   opacity: 0;
   transform: translateY(16px);
-  transition: opacity 0.5s ease, transform 0.5s ease;
+  transition:
+    opacity 0.5s ease,
+    transform 0.5s ease;
 }
 
 .bento-card.visible {
@@ -314,9 +326,15 @@ body.landing-active {
   color: var(--surface);
 }
 
-.bento-card-icon.cal { background: #eff6ff; }
-.bento-card-icon.todo { background: #f0fdf4; }
-.bento-card-icon.tmr { background: #fff7ed; }
+.bento-card-icon.cal {
+  background: #eff6ff;
+}
+.bento-card-icon.todo {
+  background: #f0fdf4;
+}
+.bento-card-icon.tmr {
+  background: #fff7ed;
+}
 
 .bento-card-icon img {
   display: block;
@@ -371,7 +389,7 @@ body.landing-active {
     display: grid;
     grid-template-columns: 1fr auto;
     grid-template-rows: 1fr auto auto 1fr;
-    grid-template-areas: ". preview" "text preview" "links preview" ". preview";
+    grid-template-areas: '. preview' 'text preview' 'links preview' '. preview';
     column-gap: 2rem;
   }
 
@@ -424,7 +442,9 @@ body.landing-active {
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
   opacity: 0;
   transform: translateY(12px);
-  transition: opacity 0.4s ease, transform 0.4s ease;
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s ease;
 }
 
 .how-item.visible {
@@ -499,7 +519,9 @@ body.landing-active {
   height: auto;
   background: var(--surface);
   border-radius: 28px;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 16px 48px rgba(15, 23, 42, 0.12);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.08),
+    0 16px 48px rgba(15, 23, 42, 0.12);
 }
 
 .meet-desc {
@@ -564,13 +586,23 @@ body.landing-active #flutter-host {
 }
 
 @keyframes landingFadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes landingFadeOut {
-  from { opacity: 1; }
-  to   { opacity: 0; }
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 
 /* ===== Loading indicator ===== */
@@ -616,8 +648,13 @@ body.landing-active #flutter-host {
 }
 
 @keyframes pulse {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 1; }
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 /* ===== Disabled CTA button ===== */
@@ -692,7 +729,9 @@ body.landing-active #flutter-host {
 }
 
 @keyframes arcSpin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* stroke-draw + opacity 를 자식 요소에 직접 적용 (SVG g 요소는 CSS opacity 애니메이션 미지원) */
@@ -702,17 +741,41 @@ body.landing-active #flutter-host {
   opacity: 0;
 }
 
-.anim-phase-1 > * { animation: iconDraw 4.5s ease-in-out infinite; }
-.anim-phase-2 > * { animation: iconDraw 4.5s ease-in-out -3s infinite; }
-.anim-phase-3 > * { animation: iconDraw 4.5s ease-in-out -1.5s infinite; }
+.anim-phase-1 > * {
+  animation: iconDraw 4.5s ease-in-out infinite;
+}
+.anim-phase-2 > * {
+  animation: iconDraw 4.5s ease-in-out -3s infinite;
+}
+.anim-phase-3 > * {
+  animation: iconDraw 4.5s ease-in-out -1.5s infinite;
+}
 
 @keyframes iconDraw {
-  0%      { stroke-dashoffset: 150; opacity: 0; }
-  5%      { stroke-dashoffset: 150; opacity: 1; }
-  22%     { stroke-dashoffset: 0;   opacity: 1; }
-  27%     { stroke-dashoffset: 0;   opacity: 1; }
-  33.33%  { stroke-dashoffset: -150; opacity: 0; }
-  100%    { stroke-dashoffset: -150; opacity: 0; }
+  0% {
+    stroke-dashoffset: 150;
+    opacity: 0;
+  }
+  5% {
+    stroke-dashoffset: 150;
+    opacity: 1;
+  }
+  22% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  27% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  33.33% {
+    stroke-dashoffset: -150;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: -150;
+    opacity: 0;
+  }
 }
 
 /* 물결 도트 + phase 색상 전환 */
@@ -726,23 +789,47 @@ body.landing-active #flutter-host {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  animation: wave 1.4s ease-in-out infinite,
-             dotColor 4.5s ease-in-out infinite;
+  animation:
+    wave 1.4s ease-in-out infinite,
+    dotColor 4.5s ease-in-out infinite;
 }
 
-.wave-dot:nth-child(2) { animation-delay: 0.15s, 0s; }
-.wave-dot:nth-child(3) { animation-delay: 0.3s, 0s; }
+.wave-dot:nth-child(2) {
+  animation-delay: 0.15s, 0s;
+}
+.wave-dot:nth-child(3) {
+  animation-delay: 0.3s, 0s;
+}
 
 @keyframes wave {
-  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
-  30%           { transform: translateY(-6px); opacity: 1; }
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-6px);
+    opacity: 1;
+  }
 }
 
 @keyframes dotColor {
-  0%, 30%       { background: #2563eb; }
-  33.33%, 63%   { background: #16a34a; }
-  66.67%, 96%   { background: #ea580c; }
-  100%          { background: #2563eb; }
+  0%,
+  30% {
+    background: #2563eb;
+  }
+  33.33%,
+  63% {
+    background: #16a34a;
+  }
+  66.67%,
+  96% {
+    background: #ea580c;
+  }
+  100% {
+    background: #2563eb;
+  }
 }
 
 .loading-text {
@@ -907,8 +994,16 @@ body.landing-active #flutter-host {
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: var(--radius-md);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
-  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
-    system-ui, Roboto, 'Helvetica Neue', 'Noto Sans KR', sans-serif;
+  font-family:
+    'Pretendard Variable',
+    Pretendard,
+    -apple-system,
+    BlinkMacSystemFont,
+    system-ui,
+    Roboto,
+    'Helvetica Neue',
+    'Noto Sans KR',
+    sans-serif;
   font-size: 0.875rem;
   line-height: 1.6;
   z-index: 300;

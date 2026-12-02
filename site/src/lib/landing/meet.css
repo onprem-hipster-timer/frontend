@@ -1,9 +1,17 @@
-/* /meet 모임 소개 페이지. 랜딩(/landing/style.css)의 머리띠·버튼·섹션을 그대로 쓰고 이 페이지에만 있는 것을 둔다 */
+/* /meet 모임 소개 페이지. 랜딩(style.css)의 머리띠·버튼·섹션을 그대로 쓰고 이 페이지에만 있는 것을 둔다 */
 
 body.meet-page {
   margin: 0;
-  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
-    system-ui, Roboto, 'Helvetica Neue', 'Noto Sans KR', sans-serif;
+  font-family:
+    'Pretendard Variable',
+    Pretendard,
+    -apple-system,
+    BlinkMacSystemFont,
+    system-ui,
+    Roboto,
+    'Helvetica Neue',
+    'Noto Sans KR',
+    sans-serif;
   color: var(--ink);
   background: var(--surface);
   line-height: 1.65;

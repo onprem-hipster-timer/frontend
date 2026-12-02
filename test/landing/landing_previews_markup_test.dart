@@ -4,11 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:momeet/features/trial/presentation/utils/trial_preview_kind.dart';
 
 /// 랜딩·모임 소개의 미리보기 칸(`data-preview`)은 배포 때 tool/landing_previews/capture.mjs가 그 width·height로
-/// 미리보기 화면(`/demo/preview?kind=<종류>`)을 찍어 채운다. 찍기는 배포에서만 돌므로 칸을 여기서 확인한다.
+/// 미리보기 화면(`/demo/preview?kind=<종류>`)을 찍어 채운다. 찍기는 배포에서만 돌므로 칸을 페이지 소스(site/)에서 확인한다.
 void main() {
-  final html = File('web/index.html').readAsStringSync();
+  const landing = 'site/src/routes/(landing)/+page.svelte';
+  const meet = 'site/src/routes/(landing)/meet/+page.svelte';
+  final html = File(landing).readAsStringSync();
   final pages = {
-    for (final path in ['web/index.html', 'web/meet.html'])
+    for (final path in [landing, meet])
       path: RegExp(
         r'<(?:img|source)\b[^>]*\bdata-preview="[^"]*"[^>]*>',
       ).allMatches(File(path).readAsStringSync()).map((m) => m[0]!).toList(),
@@ -35,7 +37,7 @@ void main() {
   const bentoKinds = {'calendar', 'todo', 'timer'};
 
   final kinds = slots.map((tag) => attr(tag, 'data-preview')).toSet();
-  final landingKinds = pages['web/index.html']!
+  final landingKinds = pages[landing]!
       .map((tag) => attr(tag, 'data-preview'))
       .toSet();
 

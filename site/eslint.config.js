@@ -13,6 +13,8 @@ const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
 export default defineConfig(
   includeIgnoreFile(gitignorePath),
+  // static/은 손대지 않고 그대로 내보내는 파일이다(.prettierignore와 같다)
+  { ignores: ['static/'] },
   js.configs.recommended,
   ts.configs.recommended,
   svelte.configs.recommended,
