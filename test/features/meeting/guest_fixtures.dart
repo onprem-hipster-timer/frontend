@@ -24,8 +24,20 @@ class FakeGuestsClient extends Fake implements GuestsClient {
   /// 이 모임의 게스트: 이름 → handle
   final guests = <String, String>{};
 
-  /// 지금 약관 버전
+  /// 지금 약관 버전. 동의 기록의 버전이 이것과 다르면 409다
   var consentVersion = '2026-11-13';
+
+  /// 받은 요청의 순서: lookup, create, consent GET, consent PUT
+  final log = <String>[];
+
+  /// 받은 약관 동의 상태 조회의 Authorization 헤더
+  final consentReads = <String?>[];
+
+  /// 받은 약관 동의 기록의 Authorization 헤더
+  final consentAuthorizations = <String?>[];
+
+  /// 다음 약관 동의 상태 조회 하나가 이 오류로 실패한다
+  Object? consentReadError;
 
   /// 받은 이름 찾기 (이름, 토큰)
   final lookups = <(String, String?)>[];
@@ -51,8 +63,14 @@ class FakeGuestsClient extends Fake implements GuestsClient {
   /// 설정하면 자기 삭제가 이것이 끝날 때까지 기다린다
   Completer<void>? deleteGate;
 
+  /// 설정하면 약관 동의 기록이 이것이 끝날 때까지 기다린다
+  Completer<void>? consentGate;
+
   static String? _token(RequestOptions? options) =>
       options?.headers[turnstileTokenHeader] as String?;
+
+  static String? _authorization(RequestOptions? options) =>
+      options?.headers['Authorization'] as String?;
 
   Object? _take(Object? Function() read, void Function() clear) {
     final error = read();
@@ -66,15 +84,13 @@ class FakeGuestsClient extends Fake implements GuestsClient {
     RequestOptions? options,
   }) async {
     lookups.add((body.name, _token(options)));
+    log.add('lookup');
     final gate = lookupGate;
     if (gate != null) await gate.future;
     if (_take(() => lookupError, () => lookupError = null) case final e?) {
       throw e;
     }
-    return GuestLookupRead(
-      handle: guests[body.name],
-      consentVersion: consentVersion,
-    );
+    return GuestLookupRead(handle: guests[body.name]);
   }
 
   @override
@@ -83,11 +99,9 @@ class FakeGuestsClient extends Fake implements GuestsClient {
     RequestOptions? options,
   }) async {
     creates.add((body, _token(options)));
+    log.add('create');
     if (_take(() => createError, () => createError = null) case final e?) {
       throw e;
-    }
-    if (body.consent.version != consentVersion) {
-      throw guestError(409, 'ConsentVersionMismatchError');
     }
     if (guests.containsKey(body.name)) {
       throw guestError(409, 'GuestNameTakenError');
@@ -112,13 +126,35 @@ class FakeGuestsClient extends Fake implements GuestsClient {
   }
 
   @override
+  Future<GuestConsentRead> getMyConsentV1GuestsMeConsentGet({
+    RequestOptions? options,
+  }) async {
+    consentReads.add(_authorization(options));
+    log.add('consent GET');
+    if (_take(() => consentReadError, () => consentReadError = null)
+        case final e?) {
+      throw e;
+    }
+    return GuestConsentRead(
+      consentVersion: consentVersion,
+      consentRequired: true,
+    );
+  }
+
+  @override
   Future<void> putMyConsentV1GuestsMeConsentPut({
     required ConsentCreate body,
     RequestOptions? options,
   }) async {
     consents.add((body, _token(options)));
+    consentAuthorizations.add(_authorization(options));
+    log.add('consent PUT');
+    await consentGate?.future;
     if (_take(() => consentError, () => consentError = null) case final e?) {
       throw e;
+    }
+    if (body.version != consentVersion) {
+      throw guestError(409, 'ConsentVersionMismatchError');
     }
   }
 }

@@ -227,9 +227,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       // 메인 앱 (Floating Navigation 포함)
       // ============================================================
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) {
-          return ScaffoldWithNavBar(navigationShell: navigationShell);
-        },
+        builder: (context, state, navigationShell) => ConsentNoticeHost(
+          child: ScaffoldWithNavBar(navigationShell: navigationShell),
+        ),
         branches: [
           // 1. 캘린더 브랜치
           StatefulShellBranch(

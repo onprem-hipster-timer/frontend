@@ -276,7 +276,11 @@ void main() {
       await tester.tap(agree);
       await tester.pumpAndSettle();
 
-      expect(guests.lookups, [('민수', 'token-1')]);
+      expect(guests.log, [
+        'consent GET',
+        'consent PUT',
+      ], reason: '이름을 찾지 않고 지금 약관 버전을 받아 동의한다');
+      expect(turnstiles.issued, isEmpty, reason: '확인 상자의 토큰을 쓰지 않는다');
       final (consent, token) = guests.consents.single;
       expect(token, isNull, reason: '동의 기록에는 토큰을 담지 않는다');
       expect(consent.version, '2026-12-01');
@@ -303,6 +307,28 @@ void main() {
             .onPressed,
         isNull,
       );
+    });
+
+    testWidgets('다시 동의할 때마다 약관 버전을 새로 받아 마지막에 받은 버전으로 남긴다', (tester) async {
+      meetings.participateError = guestError(428, 'ConsentRequiredError');
+      guests.consentError = guestError(409, 'ConsentVersionMismatchError');
+      await pumpGuest(tester);
+      await tester.tap(find.text('전체 동의'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, '동의하고 계속하기'));
+      await tester.pumpAndSettle();
+
+      guests.consentVersion = '2026-12-01';
+      await tester.tap(find.text('전체 동의'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, '동의하고 계속하기'));
+      await tester.pumpAndSettle();
+
+      expect(guests.consents.map((c) => c.$1.version), [
+        '2026-11-13',
+        '2026-12-01',
+      ]);
+      expect(find.text('게스트 민수로 진행 중입니다'), findsOneWidget);
     });
 
     testWidgets('동의하지 않으면 로그아웃해 방문자 화면이 된다', (tester) async {

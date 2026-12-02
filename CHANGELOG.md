@@ -25,10 +25,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Todo
 - 공유받은 할 일(`GET /v1/todos?scope=shared`)이 있으면 할 일 대시보드에 개수와 함께 '공유받은 할 일' 줄을 두고, 누르면 공유한 사람별로 묶어 보기만 하는 화면을 연다. 공유된 상위·하위 할 일은 트리로 잇고, 내 해야 할 일 목록·할 일 고르기에는 넣지 않는다
 
+#### Legal
+- 약관 예고: 동의를 마친 회원이 탭 화면에 들어오면 프로필의 `consent_notice` 중 확인하지 않은 예고를 창으로 띄운다(같은 버전은 이번 로그인에서 한 번). 제목은 기기 시간대의 시행일로 'M월 D일부터 약관이 바뀝니다'(시행했으면 '바뀌었습니다'), 본문은 안내 문구와 시행 전에 다시 동의해야 하면 그 안내, 약관 주소가 있으면 '바뀌는 약관 보기' 링크를 둔다. 확인을 누르면 `PUT /v1/users/me/consent-notice`로 본 것을 남기고, 남기지 못해도 알리지 않는다. 예고가 있는 동안 마이페이지 설정의 약관 링크 아래 'M월 D일부터 바뀌는 약관' 줄이 같은 창을 연다
+
 ### Changed
 
 #### Visibility
 - 공유 설정이 없는 범위는 타이머·일정·할 일 모두 '나만 보기'로 부른다. 공유 설정 시트의 이 선택지에는 설명을 두지 않는다
+
+#### API
+- 스냅숏을 backend(543ee7d) 스펙으로 바꾸고 클라이언트를 재생성한다: 게스트 생성(`POST /v1/guests`)에 `consent`가 없고, 이름 찾기 응답(`GuestLookupRead`)은 `handle`만 담는다. 게스트 약관 동의 상태 `GET /v1/guests/me/consent`(`GuestConsentRead`), 다음 약관 예고(`ConsentNoticeRead`, 프로필의 `consent_notice`, `PUT /v1/users/me/consent-notice`·`ConsentNoticeSeenCreate`)
+
+#### Meeting
+- 게스트 입장: 처음 쓰는 이름은 동의 없이 만들고(`POST /v1/guests`) 로그인한 뒤, 게스트 상태가 되기 전에 `GET /v1/guests/me/consent`의 `consent_version`으로 폼에서 받은 동의를 `PUT /v1/guests/me/consent`로 남긴다. 남기지 못해도 들어가고, 모임이 동의를 요구하면(428) 모임 화면이 다시 동의를 받는다. 이미 있는 이름으로 들어갈 때는 동의를 보내지 않는다
+- 약관이 바뀌어 다시 받는 게스트 동의는 이름 찾기 대신 `GET /v1/guests/me/consent`로 지금 버전을 받는다(Turnstile 토큰을 쓰지 않는다)
+
+#### Network
+- `AuthInterceptor`는 요청이 직접 담은 `Authorization`을 바꾸지 않는다. 401로 다시 보낼 때는 새로 받은 JWT를 담는다
 
 ### Fixed
 

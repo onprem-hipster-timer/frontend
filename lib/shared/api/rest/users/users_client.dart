@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
 import '../models/consent_create.dart';
+import '../models/consent_notice_seen_create.dart';
 import '../models/my_profile_read.dart';
 
 part 'users_client.g.dart';
@@ -33,6 +34,18 @@ abstract class UsersClient {
   @PUT('/v1/users/me/consent')
   Future<MyProfileRead> putMyConsentV1UsersMeConsentPut({
     @Body() required ConsentCreate body,
+    @DioOptions() RequestOptions? options,
+  });
+
+  /// Put My Consent Notice.
+  ///
+  /// 다음 약관 예고(`consent_notice`)를 확인한 기록. 지금의 예고 내용을 처음 확인한 시각을 남기고(프로필의.
+  /// `consent_notice.seen_at`), 다시 보내도 바꾸지 않는다. 같은 버전의 예고 내용이 바뀌면 다시 확인할 수 있다.
+  ///
+  /// `version`은 프로필 응답의 `consent_notice.version`이어야 한다(다르거나 예고가 없으면 409).
+  @PUT('/v1/users/me/consent-notice')
+  Future<void> putMyConsentNoticeV1UsersMeConsentNoticePut({
+    @Body() required ConsentNoticeSeenCreate body,
     @DioOptions() RequestOptions? options,
   });
 
