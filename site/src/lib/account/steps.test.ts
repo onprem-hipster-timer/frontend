@@ -63,7 +63,8 @@ describe('afterLogin', () => {
 
     expect(outcome).toEqual({
       kind: 'go',
-      url: 'http://localhost:8080/oauth2/auth?login_verifier=x'
+      url: 'http://localhost:8080/oauth2/auth?login_verifier=x',
+      replace: true
     });
   });
 });

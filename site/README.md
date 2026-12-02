@@ -37,6 +37,7 @@ auth(Kratos, Hydra)가 로그인 중에 브라우저를 보내는 화면이다. 
 
 - 화면은 `src/lib/components/*Screen.svelte`, auth 요청과 응답 처리는 `src/lib/account/`에 있다.
 - `/account/login`을 `login_challenge`와 `flow` 없이 열면 앱의 `/#/login`으로 주소를 바꾼다. 로그인은 앱이 시작한다.
+- 로그인·게스트 로그인 제출과 클라이언트 승인을 마치고 auth가 준 주소로 갈 때는 `location.replace`를 쓴다. 쓴 화면은 방문 기록에 남지 않는다. Google로 가거나 계정 화면 사이를 오갈 때는 `location.assign`을 쓴다.
 - auth의 `CORS_ALLOWED_ORIGINS`에 이 사이트의 출처를 넣는다.
 - 계정 화면의 `Content-Security-Policy`는 배포한 사이트가 응답 헤더로 붙인다(`../vercel.json`의 `/account/(.*)` 규칙). 요청은 `AUTH_PUBLIC_URL`과 `API_BASE_URL`로만 보내고, 스크립트·스타일·글꼴·그림은 이 사이트에서만 받으며(Turnstile 위젯의 스크립트와 프레임만 `https://challenges.cloudflare.com`), 다른 사이트의 프레임 안에 표시되지 않는다. 인라인 스크립트는 허용하지 않고, 인라인 `style` 속성은 해시로 지정한 것만 허용한다. 다른 페이지에는 붙이지 않는다.
 - 그래서 `pnpm build`는 계정 화면에서 SvelteKit이 넣는 시작 스크립트를 `build/account/<화면>.start.js`로 옮긴다(`tools/account-start.ts`). 개발 서버(`pnpm dev`)와 로컬에서는 이 헤더가 없고 시작 스크립트도 페이지 안에 있다.

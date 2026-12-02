@@ -41,7 +41,12 @@ export function afterLogin(
 
   if (res.status === 200 && res.body.session) return { kind: 'signed-in' };
 
-  return settle(res);
+  return signedInGo(settle(res));
+}
+
+// 로그인을 마치고 auth가 준 주소로 갈 때는 쓴 로그인 화면을 방문 기록에 남기지 않는다
+export function signedInGo(outcome: Outcome): Outcome {
+  return outcome.kind === 'go' ? { ...outcome, replace: true } : outcome;
 }
 
 // 회원 가입 제출 뒤. 가입하면 로그인되지 않고 이메일 인증으로 간다

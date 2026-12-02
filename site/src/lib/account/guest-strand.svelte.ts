@@ -16,6 +16,7 @@ import {
   type GuestRefusal
 } from './guest';
 import { settle, type Outcome } from './outcome';
+import { signedInGo } from './steps';
 import { TurnstileFailure, type Turnstile } from './turnstile.svelte';
 
 // 찾은 이름. handle이 없으면 처음 쓰는 이름이다
@@ -158,7 +159,7 @@ export class GuestStrand {
 
     if (!res) return null;
 
-    const outcome = settle(res);
+    const outcome = signedInGo(settle(res));
 
     if (outcome.kind === 'go' || outcome.kind === 'expired') return outcome;
 

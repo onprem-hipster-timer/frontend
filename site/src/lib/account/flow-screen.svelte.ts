@@ -74,7 +74,9 @@ export class FlowScreen {
 
       if (target) {
         this.#leaving = true;
-        location.assign(target);
+
+        if (outcome.replace) location.replace(target);
+        else location.assign(target);
       }
     } else if (outcome.kind === 'flow') {
       this.flow = outcome.flow;

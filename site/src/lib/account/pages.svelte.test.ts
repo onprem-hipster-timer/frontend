@@ -342,6 +342,58 @@ describe('로그인 화면', () => {
     }
   );
 
+  it('로그인하면 auth가 준 주소로 가고 로그인 화면은 방문 기록에 남기지 않는다', async () => {
+    auth([
+      ['/login/browser', [{ status: 200, body: flow('l1') }]],
+      ['/submit', [signedInRedirect()]]
+    ]);
+
+    const visits = watchNavigation();
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await vi.waitFor(() => expect(visits).toEqual([{ url: hydraContinue(), type: 'replace' }]));
+  });
+
+  it('이메일 인증 전 계정으로 로그인하면 이메일 인증 화면으로 가고 로그인 화면은 방문 기록에 남긴다', async () => {
+    auth([
+      ['/login/browser', [{ status: 200, body: flow('l1') }]],
+      [
+        '/submit',
+        [
+          {
+            status: 403,
+            body: {
+              error: {
+                id: 'session_verified_address_required',
+                details: { continue_with: [{ action: 'show_verification_ui', flow: { id: 'v1' } }] }
+              }
+            }
+          }
+        ]
+      ]
+    ]);
+
+    const visits = watchNavigation();
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await vi.waitFor(() =>
+      expect(visits).toEqual([
+        {
+          url: new URL('/account/verification?flow=v1&login_challenge=ch-1', location.href).href,
+          type: 'push'
+        }
+      ])
+    );
+  });
+
   it('제출한 플로우가 만료되었으면 새 플로우를 만들고 다시 시도하라고 알린다', async () => {
     const sent = auth([
       [
@@ -495,6 +547,19 @@ function googleRedirect() {
   };
 }
 
+// 로그인을 마치면 Kratos가 422로 주는 Hydra 주소. 테스트 화면이 바뀌지 않게 해시만 다르다
+const hydraContinue = () => `${location.href.split('#')[0]}#hydra-continue`;
+
+function signedInRedirect() {
+  return {
+    status: 422,
+    body: {
+      error: { id: 'browser_location_change_required' },
+      redirect_browser_to: hydraContinue()
+    }
+  };
+}
+
 describe('Google 로그인', () => {
   beforeEach(() => openAt('?login_challenge=ch-1'));
 
@@ -570,6 +635,22 @@ describe('Google 로그인', () => {
       provider: 'google',
       csrf_token: 'csrf-l1'
     });
+  });
+
+  it('Google 버튼을 누르면 로그인 화면을 방문 기록에 남기고 Google로 간다', async () => {
+    auth([
+      ['/login/browser', [{ status: 200, body: flow('l1', [googleNode]) }]],
+      ['/submit', [googleRedirect()]]
+    ]);
+
+    const visits = watchNavigation();
+    const screen = await render(LoginPage);
+
+    await screen.getByRole('button', { name: 'Google 계정으로 계속하기' }).click();
+
+    await vi.waitFor(() =>
+      expect(visits).toEqual([{ url: googleRedirect().body.redirect_browser_to, type: 'push' }])
+    );
   });
 
   it('Google 버튼을 연달아 눌러도 한 번만 보내고, Google로 가는 동안 버튼을 다시 누를 수 없다', async () => {
@@ -931,6 +1012,21 @@ describe('게스트 참여', () => {
       guestLookup,
       `${AUTH_PUBLIC_URL}/identity/self-service/submit?flow=l1`
     ]);
+  });
+
+  it('게스트로 로그인하면 auth가 준 주소로 가고 로그인 화면은 방문 기록에 남기지 않는다', async () => {
+    const visits = watchNavigation();
+
+    const { screen } = await openGuestForm([
+      [guestLookup, [{ status: 200, body: { handle: 'g1@guest.invalid' } }]],
+      ['/submit', [signedInRedirect()]]
+    ]);
+
+    await screen.getByLabelText('닉네임').fill('민수');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('1234');
+    await screen.getByRole('button', { name: /^(들어가기|참여하기)$/ }).click();
+
+    await vi.waitFor(() => expect(visits).toEqual([{ url: hydraContinue(), type: 'replace' }]));
   });
 
   it('들어가기를 연달아 눌러도 찾기, 만들기, 로그인 제출을 한 번씩만 보낸다', async () => {
@@ -1605,6 +1701,24 @@ describe('클라이언트 승인 화면', () => {
       .element(screen.getByRole('alert'))
       .toHaveTextContent('요청 시간이 지났습니다. 처음부터 다시 시도해주세요');
     await expect.element(screen.getByRole('button', { name: '계속하기' })).not.toBeInTheDocument();
+  });
+
+  it('계속하기를 누르면 auth가 준 주소로 가고 승인 화면은 방문 기록에 남기지 않는다', async () => {
+    openAt('?consent_challenge=cc-1');
+    auth([
+      [
+        '/consent/request',
+        [{ status: 200, body: { client_id: 'c1', requested_scope: ['openid'] } }]
+      ],
+      ['/consent', [{ status: 200, body: { redirect_to: hydraContinue() } }]]
+    ]);
+
+    const visits = watchNavigation();
+    const screen = await render(ConsentPage);
+
+    await screen.getByRole('button', { name: '계속하기' }).click();
+
+    await vi.waitFor(() => expect(visits).toEqual([{ url: hydraContinue(), type: 'replace' }]));
   });
 
   it('취소를 보내지 못하면 알리고 다시 누를 수 있게 한다', async () => {

@@ -26,7 +26,8 @@
     const res = await decideConsent(fetch, challenge, accept);
     const target = res.status === 200 && safeTarget(res.body.redirect_to ?? '', location.href);
 
-    if (target) return location.assign(target);
+    // 결정을 보낸 화면은 다시 쓸 수 없으므로 방문 기록에 남기지 않는다
+    if (target) return location.replace(target);
 
     notice = errorNotice(res);
     busy = false;

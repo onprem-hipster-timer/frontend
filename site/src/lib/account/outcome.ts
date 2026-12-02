@@ -8,8 +8,8 @@ export type Notice = { text: string; tone: 'info' | 'error' };
 export const accountLinkMessage = 1010016;
 
 export type Outcome =
-  // 브라우저를 이 주소로 보낸다
-  | { kind: 'go'; url: string }
+  // 브라우저를 이 주소로 보낸다. replace이면 지금 화면을 방문 기록에 남기지 않는다
+  | { kind: 'go'; url: string; replace?: boolean }
   // 이 플로우로 계속한다
   | { kind: 'flow'; flow: Flow }
   // 플로우가 만료되어 새로 만들어야 한다
