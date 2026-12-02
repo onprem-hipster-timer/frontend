@@ -329,13 +329,31 @@ void main() {
         );
       });
 
-      test('기억한 주소가 앱의 경로가 아니면 버리고 처음 화면으로 간다', () {
+      test('기억한 주소가 앱 밖이면 로그인 여부와 상관없이 막은 주소를 담아 보안 경고로 간다', () {
         for (final remembered in [
           'https://evil.example',
           '//evil.example/path',
           'javascript:alert(1)',
-          '/unknown',
           '/todo?next=https://evil.example',
+        ]) {
+          final warning =
+              '${AppRoute.securityWarning.path}?blocked=${Uri.encodeComponent(remembered)}';
+          for (final isAuthenticated in [true, false]) {
+            expect(
+              leaveLoading(
+                isAuthenticated: isAuthenticated,
+                remembered: remembered,
+              ),
+              warning,
+              reason: '$isAuthenticated $remembered',
+            );
+          }
+        }
+      });
+
+      test('기억한 주소가 앱에 없는 내부 경로면 버리고 처음 화면으로 간다', () {
+        for (final remembered in [
+          '/unknown',
           AppRoute.loading.path,
           '${AppRoute.loading.path}?redirect=%2Ftodo',
           '',
@@ -1046,6 +1064,115 @@ void main() {
       test('불러오는 중에 연 로그인 화면의 돌아갈 곳이 앱에 없으면 불러온 뒤 보안 경고에서 멈춘다', () {
         expect(
           settle(loginFor(external), startLoading: true),
+          warningFor(external),
+        );
+      });
+
+      test('로그인하지 않았거나 게스트여도 돌아갈 곳이 앱에 없는 로그인 화면 대신 보안 경고에서 멈춘다', () {
+        for (final refused in [external, unregistered, 'javascript:alert(1)']) {
+          final at = loginFor(refused);
+          expect(
+            settle(at, isAuthenticated: false),
+            warningFor(refused),
+            reason: at,
+          );
+          expect(
+            settle(at, isAuthenticated: false, isGuest: true),
+            warningFor(refused),
+            reason: at,
+          );
+        }
+      });
+
+      test('로그인에 실패해 돌아온 로그인 화면도 돌아갈 곳이 앱에 없으면 보안 경고에서 멈춘다', () {
+        final failed = Uri(
+          path: AppRoute.login.path,
+          queryParameters: {'redirect': unregistered, 'failed': 'restart'},
+        ).toString();
+        expect(
+          settle(failed, isAuthenticated: false),
+          warningFor(unregistered),
+        );
+      });
+
+      test('로그인하지 않았으면 돌아갈 곳이 앱에 있거나 공개 화면인 로그인 화면에 머문다', () {
+        for (final redirect in [
+          '/timer/detail',
+          '/timer/detail?id=t1',
+          AppRoute.landing.path,
+        ]) {
+          expect(
+            settle(loginFor(redirect), isAuthenticated: false),
+            loginFor(redirect),
+          );
+        }
+      });
+
+      test('약관 동의 화면이 기억한 곳이 앱 밖이면 동의 화면에 머물고, 동의를 마치면 보안 경고에서 멈춘다', () {
+        final consent =
+            '${AppRoute.consent.path}?redirect=${Uri.encodeComponent(external)}';
+        expect(settle(consent, consentRequired: true), consent);
+        expect(settle(consent), warningFor(external));
+      });
+
+      test('탈퇴 대기 화면이 기억한 곳이 앱 밖이면 그 화면에 머물고, 탈퇴를 취소하면 보안 경고에서 멈춘다', () {
+        final grace =
+            '${AppRoute.accountDeletion.path}?redirect=${Uri.encodeComponent(external)}';
+        expect(settle(grace, deletionPending: true), grace);
+        expect(settle(grace), warningFor(external));
+
+        // 취소한 뒤 동의가 필요하면 동의 화면이 이어받는다
+        final consent = settle(grace, consentRequired: true);
+        expect(
+          consent,
+          '${AppRoute.consent.path}?redirect=${Uri.encodeComponent(external)}',
+        );
+        expect(settle(consent), warningFor(external));
+      });
+
+      test('동의 화면에 있다가 탈퇴 대기가 확인되어도 앱 밖 주소를 넘겨받는다', () {
+        final consent =
+            '${AppRoute.consent.path}?redirect=${Uri.encodeComponent(external)}';
+        expect(
+          settle(consent, consentRequired: true, deletionPending: true),
+          '${AppRoute.accountDeletion.path}?redirect=${Uri.encodeComponent(external)}',
+        );
+      });
+
+      test('게스트 세션 안내가 기억한 곳이 앱 밖이면 누구든 보안 경고에서 멈춘다', () {
+        final notice =
+            '${AppRoute.guestSession.path}?redirect=${Uri.encodeComponent(external)}';
+        expect(
+          settle(notice, isAuthenticated: false, isGuest: true),
+          warningFor(external),
+        );
+        expect(settle(notice, isAuthenticated: false), warningFor(external));
+        expect(settle(notice), warningFor(external));
+      });
+
+      test('게스트가 쿼리가 붙은 화면을 거쳐 회원으로 로그인하면 보안 경고 없이 그 화면으로 간다', () {
+        const target = '/timer/detail?id=t1';
+        final notice = settle(target, isAuthenticated: false, isGuest: true);
+        expect(
+          notice,
+          '${AppRoute.guestSession.path}?redirect=${Uri.encodeComponent(target)}',
+        );
+        final login = loginFor(Uri.parse(notice).queryParameters['redirect']!);
+        expect(settle(login, isAuthenticated: false, isGuest: true), login);
+        expect(settle(login), target);
+      });
+
+      test('불러오는 화면이 기억한 곳이 앱 밖이면 불러온 뒤 누구든 보안 경고에서 멈춘다', () {
+        final loading =
+            '${AppRoute.loading.path}?redirect=${Uri.encodeComponent(external)}';
+        expect(settle(loading), warningFor(external));
+        expect(settle(loading, isAuthenticated: false), warningFor(external));
+        expect(
+          settle(loading, isAuthenticated: false, isGuest: true),
+          warningFor(external),
+        );
+        expect(
+          settle(loading, consentRequired: true, deletionPending: true),
           warningFor(external),
         );
       });

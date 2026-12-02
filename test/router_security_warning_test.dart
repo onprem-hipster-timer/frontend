@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:momeet/core/analytics/analytics_consent.dart';
+import 'package:momeet/core/auth/oauth/pending_authorization.dart';
 import 'package:momeet/core/providers/browser_provider.dart';
 import 'package:momeet/core/providers/retry_policy.dart';
 import 'package:momeet/features/timer/presentation/providers/timer_providers.dart';
@@ -86,6 +87,7 @@ void main() {
       );
       expect(find.byType(SecurityWarningPage), findsOneWidget);
       expect(find.text(refused), findsOneWidget);
+      expect(harness.redirects, isEmpty);
     });
   }
 
@@ -126,5 +128,46 @@ void main() {
     expect(location(router), AppRoute.securityWarning.path);
     expect(find.byType(SecurityWarningPage), findsOneWidget);
     expect(find.text('차단된 리다이렉트 경로'), findsNothing);
+  });
+
+  for (final refused in ['https://other.example/path', '/not/registered']) {
+    testWidgets(
+      '로그인하지 않은 사용자가 돌아갈 곳이 $refused인 로그인 화면을 열면 로그인을 시작하지 않고 보안 경고에 그 주소가 보인다',
+      (tester) async {
+        harness = await AuthTestHarness.create(authenticated: false);
+        final router = await openAt(tester, loginFor(refused));
+
+        expect(
+          router.routerDelegate.currentConfiguration.uri.path,
+          AppRoute.securityWarning.path,
+        );
+        expect(find.byType(SecurityWarningPage), findsOneWidget);
+        expect(find.text(refused), findsOneWidget);
+        expect(harness.redirects, isEmpty);
+        expect(harness.tab.read(pendingAuthorizationKey), isNull);
+      },
+    );
+  }
+
+  testWidgets('로그인하지 않은 사용자가 보안 경고에서 홈으로 돌아가기를 누르면 처음 화면으로 간다', (tester) async {
+    harness = await AuthTestHarness.create(authenticated: false);
+    final router = await openAt(tester, loginFor('https://other.example'));
+    expect(find.byType(SecurityWarningPage), findsOneWidget);
+
+    await tester.ensureVisible(find.text('홈으로 돌아가기'));
+    await tester.tap(find.text('홈으로 돌아가기'));
+    await pumpAWhile(tester);
+
+    expect(location(router), AppRoute.landing.path);
+  });
+
+  testWidgets('로그인하지 않은 사용자가 돌아갈 곳이 앱에 있는 로그인 화면을 열면 보안 경고 없이 로그인을 시작한다', (
+    tester,
+  ) async {
+    harness = await AuthTestHarness.create(authenticated: false);
+    await openAt(tester, loginFor('/timer/detail?id=t1'), settle: false);
+
+    expect(find.byType(SecurityWarningPage), findsNothing);
+    expect(harness.redirects, hasLength(1));
   });
 }
