@@ -42,7 +42,7 @@ export function settle(res: AuthResponse): Outcome {
   return { kind: 'failed', notice: errorNotice(res) };
 }
 
-// Kratos 메시지 id별 문구. 목록에 없는 id는 Kratos의 문구(영어)를 그대로 보인다
+// Kratos 메시지 id별 문구. 목록에 없는 id는 오류면 일반 오류 문구로 바꾸고, 안내는 보이지 않는다
 const messages = new Map<number, string>([
   [1010003, '계속하려면 다시 로그인해주세요'],
   [1060001, '본인 확인을 마쳤습니다. 새 비밀번호를 입력해주세요.'],
@@ -65,8 +65,13 @@ const messages = new Map<number, string>([
   [4070006, '코드가 올바르지 않거나 이미 사용되었습니다']
 ]);
 
-export function messageText(message: UiText): string {
-  return messages.get(message.id) ?? message.text;
+export function messageText(message: UiText): string | null {
+  return messages.get(message.id) ?? (message.type === 'error' ? unknownError : null);
+}
+
+// 보일 문구만 남기고 같은 문구는 한 번만 둔다
+function messageTexts(list: UiText[]): string[] {
+  return [...new Set(list.flatMap((message) => messageText(message) ?? []))];
 }
 
 // 칸 이름(Kratos node의 name)별 오류 문구
@@ -86,17 +91,21 @@ export function flowMessages(flow: Flow, fields: string[]): FlowMessages {
     if (node.messages.length === 0) continue;
 
     if (fields.includes(name)) {
-      fieldErrors[name] = node.messages.map(messageText);
+      const texts = messageTexts(node.messages);
+
+      if (texts.length > 0) fieldErrors[name] = texts;
     } else {
       general.push(...node.messages);
     }
   }
 
-  if (general.length === 0) return { notice: null, fieldErrors };
+  const texts = messageTexts(general);
+
+  if (texts.length === 0) return { notice: null, fieldErrors };
 
   return {
     notice: {
-      text: general.map(messageText).join('\n'),
+      text: texts.join('\n'),
       tone: general.some((message) => message.type === 'error') ? 'error' : 'info'
     },
     fieldErrors

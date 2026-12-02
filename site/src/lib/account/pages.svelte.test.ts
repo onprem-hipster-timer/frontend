@@ -2083,3 +2083,48 @@ describe('약관과 보호 조치 안내 링크', () => {
     await expect.element(screen.getByRole('link', trustLink)).not.toBeInTheDocument();
   });
 });
+
+describe('Kratos가 보낸 모르는 메시지', () => {
+  beforeEach(() => openAt('?login_challenge=ch-1'));
+
+  it('모르는 안내 메시지만 온 로그인 화면에는 알림 상자가 없다', async () => {
+    const informed = flow('l1');
+
+    informed.ui.messages = [{ id: 9999999, text: 'Something new happened', type: 'info' }];
+    auth([['/login/browser', [{ status: 200, body: informed }]]]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+    expect(screen.container.textContent).not.toContain('Something new happened');
+  });
+
+  it('로그인 제출에 모르는 오류가 여럿 오면 일반 오류 문구를 한 번만 알린다', async () => {
+    const rejected = flow('l1');
+
+    rejected.ui.messages = [
+      { id: 9999998, text: 'Something broke', type: 'error' },
+      { id: 9999999, text: 'Something else broke', type: 'error' }
+    ];
+    auth([
+      ['/login/browser', [{ status: 200, body: flow('l1') }]],
+      ['/submit', [{ status: 400, body: rejected }]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    const alert = screen.getByRole('alert');
+
+    // 알림 상자 안의 글자는 일반 오류 문구 하나뿐이다
+    await vi.waitFor(() =>
+      expect(alert.element().textContent?.trim()).toBe(
+        '오류가 발생했습니다. 잠시 후 다시 시도해주세요'
+      )
+    );
+  });
+});

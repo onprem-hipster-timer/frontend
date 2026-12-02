@@ -74,13 +74,77 @@ describe('flowMessages', () => {
     });
   });
 
-  it('모르는 메시지 id는 Kratos의 문구를 그대로 보인다', () => {
+  it('모르는 안내 메시지 id는 보이지 않고 빈 알림도 두지 않는다', () => {
     const unknown: Flow = {
       ...flow,
       ui: { ...flow.ui, messages: [{ id: 9999999, text: 'Something new', type: 'info' }] }
     };
 
-    expect(flowMessages(unknown, []).notice).toEqual({ text: 'Something new', tone: 'info' });
+    expect(flowMessages(unknown, [])).toEqual({ notice: null, fieldErrors: {} });
+  });
+
+  it('모르는 오류 메시지 id가 여럿 와도 일반 오류 문구를 한 번만 보인다', () => {
+    const unknown: Flow = {
+      ...flow,
+      ui: {
+        ...flow.ui,
+        messages: [
+          { id: 9999998, text: 'Something broke', type: 'error' },
+          { id: 9999999, text: 'Something else broke', type: 'error' }
+        ]
+      }
+    };
+
+    expect(flowMessages(unknown, []).notice).toEqual({
+      text: '오류가 발생했습니다. 잠시 후 다시 시도해주세요',
+      tone: 'error'
+    });
+  });
+
+  it('아는 오류와 모르는 오류가 함께 오면 아는 문구와 일반 오류 문구를 하나씩 보인다', () => {
+    const mixed: Flow = {
+      ...flow,
+      ui: {
+        ...flow.ui,
+        messages: [
+          { id: 9999998, text: 'Something broke', type: 'error' },
+          { id: 4000006, text: 'invalid', type: 'error' },
+          { id: 9999999, text: 'Something else broke', type: 'error' }
+        ]
+      }
+    };
+
+    expect(flowMessages(mixed, []).notice).toEqual({
+      text: '오류가 발생했습니다. 잠시 후 다시 시도해주세요\n이메일 또는 비밀번호가 올바르지 않습니다',
+      tone: 'error'
+    });
+  });
+
+  it('칸의 모르는 오류는 일반 오류 문구로, 모르는 안내는 빼고 보인다', () => {
+    const nodes: Flow = {
+      ...flow,
+      ui: {
+        ...flow.ui,
+        nodes: [
+          {
+            attributes: { name: 'password' },
+            messages: [
+              { id: 9999998, text: 'Something broke', type: 'error' },
+              { id: 9999997, text: 'Something broke too', type: 'error' }
+            ]
+          },
+          {
+            attributes: { name: 'identifier' },
+            messages: [{ id: 9999999, text: 'Just so you know', type: 'info' }]
+          }
+        ]
+      }
+    };
+
+    expect(flowMessages(nodes, ['identifier', 'password'])).toEqual({
+      notice: null,
+      fieldErrors: { password: ['오류가 발생했습니다. 잠시 후 다시 시도해주세요'] }
+    });
   });
 
   it('화면에 있는 칸의 메시지는 그 칸의 오류로, 없는 칸의 메시지는 알림으로 나눈다', () => {
