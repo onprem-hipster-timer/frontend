@@ -50,7 +50,7 @@
 </script>
 
 <svelte:head>
-  <title>로그인 | momeet</title>
+  <title>로그인 | 모모밋</title>
 </svelte:head>
 
 <ClientApprovalScreen

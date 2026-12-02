@@ -1907,3 +1907,32 @@ describe('메일 링크로 인증한 뒤 앱 로그인', () => {
       .toHaveAttribute('href', '/#/login');
   });
 });
+
+// 일곱 계정 화면과 그 화면을 여는 주소. auth에 연결되지 않아도 틀은 그대로 그린다
+const accountPages = [
+  ['로그인', LoginPage, '?login_challenge=ch-1'],
+  ['회원가입', RegistrationPage, ''],
+  ['이메일 인증', VerificationPage, ''],
+  ['비밀번호 재설정', RecoveryPage, ''],
+  ['비밀번호 변경', SettingsPage, '?flow=s1'],
+  ['클라이언트 승인', ConsentPage, '?consent_challenge=cc-1'],
+  ['인증 오류', ErrorPage, '?id=e-1']
+] as const;
+
+describe('계정 화면의 서비스 이름', () => {
+  it.each(accountPages)(
+    '%s 화면을 열면 맨 위에 mo.momeet과 모모밋이 첫 화면 링크로 보이고 창 제목은 모모밋으로 끝난다',
+    async (_, Page, search) => {
+      auth([]);
+      openAt(search);
+      const screen = await render(Page);
+
+      const brand = screen.getByRole('link', { name: 'mo.momeet 모모밋' });
+
+      await expect.element(brand).toHaveAttribute('href', '/');
+      // 배지는 글자 옆의 꾸밈이라 이름에 더하지 않는다
+      expect(brand.element().querySelector('img')?.getAttribute('alt')).toBe('');
+      await vi.waitFor(() => expect(document.title).toMatch(/ \| 모모밋$/));
+    }
+  );
+});

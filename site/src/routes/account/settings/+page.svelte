@@ -62,7 +62,7 @@
 </script>
 
 <svelte:head>
-  <title>비밀번호 변경 | momeet</title>
+  <title>비밀번호 변경 | 모모밋</title>
 </svelte:head>
 
 <NewPasswordScreen

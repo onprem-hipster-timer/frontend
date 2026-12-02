@@ -3,7 +3,7 @@
   import { fn } from 'storybook/test';
   import ClientApprovalScreen from './ClientApprovalScreen.svelte';
 
-  // 클라이언트 승인 화면(/account/consent). 다른 서비스가 momeet 계정으로 로그인하려 할 때 계속할지 묻는다
+  // 클라이언트 승인 화면(/account/consent). 다른 서비스가 모모밋 계정으로 로그인하려 할 때 계속할지 묻는다
   const { Story } = defineMeta({
     title: 'Components/ClientApprovalScreen',
     component: ClientApprovalScreen,

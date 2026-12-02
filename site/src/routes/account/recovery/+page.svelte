@@ -88,7 +88,7 @@
 </script>
 
 <svelte:head>
-  <title>비밀번호 재설정 | momeet</title>
+  <title>비밀번호 재설정 | 모모밋</title>
 </svelte:head>
 
 <CodeScreen

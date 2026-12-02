@@ -59,7 +59,7 @@
 </script>
 
 <svelte:head>
-  <title>이메일 인증 | momeet</title>
+  <title>이메일 인증 | 모모밋</title>
 </svelte:head>
 
 <CodeScreen

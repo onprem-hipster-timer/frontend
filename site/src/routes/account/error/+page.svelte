@@ -25,7 +25,7 @@
 </script>
 
 <svelte:head>
-  <title>인증 오류 | momeet</title>
+  <title>인증 오류 | 모모밋</title>
 </svelte:head>
 
 <AuthErrorScreen {errorId} {detail} loginHref={accountHref('login', null, null)} />

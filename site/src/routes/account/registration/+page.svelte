@@ -94,7 +94,7 @@
 </script>
 
 <svelte:head>
-  <title>회원가입 | momeet</title>
+  <title>회원가입 | 모모밋</title>
 </svelte:head>
 
 <RegistrationScreen
