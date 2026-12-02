@@ -1187,6 +1187,70 @@ describe('비밀번호 재설정 화면', () => {
     await expect.element(screen.getByRole('button', { name: '코드 받기' })).toBeEnabled();
     expect(sent.filter((s) => s.method === 'POST')).toHaveLength(0);
   });
+
+  it('로그아웃 뒤 코드 요청이 한도에 걸리면 알리고, 다시 누르면 끝난 세션을 두고 코드를 요청한다', async () => {
+    const created = { status: 200, body: flow('rc1', [], 'choose_method') };
+
+    auth([
+      ['/recovery/browser', [refused, created, created, created]],
+      [
+        '/sessions/whoami',
+        [{ status: 200, body: { identity: { traits: { email: 'haneul@example.com' } } } }]
+      ],
+      [
+        '/logout/browser',
+        [
+          { status: 200, body: { logout_url: `${self}/logout?token=t` } },
+          { status: 401, body: { error: { id: 'session_inactive' } } },
+          { status: 401, body: { error: { id: 'session_inactive' } } }
+        ]
+      ],
+      ['/logout?token=t', [{ status: 204, body: {} }]],
+      ['/submit', [{ status: 429, body: {} }, sentEmail, sentEmail]]
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+    await expect.element(screen.getByText(/요청이 너무 많습니다/)).toBeVisible();
+
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+    await expect.element(screen.getByLabelText('재설정 코드')).toBeVisible();
+  });
+
+  it('로그인한 브라우저에서 계정 주소를 묻는 요청이 연결되지 않으면 이메일 칸을 보인다', async () => {
+    auth([['/recovery/browser', [refused]]]);
+
+    const screen = await render(RecoveryPage);
+
+    await expect.element(screen.getByLabelText('이메일')).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: '코드 받기' })).toBeEnabled();
+  });
+
+  it('로그인한 브라우저에서 코드를 받은 뒤 코드 다시 받기를 누르면 로그아웃 없이 같은 플로우에 다시 요청한다', async () => {
+    const sent = auth([
+      ['/recovery/browser', [refused, { status: 200, body: flow('rc1', [], 'choose_method') }]],
+      [
+        '/sessions/whoami',
+        [{ status: 200, body: { identity: { traits: { email: 'haneul@example.com' } } } }]
+      ],
+      ...loggedOut,
+      ['/submit', [sentEmail]]
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+    await expect.element(screen.getByLabelText('재설정 코드')).toBeVisible();
+    await screen.getByRole('button', { name: '코드 다시 받기' }).click();
+
+    await expect.poll(() => sent.filter((s) => s.method === 'POST')).toHaveLength(2);
+    expect(JSON.parse(sent.at(-1)?.body ?? '{}')).toMatchObject({
+      method: 'code',
+      email: 'haneul@example.com'
+    });
+    expect(sent.filter((s) => s.url.includes('/logout'))).toHaveLength(2);
+  });
 });
 
 describe('비밀번호 확인 칸', () => {
