@@ -25,6 +25,7 @@ import 'package:momeet/features/timer/presentation/widgets/shared_timer_item.dar
 import 'package:momeet/features/timer/presentation/providers/break_timer_provider.dart';
 import 'package:momeet/features/timer/presentation/providers/timer_providers.dart';
 import 'package:momeet/features/timer/presentation/widgets/timer_dial.dart';
+import 'package:momeet/features/timer/presentation/widgets/timer_dial_painter.dart';
 import 'package:momeet/features/timer/presentation/widgets/timer_share_sheet.dart';
 import 'package:momeet/features/todo/presentation/providers/todo_provider.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_status_selector_view.dart';
@@ -3482,6 +3483,34 @@ void main() {
         final dialBox = tester.getRect(find.byType(TimerDial));
         expect(dialBox.left - dashboard.left, 24);
       });
+
+      for (final (size, textScale, inside) in const [
+        (Size(844, 390), 1.0, true),
+        (Size(360, 800), 2.0, true),
+        (Size(360, 800), 1.0, false),
+        (Size(390, 844), 1.0, false),
+      ]) {
+        final label =
+            '${size.width.toInt()}x${size.height.toInt()} 글자 $textScale배';
+        testWidgets(
+          '$label 실행 중: 다이얼 한 변이 ${dialLabelsInsideBelowSide.toInt()}보다 작을 때만 숫자를 원판 안에 둔다',
+          (tester) async {
+            await pumpInShell(
+              tester,
+              size: size,
+              textScale: textScale,
+              timer: running,
+            );
+
+            final face = tester.getRect(dialFace());
+            final painter =
+                tester.widget<CustomPaint>(dialFace()).painter!
+                    as TimerDialPainter;
+            expect(face.width < dialLabelsInsideBelowSide, inside);
+            expect(painter.layoutFor(face.width).inside, inside);
+          },
+        );
+      }
     });
 
     group('하단 내비 바 셸 안의 빈 목록 안내', () {

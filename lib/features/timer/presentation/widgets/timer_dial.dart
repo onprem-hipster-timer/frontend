@@ -226,6 +226,7 @@ class _TimerDialState extends State<TimerDial>
                       fontSize: side * 0.055,
                     ) ??
                     TextStyle(fontSize: side * 0.055),
+                contrastColors: [colorScheme.surface, colorScheme.onSurface],
               ),
             ),
           ),
