@@ -12,14 +12,17 @@ import 'package:momeet/app_route.dart';
 /// - `/`로 시작하는 상대 경로
 /// - `//`로 시작하지 않음 (프로토콜 상대 URL 차단)
 /// - `://` 포함하지 않음 (절대 URL 차단)
-/// - AppRoute enum에 등록된 보호 경로와 매칭 (화이트리스트)
+/// - AppRoute enum에 등록된 보호 경로와 매칭 (화이트리스트, 쿼리는 빼고 본다)
 @visibleForTesting
 bool isValidRedirectPath(String path) {
   if (path.isEmpty) return false;
   if (!path.startsWith('/')) return false;
   if (path.startsWith('//')) return false;
   if (path.contains('://')) return false;
-  if (!AppRoute.isKnownProtectedPath(path)) return false;
+  final routePath = Uri.tryParse(path)?.path;
+  if (routePath == null || !AppRoute.isKnownProtectedPath(routePath)) {
+    return false;
+  }
   return true;
 }
 
