@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_PUBLIC_URL } from '$app/env/public';
 import {
   accountHref,
@@ -303,6 +303,55 @@ describe('메일 링크의 인가 요청 복원', () => {
     accountLoginChallenge('new', storage);
     expect(accountLoginChallenge(null, storage)).toBe('new');
   });
+  describe('저장한 지 10분까지', () => {
+    const saved = Date.UTC(2026, 11, 3, 9, 0, 0);
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function savedAt(at: number) {
+      const storage = tab();
+
+      storage.setItem('momeet.oauth_pending', 'pending');
+      vi.useFakeTimers({ now: at });
+      accountLoginChallenge('original', storage);
+
+      return storage;
+    }
+
+    it('10분이 되기 직전이면 복원한다', () => {
+      const storage = savedAt(saved);
+
+      vi.setSystemTime(saved + 10 * 60 * 1000 - 1);
+      expect(accountLoginChallenge(null, storage)).toBe('original');
+    });
+
+    it('10분이 되었거나 지났으면 복원하지 않는다', () => {
+      const storage = savedAt(saved);
+
+      vi.setSystemTime(saved + 10 * 60 * 1000);
+      expect(accountLoginChallenge(null, storage)).toBeNull();
+      vi.setSystemTime(saved + 60 * 60 * 1000);
+      expect(accountLoginChallenge(null, storage)).toBeNull();
+    });
+
+    it('저장한 시각이 없으면 복원하지 않는다', () => {
+      const storage = tab();
+
+      storage.setItem('momeet.oauth_pending', 'pending');
+      storage.setItem('momeet.account_login_challenge', 'original');
+      expect(accountLoginChallenge(null, storage)).toBeNull();
+    });
+
+    it('저장한 시각이 숫자가 아니면 복원하지 않는다', () => {
+      const storage = savedAt(saved);
+
+      storage.setItem('momeet.account_login_challenge.at', 'yesterday');
+      expect(accountLoginChallenge(null, storage)).toBeNull();
+    });
+  });
+
   it('저장소를 쓸 수 없어도 주소의 challenge를 잃지 않는다', () => {
     const storage = {
       getItem: () => {
