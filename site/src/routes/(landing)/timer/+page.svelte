@@ -1,6 +1,7 @@
 <script lang="ts">
   import { jsonLdScript } from '#lib/landing/json-ld.js';
   import ConsentBanner from '#lib/components/ConsentBanner.svelte';
+  import PageHero from '#lib/components/PageHero.svelte';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
   import SiteNav from '#lib/components/SiteNav.svelte';
   import '#lib/landing/meet.css';
@@ -113,17 +114,16 @@
 <SiteNav current={null} actionHref="/meetings" actionLabel="모임 만들기" />
 
 <main>
-  <section class="hero">
-    <div class="hero-badge">집중 타이머</div>
-    <h1>할 일을 고르고,<br /><span>바로 집중</span>하세요</h1>
-    <p class="hero-desc">
-      할 일 옆 재생 버튼으로 타이머를 시작하면, 집중한 시간이 그 할 일에 쌓입니다.
-    </p>
-    <div class="hero-actions">
+  <PageHero
+    badge="집중 타이머"
+    description="할 일 옆 재생 버튼으로 타이머를 시작하면, 집중한 시간이 그 할 일에 쌓입니다."
+  >
+    {#snippet title()}할 일을 고르고,<br /><span>바로 집중</span>하세요{/snippet}
+    {#snippet actions()}
       <a href="/demo" class="btn-primary">체험하기</a>
       <a href="/#/landing" class="btn-ghost">모모밋 둘러보기 →</a>
-    </div>
-  </section>
+    {/snippet}
+  </PageHero>
 
   <section class="how">
     <div class="how-inner">

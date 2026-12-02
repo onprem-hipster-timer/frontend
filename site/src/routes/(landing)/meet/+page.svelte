@@ -1,6 +1,7 @@
 <script lang="ts">
   import { jsonLdScript } from '#lib/landing/json-ld.js';
   import ConsentBanner from '#lib/components/ConsentBanner.svelte';
+  import PageHero from '#lib/components/PageHero.svelte';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
   import SiteNav from '#lib/components/SiteNav.svelte';
   import '#lib/landing/meet.css';
@@ -129,40 +130,38 @@
 <SiteNav current="meet" actionHref="/meetings" actionLabel="모임 만들기" />
 
 <main>
-  <section class="hero meet-hero">
-    <div class="hero-text">
-      <div class="hero-badge">모임 일정 조율</div>
-      <h1>모두 되는 시간,<br /><span>링크 하나로</span> 찾으세요</h1>
-      <p class="hero-desc">
-        날짜를 고르고 링크를 보내면 각자 되는 시간을 칠하고, 모두가 되는 시간이 추천 시간으로 바로
-        보입니다.
-      </p>
-      <div class="hero-actions">
-        <a href="/meetings" class="btn-primary">모임 만들기</a>
-        <a href="/#/landing" class="btn-ghost">모모밋 둘러보기 →</a>
-      </div>
-    </div>
-    <figure class="phone-preview">
-      <picture>
-        <source
-          media="(max-width: 640px)"
-          srcset="/landing/previews/meeting-narrow.webp"
-          data-preview="meeting"
-          width="304"
-          height="760"
-        />
-        <img
-          src="/landing/previews/meeting.webp"
-          data-preview="meeting"
-          width="360"
-          height="900"
-          alt="네 사람이 되는 시간을 칠하고, 모두 되는 시간이 추천으로 뜬 모임 화면"
-          loading="lazy"
-          decoding="async"
-        />
-      </picture>
-    </figure>
-  </section>
+  <PageHero
+    badge="모임 일정 조율"
+    description="날짜를 고르고 링크를 보내면 각자 되는 시간을 칠하고, 모두가 되는 시간이 추천 시간으로 바로 보입니다."
+  >
+    {#snippet title()}모두 되는 시간,<br /><span>링크 하나로</span> 찾으세요{/snippet}
+    {#snippet actions()}
+      <a href="/meetings" class="btn-primary">모임 만들기</a>
+      <a href="/#/landing" class="btn-ghost">모모밋 둘러보기 →</a>
+    {/snippet}
+    {#snippet figure()}
+      <figure class="phone-preview">
+        <picture>
+          <source
+            media="(max-width: 640px)"
+            srcset="/landing/previews/meeting-narrow.webp"
+            data-preview="meeting"
+            width="304"
+            height="760"
+          />
+          <img
+            src="/landing/previews/meeting.webp"
+            data-preview="meeting"
+            width="360"
+            height="900"
+            alt="네 사람이 되는 시간을 칠하고, 모두 되는 시간이 추천으로 뜬 모임 화면"
+            loading="lazy"
+            decoding="async"
+          />
+        </picture>
+      </figure>
+    {/snippet}
+  </PageHero>
 
   <section class="how">
     <div class="how-inner">

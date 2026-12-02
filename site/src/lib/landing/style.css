@@ -177,6 +177,33 @@ body.landing-active {
   flex-wrap: wrap;
 }
 
+/* 그림이 있는 첫 화면은 글을 왼쪽, 그림을 오른쪽에 두고, 좁으면 그림을 버튼 아래 가운데에 둔다 */
+.hero-split {
+  max-width: 960px;
+}
+
+.hero-split .hero-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-split .phone-preview {
+  margin: 3rem auto 0;
+}
+
+@media (min-width: 801px) {
+  .hero-split {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    align-items: center;
+    column-gap: 3rem;
+  }
+
+  .hero-split .phone-preview {
+    margin: 0;
+  }
+}
+
 .btn-primary {
   display: inline-block;
   background: var(--ink);

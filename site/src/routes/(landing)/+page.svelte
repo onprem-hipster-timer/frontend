@@ -2,6 +2,7 @@
   import { jsonLdScript } from '#lib/landing/json-ld.js';
   import ConsentBanner from '#lib/components/ConsentBanner.svelte';
   import LoadingScreen from '#lib/components/LoadingScreen.svelte';
+  import PageHero from '#lib/components/PageHero.svelte';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
   import SiteNav from '#lib/components/SiteNav.svelte';
 
@@ -101,20 +102,18 @@
 <div id="landing">
   <SiteNav current="landing" actionHref="/#/login" actionLabel="로그인" />
 
-  <section class="hero">
-    <div class="hero-badge">캘린더 + 투두 + 타이머</div>
-    <h1>흩어진 하루,<br /><span>한 곳에서</span> 모으세요</h1>
-    <p class="hero-desc">
-      일정은 캘린더에, 할 일은 노트앱에, 집중은 또 다른 앱에. 매일 세 개의 앱을 오가는 대신, 모모밋
-      하나로 끝내세요.
-    </p>
-    <div class="hero-actions">
+  <PageHero
+    badge="캘린더 + 투두 + 타이머"
+    description="일정은 캘린더에, 할 일은 노트앱에, 집중은 또 다른 앱에. 매일 세 개의 앱을 오가는 대신, 모모밋 하나로 끝내세요."
+  >
+    {#snippet title()}흩어진 하루,<br /><span>한 곳에서</span> 모으세요{/snippet}
+    {#snippet actions()}
       <a href="/demo" class="btn-primary btn-enter-app disabled" data-ready-text="체험하기">
         모모밋을 가져오는 중...
       </a>
       <a href="#features" class="btn-ghost">어떻게 다른가요? ↓</a>
-    </div>
-  </section>
+    {/snippet}
+  </PageHero>
 
   <section class="bento" id="features">
     <p class="bento-label">Features</p>
