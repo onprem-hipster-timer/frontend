@@ -13,6 +13,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:momeet/core/utils/time_formatters.dart';
 import 'package:momeet/features/calendar/presentation/widgets/calendar_month_cell_view.dart';
 import 'package:momeet/features/calendar/presentation/widgets/calendar_view_view.dart';
+import 'package:momeet/features/calendar/presentation/widgets/marquee_text.dart';
+import 'package:momeet/features/calendar/presentation/widgets/schedule_appointment_block.dart';
 import 'package:momeet/features/timer/presentation/widgets/timer_dashboard_controls_view.dart';
 import 'package:momeet/features/timer/presentation/widgets/timer_dashboard_view.dart';
 import 'package:momeet/features/timer/presentation/widgets/timer_dial.dart';
@@ -111,8 +113,34 @@ Future<void> _open(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  await _settle(tester);
 }
+
+/// 1.5초 동안 그린다. 칸에 다 들어가지 않는 일정 제목은 계속 흐르므로 pumpAndSettle은 끝나지 않는다. 그 밖에 남는
+/// 움직임은 '흐르는 제목 말고는 더 그릴 프레임을 남기지 않는다' 테스트가 본다
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 15; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// 지금 흐르는 제목의 수. 흐르는 제목은 이어 붙인 두 번째 글자를 읽지 않게([ExcludeSemantics]) 둔다. 화면 밖에
+/// 그려 둔 기간의 제목은 멈춰 있으므로 세지 않는다
+int _flowingTitles() => find
+    .byType(MarqueeText)
+    .evaluate()
+    .where(
+      (element) =>
+          TickerMode.valuesOf(element).enabled &&
+          find
+              .descendant(
+                of: find.byElementPredicate((e) => identical(e, element)),
+                matching: find.byType(ExcludeSemantics),
+              )
+              .evaluate()
+              .isNotEmpty,
+    )
+    .length;
 
 /// 화면 안에 다 들어온 [finder]의 것. 달력은 넘기기 위해 앞뒤 기간도 화면 밖에 그려 둔다
 List<Rect> _shown(WidgetTester tester, Finder finder) {
@@ -191,9 +219,16 @@ void _expectScheduleOnDay(WidgetTester tester, String title, DateTime day) {
   final cell = _cellOf(tester, day);
   expect(cell.isCurrentMonth, isTrue, reason: '$day');
   final cellRect = tester.getRect(find.byWidget(cell));
-  final titles = _shown(tester, find.textContaining(title));
+  // 다 들어가지 않는 제목은 막대 안에서 흐르므로 글자 대신 제목이 든 막대의 자리를 본다
+  final bars = _shown(
+    tester,
+    find.ancestor(
+      of: find.textContaining(title),
+      matching: find.byType(ScheduleAppointmentBlock),
+    ),
+  );
   expect(
-    titles.where(
+    bars.where(
       (rect) =>
           rect.center.dx > cellRect.left && rect.center.dx < cellRect.right,
     ),
@@ -317,7 +352,7 @@ void main() {
               ]) {
                 await tester.sendKeyEvent(key);
               }
-              await tester.pumpAndSettle();
+              await _settle(tester);
             }
           }
           _expectNothingOpened(tester);
@@ -337,7 +372,7 @@ void main() {
         for (final rect in targets) {
           await tester.tapAt(rect.center);
           await tester.longPressAt(rect.center);
-          await tester.pumpAndSettle();
+          await _settle(tester);
         }
         _expectNothingOpened(tester);
       });
@@ -378,11 +413,21 @@ void main() {
       expect(created.providers, isEmpty);
     });
 
-    testWidgets('미리보기는 다 그린 뒤에 더 그릴 프레임을 남기지 않는다', (tester) async {
+    testWidgets('미리보기는 다 그린 뒤에 흐르는 제목 말고는 더 그릴 프레임을 남기지 않는다', (tester) async {
       for (final kind in TrialPreviewKind.values) {
         await _open(tester, kind, size: _sizes[kind]!.last);
 
-        expect(tester.binding.hasScheduledFrame, isFalse, reason: kind.name);
+        final flowing = _flowingTitles();
+        if (flowing == 0) {
+          expect(tester.binding.hasScheduledFrame, isFalse, reason: kind.name);
+        } else {
+          // 흐르는 제목마다 다음 프레임을 하나씩 기다린다
+          expect(
+            tester.binding.transientCallbackCount,
+            flowing,
+            reason: kind.name,
+          );
+        }
       }
     });
   });
@@ -466,7 +511,7 @@ void main() {
         expect(ready, isEmpty);
 
         fonts.complete();
-        await tester.pumpAndSettle();
+        await _settle(tester);
         await tester.pump();
 
         expect(ready, [kind.name]);
@@ -485,7 +530,7 @@ void main() {
       expect(ready, isEmpty);
 
       fonts.completeError(Exception('받지 못함'));
-      await tester.pumpAndSettle();
+      await _settle(tester);
       await tester.pump();
 
       expect(ready, [TrialPreviewKind.calendar.name]);
@@ -503,7 +548,7 @@ void main() {
 
       await tester.pumpWidget(const SizedBox());
       fonts.complete();
-      await tester.pumpAndSettle();
+      await _settle(tester);
       await tester.pump();
 
       expect(ready, isEmpty);
