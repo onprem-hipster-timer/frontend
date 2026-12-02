@@ -1,6 +1,7 @@
 <script lang="ts">
   import AccountField from '#lib/components/AccountField.svelte';
   import AccountFrame from '#lib/components/AccountFrame.svelte';
+  import GoogleSignInButton from '#lib/components/GoogleSignInButton.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { confirmPasswordErrors, type FieldErrors, type Notice } from '#lib/account/outcome.js';
 
@@ -13,6 +14,8 @@
     // 브라우저에 세션이 있어 가입할 수 없다. 로그아웃을 먼저 하게 한다
     signedIn?: boolean;
     loginHref: string;
+    // auth가 Google 로그인을 켰으면 그 버튼을 누를 때 부른다. 없으면 버튼을 두지 않는다
+    ongoogle?: () => void;
     onsubmit: () => void;
     onlogout: () => void;
   };
@@ -25,6 +28,7 @@
     disabled = false,
     signedIn = false,
     loginHref,
+    ongoogle,
     onsubmit,
     onlogout
   }: Props = $props();
@@ -75,6 +79,9 @@
       />
       <Button type="submit" class="mt-2 h-12 text-base font-semibold" {disabled}>회원가입</Button>
     </form>
+    {#if ongoogle}
+      <GoogleSignInButton {disabled} onclick={ongoogle} />
+    {/if}
   {/if}
 
   {#snippet footer()}

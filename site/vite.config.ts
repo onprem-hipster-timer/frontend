@@ -46,8 +46,16 @@ export default defineConfig({
       extensions: ['.svelte', '.svx', '.md']
     })
   ],
-  // layout.css가 앱의 글꼴 파일(../assets/fonts)을 쓴다
-  server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), '../assets/fonts'] } },
+  // layout.css가 앱의 글꼴 파일(../assets/fonts)을, Google 로그인 버튼이 앱의 로고를 쓴다
+  server: {
+    fs: {
+      allow: [
+        searchForWorkspaceRoot(process.cwd()),
+        '../assets/fonts',
+        '../assets/google_g_logo.webp'
+      ]
+    }
+  },
   test: {
     expect: {
       requireAssertions: true

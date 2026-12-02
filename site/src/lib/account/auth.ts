@@ -1,18 +1,25 @@
 // 계정 화면이 auth(Kratos, 클라이언트 승인 서비스)와 주고받는 요청. 쿠키를 함께 보내고, 토큰은 다루지 않는다.
 // 요구 사항은 auth 저장소의 docs/integrate/screens/common.md에 있다
 import { AUTH_PUBLIC_URL } from '$app/env/public';
+import { accountLinkMessage } from './outcome';
 
 const selfService = `${AUTH_PUBLIC_URL}/identity/self-service`;
 
 export type UiText = { id: number; text: string; type: string };
 
-export type UiNode = { attributes: { name?: string; value?: string }; messages: UiText[] };
+export type UiNode = {
+  group?: string;
+  attributes: { name?: string; value?: string };
+  messages: UiText[];
+};
 
 export type Flow = {
   id: string;
   state?: string;
   ui: { action: string; messages?: UiText[]; nodes: UiNode[] };
   identity?: { traits?: { email?: string } };
+  // 로그인 화면이 아닌 곳(Google 로그인 등)에서 Kratos가 보낸 플로우에도 인가 요청의 login_challenge가 남는다
+  oauth2_login_challenge?: string;
 };
 
 type ContinueWith = { action: string; flow?: { id: string } };
@@ -40,7 +47,8 @@ export type AuthBody = Partial<Flow> & {
 export type AuthResponse = { status: number; body: AuthBody; retryAfter: string | null };
 
 export type SubmitValues = {
-  method: 'password' | 'code';
+  method: 'password' | 'code' | 'oidc';
+  provider?: string;
   identifier?: string;
   password?: string;
   traits?: { email: string };
@@ -109,6 +117,23 @@ export function submitFlow(
   const csrf = nodeValue(flow, 'csrf_token');
 
   return call(fetcher, flow.ui.action, { ...values, csrf_token: csrf });
+}
+
+// 플로우가 Google 로그인을 제공하는지. auth의 Kratos가 Google을 켰을 때만 oidc 버튼 node가 있다
+export function offersGoogle(flow: Flow): boolean {
+  return flow.ui.nodes.some(
+    (node) =>
+      node.group === 'oidc' &&
+      node.attributes.name === 'provider' &&
+      node.attributes.value === 'google'
+  );
+}
+
+// Google 계정을 연결할 기존 계정의 이메일. 연결을 요청한 로그인 플로우가 아니면 null
+export function accountLinkEmail(flow: Flow): string | null {
+  if (!flow.ui.messages?.some((message) => message.id === accountLinkMessage)) return null;
+
+  return nodeValue(flow, 'identifier') || null;
 }
 
 export function nodeValue(flow: Flow, name: string): string {

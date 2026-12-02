@@ -19,7 +19,41 @@
   });
 </script>
 
+<!-- auth가 Google 로그인을 켜지 않았으면 Google 버튼이 없다 -->
 <Story name="처음 열었을 때" exportName="Empty" />
+
+<!-- auth가 Google 로그인을 켜면 로그인 버튼 아래에 Google 버튼이 생긴다 -->
+<Story name="Google 로그인 제공" exportName="WithGoogle" args={{ ongoogle: fn() }} />
+
+<!-- Google의 이메일로 이미 가입한 계정이 있을 때. 그 계정의 비밀번호로 로그인하면 Google이 연결된다 -->
+<Story
+  name="Google 계정 연결"
+  exportName="AccountLink"
+  args={{ linkEmail: 'haneul@example.com', ongoogle: fn() }}
+/>
+
+<Story
+  name="Google 계정 연결 중 비밀번호가 틀림"
+  exportName="AccountLinkWrongPassword"
+  args={{
+    linkEmail: 'haneul@example.com',
+    password: 'momeet-2025',
+    notice: { text: '이메일 또는 비밀번호가 올바르지 않습니다', tone: 'error' }
+  }}
+/>
+
+<!-- 처음 가입한 방법이 아닌 방법으로 로그인하려 할 때 -->
+<Story
+  name="다른 방법으로 가입한 이메일"
+  exportName="OtherMethod"
+  args={{
+    ongoogle: fn(),
+    notice: {
+      text: '이미 가입된 이메일입니다.\n처음 가입한 방법으로 로그인해주세요',
+      tone: 'error'
+    }
+  }}
+/>
 
 <Story
   name="입력함"

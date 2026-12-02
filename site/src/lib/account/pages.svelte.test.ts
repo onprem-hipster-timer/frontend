@@ -311,6 +311,274 @@ describe('회원가입 화면', () => {
   });
 });
 
+const googleNode = {
+  group: 'oidc',
+  attributes: { name: 'provider', value: 'google' },
+  messages: []
+};
+
+// Google 이메일로 이미 가입한 계정이 있을 때 Kratos가 로그인 화면에 flow만 붙여 보내는 플로우
+function accountLinkFlow(id: string): Flow {
+  const linking = flow(id, [
+    { attributes: { name: 'identifier', value: 'haneul@example.com' }, messages: [] },
+    googleNode
+  ]);
+
+  linking.oauth2_login_challenge = 'ch-google';
+  linking.ui.messages = [
+    {
+      id: 1010016,
+      text: 'You tried to sign in with "haneul@example.com", but that email is already used by another account.',
+      type: 'info'
+    }
+  ];
+
+  return linking;
+}
+
+// Kratos가 준 이동 주소. 지금 주소의 위치(#)만 바꾸므로 테스트 페이지를 떠나지 않는다. 주소를 바꾼 뒤에 만든다
+function googleRedirect() {
+  return {
+    status: 422,
+    body: {
+      error: { id: 'browser_location_change_required' },
+      redirect_browser_to: `${location.href.split('#')[0]}#accounts.google.com`
+    }
+  };
+}
+
+describe('Google 로그인', () => {
+  it('로그인 플로우에 Google이 없으면 Google 버튼을 두지 않는다', async () => {
+    auth([['/login/browser', [{ status: 200, body: flow('l1') }]]]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    await expect
+      .element(screen.getByRole('button', { name: 'Google 계정으로 계속하기' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('Google이 아닌 소셜 로그인만 있으면 Google 버튼을 두지 않는다', async () => {
+    auth([
+      [
+        '/login/browser',
+        [
+          {
+            status: 200,
+            body: flow('l1', [{ ...googleNode, attributes: { name: 'provider', value: 'apple' } }])
+          }
+        ]
+      ]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    await expect
+      .element(screen.getByRole('button', { name: 'Google 계정으로 계속하기' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('Google 버튼을 누르면 플로우의 csrf_token과 함께 oidc와 google을 보내고 Kratos가 준 주소로 간다', async () => {
+    openAt('?login_challenge=ch-1');
+
+    const sent = auth([
+      ['/login/browser', [{ status: 200, body: flow('l1', [googleNode]) }]],
+      ['/submit', [googleRedirect()]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByRole('button', { name: 'Google 계정으로 계속하기' }).click();
+
+    await vi.waitFor(() => expect(location.hash).toBe('#accounts.google.com'));
+    expect(sent[0].url).toContain('login_challenge=ch-1');
+    expect(JSON.parse(sent.find((s) => s.method === 'POST')?.body ?? '')).toEqual({
+      method: 'oidc',
+      provider: 'google',
+      csrf_token: 'csrf-l1'
+    });
+  });
+
+  it('Google 버튼을 연달아 눌러도 한 번만 보내고, Google로 가는 동안 버튼을 다시 누를 수 없다', async () => {
+    let finish: (answer: { status: number; body: AuthBody }) => void = () => {};
+
+    const pending = new Promise<{ status: number; body: AuthBody }>(
+      (resolve) => (finish = resolve)
+    );
+
+    const sent = auth([
+      ['/login/browser', [{ status: 200, body: flow('l1', [googleNode]) }]],
+      ['/submit', [pending]]
+    ]);
+
+    const screen = await render(LoginPage);
+    const google = screen.getByRole('button', { name: 'Google 계정으로 계속하기' });
+
+    await google.click();
+    google.element().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    finish(googleRedirect());
+
+    await vi.waitFor(() => expect(location.hash).toBe('#accounts.google.com'));
+    await expect.element(google).toBeDisabled();
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeDisabled();
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(1);
+  });
+
+  it('Google을 시작하지 못하면 알리고 다시 누를 수 있게 한다', async () => {
+    auth([
+      ['/login/browser', [{ status: 200, body: flow('l1', [googleNode]) }]],
+      ['/submit', [{ status: 404, body: { error: { code: 404 } } }]]
+    ]);
+
+    const screen = await render(LoginPage);
+    const google = screen.getByRole('button', { name: 'Google 계정으로 계속하기' });
+
+    await google.click();
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('오류가 발생했습니다. 잠시 후 다시 시도해주세요');
+    await expect.element(google).toBeEnabled();
+  });
+
+  it('Google 이메일로 가입한 계정이 있으면 이메일 칸 대신 연결 안내를 보이고 그 이메일로 로그인한다', async () => {
+    const sent = auth([
+      ['/login/flows', [{ status: 200, body: accountLinkFlow('l7') }]],
+      ['/submit', [{ status: 400, body: accountLinkFlow('l7') }]]
+    ]);
+
+    openAt('?flow=l7');
+    const screen = await render(LoginPage);
+
+    await expect
+      .element(screen.getByText(/haneul@example\.com\(으\)로 이미 가입된 계정이 있습니다/))
+      .toBeVisible();
+    await expect.element(screen.getByLabelText('이메일')).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole('button', { name: 'Google 계정으로 계속하기' }))
+      .not.toBeInTheDocument();
+    await expect.element(screen.getByText(/You tried to sign in/)).not.toBeInTheDocument();
+
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByRole('button', { name: '로그인하고 Google 연결' }).click();
+
+    await vi.waitFor(() => expect(sent.some((s) => s.method === 'POST')).toBe(true));
+    expect(JSON.parse(sent.find((s) => s.method === 'POST')?.body ?? '')).toEqual({
+      method: 'password',
+      identifier: 'haneul@example.com',
+      password: 'momeet-2026',
+      csrf_token: 'csrf-l7'
+    });
+  });
+
+  it('주소에 login_challenge 없이 돌아온 플로우면 플로우의 login_challenge를 링크에 넘긴다', async () => {
+    auth([['/login/flows', [{ status: 200, body: accountLinkFlow('l7') }]]]);
+
+    openAt('?flow=l7');
+    const screen = await render(LoginPage);
+
+    await expect
+      .element(screen.getByRole('link', { name: '회원가입' }))
+      .toHaveAttribute('href', '/account/registration?login_challenge=ch-google');
+  });
+
+  it('이미 다른 방법으로 가입한 이메일이면 앱과 같은 문구로 알린다', async () => {
+    const taken = flow('l1', [googleNode]);
+
+    taken.ui.messages = [
+      { id: 4000027, text: 'An account with the same identifier exists already.', type: 'error' }
+    ];
+    auth([['/login/flows', [{ status: 200, body: taken }]]]);
+
+    openAt('?flow=l1');
+    const screen = await render(LoginPage);
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('이미 가입된 이메일입니다. 처음 가입한 방법으로 로그인해주세요');
+  });
+
+  it('회원가입 화면의 가입 플로우에는 login_challenge를 넘기지 않는다', async () => {
+    openAt('?login_challenge=ch-1');
+
+    const sent = auth([
+      ['/registration/browser', [{ status: 200, body: flow('r1', [googleNode]) }]]
+    ]);
+
+    const screen = await render(RegistrationPage);
+
+    await expect.element(screen.getByRole('button', { name: '회원가입' })).toBeEnabled();
+    expect(sent[0].url).toBe(`${AUTH_PUBLIC_URL}/identity/self-service/registration/browser`);
+  });
+
+  it('회원가입 화면에서 Google 버튼을 누르면 login_challenge로 만든 로그인 플로우에 oidc와 google을 보낸다', async () => {
+    openAt('?login_challenge=ch-1');
+
+    const sent = auth([
+      ['/registration/browser', [{ status: 200, body: flow('r1', [googleNode]) }]],
+      ['/login/browser', [{ status: 200, body: flow('l1', [googleNode]) }]],
+      ['/submit', [googleRedirect()]]
+    ]);
+
+    const screen = await render(RegistrationPage);
+
+    await screen.getByRole('button', { name: 'Google 계정으로 계속하기' }).click();
+
+    await vi.waitFor(() => expect(location.hash).toBe('#accounts.google.com'));
+    expect(sent.map((s) => `${s.method} ${s.url}`)).toEqual([
+      `GET ${AUTH_PUBLIC_URL}/identity/self-service/registration/browser`,
+      `GET ${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&login_challenge=ch-1`,
+      `POST ${AUTH_PUBLIC_URL}/identity/self-service/submit?flow=l1`
+    ]);
+    expect(JSON.parse(sent[2].body)).toEqual({
+      method: 'oidc',
+      provider: 'google',
+      csrf_token: 'csrf-l1'
+    });
+  });
+
+  it('회원가입 화면에서 Google을 시작하지 못해도 가입 플로우로 계속한다', async () => {
+    const refused = flow('l1', [googleNode]);
+
+    refused.ui.messages = [{ id: 4000027, text: 'exists', type: 'error' }];
+
+    const sent = auth([
+      ['/registration/browser', [{ status: 200, body: flow('r1', [googleNode]) }]],
+      ['/login/browser', [{ status: 200, body: flow('l1', [googleNode]) }]],
+      ['/submit?flow=l1', [{ status: 400, body: refused }]],
+      ['/submit?flow=r1', [{ status: 400, body: flow('r1') }]]
+    ]);
+
+    const screen = await render(RegistrationPage);
+
+    await screen.getByRole('button', { name: 'Google 계정으로 계속하기' }).click();
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('이미 가입된 이메일입니다. 처음 가입한 방법으로 로그인해주세요');
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByLabelText('비밀번호 확인').fill('momeet-2026');
+    await screen.getByRole('button', { name: '회원가입' }).click();
+
+    await vi.waitFor(() => expect(sent.filter((s) => s.method === 'POST')).toHaveLength(2));
+    expect(sent.filter((s) => s.method === 'POST')[1].url).toContain('/submit?flow=r1');
+  });
+
+  it('가입 플로우에 Google이 없으면 회원가입 화면에도 Google 버튼을 두지 않는다', async () => {
+    auth([['/registration/browser', [{ status: 200, body: flow('r1') }]]]);
+
+    const screen = await render(RegistrationPage);
+
+    await expect.element(screen.getByRole('button', { name: '회원가입' })).toBeEnabled();
+    await expect
+      .element(screen.getByRole('button', { name: 'Google 계정으로 계속하기' }))
+      .not.toBeInTheDocument();
+  });
+});
+
 describe('비밀번호 재설정 화면', () => {
   it('이미 로그인한 브라우저면 이메일을 묻지 않고 로그아웃 버튼만 보인다', async () => {
     auth([

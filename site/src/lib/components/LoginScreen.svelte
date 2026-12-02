@@ -1,6 +1,8 @@
 <script lang="ts">
   import AccountField from '#lib/components/AccountField.svelte';
   import AccountFrame from '#lib/components/AccountFrame.svelte';
+  import GoogleSignInButton from '#lib/components/GoogleSignInButton.svelte';
+  import { Alert, AlertDescription } from '#lib/components/ui/alert/index.js';
   import { Button } from '#lib/components/ui/button/index.js';
   import type { FieldErrors, Notice } from '#lib/account/outcome.js';
 
@@ -15,6 +17,10 @@
     signedIn?: boolean;
     registrationHref: string;
     recoveryHref: string;
+    // auth가 Google 로그인을 켰으면 그 버튼을 누를 때 부른다. 없으면 버튼을 두지 않는다
+    ongoogle?: () => void;
+    // Google 계정을 연결할 기존 계정의 이메일. 있으면 이메일 칸 대신 연결 안내를 두고 비밀번호만 받는다
+    linkEmail?: string | null;
     onsubmit: () => void;
   };
 
@@ -27,6 +33,8 @@
     signedIn = false,
     registrationHref,
     recoveryHref,
+    ongoogle,
+    linkEmail = null,
     onsubmit
   }: Props = $props();
 </script>
@@ -45,15 +53,23 @@
         onsubmit();
       }}
     >
-      <AccountField
-        id="email"
-        label="이메일"
-        type="email"
-        inputmode="email"
-        autocomplete="username"
-        bind:value={email}
-        errors={fieldErrors.identifier}
-      />
+      {#if linkEmail}
+        <Alert>
+          <AlertDescription class="wrap-anywhere break-keep whitespace-pre-line">
+            {`${linkEmail}(으)로 이미 가입된 계정이 있습니다.\n이 계정의 비밀번호로 로그인하면 Google 계정이 연결되고, 다음부터 Google로 로그인할 수 있습니다.`}
+          </AlertDescription>
+        </Alert>
+      {:else}
+        <AccountField
+          id="email"
+          label="이메일"
+          type="email"
+          inputmode="email"
+          autocomplete="username"
+          bind:value={email}
+          errors={fieldErrors.identifier}
+        />
+      {/if}
       <AccountField
         id="password"
         label="비밀번호"
@@ -68,8 +84,13 @@
       >
         비밀번호를 잊으셨나요?
       </a>
-      <Button type="submit" class="h-12 text-base font-semibold" {disabled}>로그인</Button>
+      <Button type="submit" class="h-12 text-base font-semibold" {disabled}>
+        {linkEmail ? '로그인하고 Google 연결' : '로그인'}
+      </Button>
     </form>
+    {#if ongoogle && !linkEmail}
+      <GoogleSignInButton {disabled} onclick={ongoogle} />
+    {/if}
   {/if}
 
   {#snippet footer()}

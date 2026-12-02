@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { AUTH_PUBLIC_URL } from '$app/env/public';
 import {
   accountHref,
+  accountLinkEmail,
   call,
   loadFlow,
   logout,
+  offersGoogle,
   safeTarget,
   submitFlow,
   type AuthBody,
@@ -188,5 +190,63 @@ describe('safeTarget', () => {
 
   it('주소로 읽을 수 없는 값은 따르지 않는다', () => {
     expect(safeTarget('http://', base)).toBeNull();
+  });
+});
+
+describe('offersGoogle', () => {
+  const withNodes = (nodes: Flow['ui']['nodes']): Flow => ({
+    id: 'l1',
+    ui: { action: '', nodes }
+  });
+
+  it('oidc 묶음의 google 버튼이 있으면 Google을 제공한다', () => {
+    expect(
+      offersGoogle(
+        withNodes([
+          { group: 'oidc', attributes: { name: 'provider', value: 'google' }, messages: [] }
+        ])
+      )
+    ).toBe(true);
+  });
+
+  it('다른 제공자만 있으면 Google을 제공하지 않는다', () => {
+    expect(
+      offersGoogle(
+        withNodes([
+          { group: 'oidc', attributes: { name: 'provider', value: 'apple' }, messages: [] }
+        ])
+      )
+    ).toBe(false);
+  });
+
+  it('oidc 묶음이 아닌 칸의 google 값은 보지 않는다', () => {
+    expect(
+      offersGoogle(
+        withNodes([
+          { group: 'default', attributes: { name: 'provider', value: 'google' }, messages: [] }
+        ])
+      )
+    ).toBe(false);
+  });
+});
+
+describe('accountLinkEmail', () => {
+  const linking = (messages: Flow['ui']['messages']): Flow => ({
+    id: 'l1',
+    ui: {
+      action: '',
+      messages,
+      nodes: [{ attributes: { name: 'identifier', value: 'haneul@example.com' }, messages: [] }]
+    }
+  });
+
+  it('연결을 요청한 플로우면 연결할 계정의 이메일을 돌려준다', () => {
+    expect(accountLinkEmail(linking([{ id: 1010016, text: '', type: 'info' }]))).toBe(
+      'haneul@example.com'
+    );
+  });
+
+  it('연결 요청 메시지가 없으면 이메일 칸에 값이 있어도 null이다', () => {
+    expect(accountLinkEmail(linking([{ id: 4000006, text: '', type: 'error' }]))).toBeNull();
   });
 });

@@ -4,6 +4,9 @@ import type { AuthResponse, Flow, UiText } from './auth';
 
 export type Notice = { text: string; tone: 'info' | 'error' };
 
+// Kratos 메시지 1010016: Google의 이메일로 이미 가입한 계정이 있다. 이 플로우에서 그 계정으로 로그인하면 Google이 연결된다
+export const accountLinkMessage = 1010016;
+
 export type Outcome =
   // 브라우저를 이 주소로 보낸다
   | { kind: 'go'; url: string }
@@ -50,6 +53,8 @@ const messages = new Map<number, string>([
   [4000005, '사용할 수 없는 비밀번호입니다.\n다른 비밀번호를 입력해주세요'],
   [4000006, '이메일 또는 비밀번호가 올바르지 않습니다'],
   [4000007, '이미 가입된 이메일입니다'],
+  [4000027, '이미 가입된 이메일입니다.\n처음 가입한 방법으로 로그인해주세요'],
+  [4000028, '이미 가입된 이메일입니다.\n처음 가입한 방법으로 로그인해주세요'],
   [4000031, '이메일과 비슷한 비밀번호는 쓸 수 없습니다'],
   [4000032, '비밀번호는 8자 이상이어야 합니다'],
   [4000033, '비밀번호는 72자 이하여야 합니다'],
@@ -68,10 +73,10 @@ export type FieldErrors = Partial<Record<string, string[]>>;
 
 export type FlowMessages = { notice: Notice | null; fieldErrors: FieldErrors };
 
-// 플로우의 메시지를 칸별 오류와 알림으로 나눈다. fields에 없는 칸(숨은 칸 등)의 메시지는 알림에 넣는다
-
+// 플로우의 메시지를 칸별 오류와 알림으로 나눈다. fields에 없는 칸(숨은 칸 등)의 메시지는 알림에 넣는다.
+// Google 계정 연결 요청(1010016)은 로그인 화면이 연결할 이메일과 함께 따로 보이므로 알림에 넣지 않는다
 export function flowMessages(flow: Flow, fields: string[]): FlowMessages {
-  const general = [...(flow.ui.messages ?? [])];
+  const general = (flow.ui.messages ?? []).filter((message) => message.id !== accountLinkMessage);
   const fieldErrors: FieldErrors = {};
 
   for (const node of flow.ui.nodes) {
@@ -111,6 +116,8 @@ const errors = new Map<string, string>([
 ]);
 
 const unknownError = '오류가 발생했습니다. 잠시 후 다시 시도해주세요';
+
+export const unknownNotice: Notice = { text: unknownError, tone: 'error' };
 
 // 플로우 본문이 아닌 응답(요청 제한, 거부, 연결 실패)의 알림
 export function errorNotice(res: AuthResponse): Notice {

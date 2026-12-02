@@ -125,6 +125,24 @@ describe('flowMessages', () => {
 
     expect(flowMessages(mixed, []).notice?.tone).toBe('error');
   });
+
+  it('Google 계정 연결 요청 메시지는 알림에 넣지 않고 다른 메시지는 남긴다', () => {
+    const linking: Flow = {
+      ...flow,
+      ui: {
+        ...flow.ui,
+        messages: [
+          { id: 1010016, text: 'You tried to sign in with google', type: 'info' },
+          { id: 4000006, text: 'invalid', type: 'error' }
+        ]
+      }
+    };
+
+    expect(flowMessages(linking, []).notice).toEqual({
+      text: '이메일 또는 비밀번호가 올바르지 않습니다',
+      tone: 'error'
+    });
+  });
 });
 
 describe('errorNotice', () => {
