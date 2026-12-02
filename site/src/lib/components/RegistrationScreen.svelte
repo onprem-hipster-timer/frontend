@@ -51,7 +51,7 @@
 
 <AccountFrame title="회원가입" lead="momeet과 함께 하루를 시작하세요" {notice}>
   {#if signedIn}
-    <Button class="h-12 text-base font-semibold" {disabled} onclick={onlogout}>로그아웃</Button>
+    <Button class="h-12 text-base font-bold" {disabled} onclick={onlogout}>로그아웃</Button>
   {:else}
     <form class="flex flex-col gap-4" novalidate onsubmit={submit}>
       <AccountField
@@ -80,7 +80,7 @@
         bind:value={confirm}
         errors={confirmErrors}
       />
-      <Button type="submit" class="mt-2 h-12 text-base font-semibold" {disabled}>회원가입</Button>
+      <Button type="submit" class="mt-2 h-12 text-base font-bold" {disabled}>회원가입</Button>
     </form>
     {#if google && !signedIn}
       <div class="flex flex-col gap-4">

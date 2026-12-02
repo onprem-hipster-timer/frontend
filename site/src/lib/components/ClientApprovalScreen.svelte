@@ -33,7 +33,7 @@
       {/each}
     </ul>
     <div class="flex flex-col gap-3">
-      <Button class="h-12 text-base font-semibold" {disabled} onclick={onaccept}>계속하기</Button>
+      <Button class="h-12 text-base font-bold" {disabled} onclick={onaccept}>계속하기</Button>
       <Button variant="outline" class="h-12 text-base" {disabled} onclick={ondeny}>취소</Button>
     </div>
   {/if}

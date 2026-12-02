@@ -17,7 +17,7 @@
 </script>
 
 <AccountFrame title="인증 오류" {lead}>
-  <Button href={loginHref} data-sveltekit-reload class="h-12 text-base font-semibold">
+  <Button href={loginHref} data-sveltekit-reload class="h-12 text-base font-bold">
     로그인 화면으로
   </Button>
 

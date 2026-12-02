@@ -78,9 +78,7 @@
 <!-- 코드를 보냈다는 안내는 lead가 하므로 알림에는 오류만 보인다 -->
 <AccountFrame title={text.title} {lead} notice={notice?.tone === 'error' ? notice : null}>
   {#if step === 'passed_challenge'}
-    <Button href={loginHref} data-sveltekit-reload class="h-12 text-base font-semibold">
-      로그인
-    </Button>
+    <Button href={loginHref} data-sveltekit-reload class="h-12 text-base font-bold">로그인</Button>
   {:else if step === 'sent_email'}
     <form class="flex flex-col gap-4" novalidate onsubmit={(event) => submit(event, onsubmitcode)}>
       <AccountField
@@ -93,15 +91,15 @@
         bind:value={code}
         errors={fieldErrors.code}
       />
-      <Button type="submit" class="mt-2 h-12 text-base font-semibold" {disabled}>
+      <Button type="submit" class="mt-2 h-12 text-base font-bold" {disabled}>
         {text.submit}
       </Button>
-      <Button variant="outline" class="h-12 text-base" {disabled} onclick={onresend}>
+      <Button variant="ghost" class="h-12 text-base" {disabled} onclick={onresend}>
         코드 다시 받기
       </Button>
     </form>
   {:else if account}
-    <Button class="h-12 text-base font-semibold" {disabled} onclick={onsendemail}>코드 받기</Button>
+    <Button class="h-12 text-base font-bold" {disabled} onclick={onsendemail}>코드 받기</Button>
   {:else}
     <form class="flex flex-col gap-4" novalidate onsubmit={(event) => submit(event, onsendemail)}>
       <AccountField
@@ -113,7 +111,7 @@
         bind:value={email}
         errors={fieldErrors.email}
       />
-      <Button type="submit" class="mt-2 h-12 text-base font-semibold" {disabled}>코드 받기</Button>
+      <Button type="submit" class="mt-2 h-12 text-base font-bold" {disabled}>코드 받기</Button>
     </form>
   {/if}
 

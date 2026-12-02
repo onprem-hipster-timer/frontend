@@ -78,7 +78,7 @@
     {#if message}
       <p role="alert" class="text-sm break-keep text-destructive">{message}</p>
     {/if}
-    <Button type="submit" class="h-12 text-base font-semibold" {disabled}>
+    <Button type="submit" class="h-12 text-base font-bold" {disabled}>
       {kind === 'new' ? '참여하기' : '들어가기'}
     </Button>
   </form>

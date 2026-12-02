@@ -58,11 +58,11 @@
   notice={signedIn || expired ? null : notice}
 >
   {#if signedIn}
-    <Button href="/#/login" data-sveltekit-reload class="h-12 text-base font-semibold">
+    <Button href="/#/login" data-sveltekit-reload class="h-12 text-base font-bold">
       모모밋 이용하러 가기 →
     </Button>
   {:else if expired}
-    <Button href="/#/login" data-sveltekit-reload class="h-12 text-base font-semibold">
+    <Button href="/#/login" data-sveltekit-reload class="h-12 text-base font-bold">
       다시 로그인
     </Button>
   {:else}
@@ -105,7 +105,7 @@
       >
         비밀번호를 잊으셨나요?
       </a>
-      <Button type="submit" class="h-12 text-base font-semibold" {disabled}>
+      <Button type="submit" class="h-12 text-base font-bold" {disabled}>
         {linkEmail ? '로그인하고 Google 연결' : '로그인'}
       </Button>
     </form>

@@ -59,15 +59,13 @@
   notice={done || notice?.tone !== 'error' ? null : notice}
 >
   {#if done && appSignedIn}
-    <Button href="/#/" data-sveltekit-reload class="h-12 text-base font-semibold">
+    <Button href="/#/" data-sveltekit-reload class="h-12 text-base font-bold">
       모모밋으로 돌아가기
     </Button>
   {:else if done}
-    <Button href={loginHref} data-sveltekit-reload class="h-12 text-base font-semibold">
-      로그인
-    </Button>
+    <Button href={loginHref} data-sveltekit-reload class="h-12 text-base font-bold">로그인</Button>
   {:else if needsRecovery}
-    <Button href={recoveryHref} class="h-12 text-base font-semibold">비밀번호 재설정</Button>
+    <Button href={recoveryHref} class="h-12 text-base font-bold">비밀번호 재설정</Button>
   {:else}
     <form class="flex flex-col gap-4" novalidate onsubmit={submit}>
       <input type="email" name="email" autocomplete="username" value={account} readonly hidden />
@@ -88,9 +86,7 @@
         bind:value={confirm}
         errors={confirmErrors}
       />
-      <Button type="submit" class="mt-2 h-12 text-base font-semibold" {disabled}>
-        비밀번호 변경
-      </Button>
+      <Button type="submit" class="mt-2 h-12 text-base font-bold" {disabled}>비밀번호 변경</Button>
     </form>
   {/if}
 

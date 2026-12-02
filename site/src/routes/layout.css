@@ -222,7 +222,11 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
+  }
+  /* 키보드로 고른 링크와 버튼은 주 색 테두리로 보인다. 자기 표시가 있는 입력 칸은 outline-none으로 끈다 */
+  :focus-visible {
+    @apply outline-2 outline-offset-2;
   }
   body {
     @apply bg-background text-foreground;
