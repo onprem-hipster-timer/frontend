@@ -124,13 +124,13 @@ pnpm exec playwright install chromium
 
 ## 앱과 합친 빌드
 
-`pnpm dev`는 `../build/web/landing/previews/`에 생성된 미리보기 그림을 `/landing/previews/`로 제공합니다. 그림은 개발 서버가 요청마다 읽으므로 다시 찍은 뒤 페이지를 새로고침하면 반영됩니다. 아직 그림을 만들지 않았다면 아래 합친 빌드 후 저장소 맨 위에서 `node tool/landing_previews/capture.mjs build/web`을 실행하세요(필요한 도구와 의존성은 `../docs/deployment.md` 참고). 그림이 없으면 해당 그림 영역은 숨겨집니다.
-
 `pnpm dev`와 `pnpm build`에는 앱이 없어서 랜딩과 체험하기에서 앱이 뜨지 않는다. 앱까지 띄우려면 저장소 맨 위에서 합쳐 빌드한다. 결과는 `../build/web`이다.
 
 ```bash
 tool/build_web.sh --release
 ```
+
+`pnpm dev`는 `../build/web/landing/previews/`에 생성된 미리보기 그림을 `/landing/previews/`로 제공한다. 그림은 개발 서버가 요청마다 읽으므로 다시 찍은 뒤 페이지를 새로고침하면 반영된다. 아직 그림을 만들지 않았다면 위의 합친 빌드 뒤 저장소 맨 위에서 `node tool/landing_previews/capture.mjs build/web`을 실행한다(필요한 도구와 의존성은 `../docs/deployment.md`). 그림이 없으면 그 그림 영역은 숨겨진다.
 
 ## 컴포넌트와 스토리
 
