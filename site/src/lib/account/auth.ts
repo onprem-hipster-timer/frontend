@@ -160,6 +160,16 @@ export async function logout(fetcher: typeof fetch): Promise<AuthResponse> {
   return call(fetcher, res.body.logout_url);
 }
 
+// 이 브라우저의 앱이 로그인되어 있는지. 토큰은 암호화되어 있어 키만 본다(lib/core/auth/oauth/oauth_token_store.dart의 oauthTokensKey).
+// 저장소를 쓸 수 없으면 로그인하지 않은 것으로 본다
+export function appSignedIn(): boolean {
+  try {
+    return localStorage.getItem('FlutterSecureStorage.momeet.oauth_tokens') !== null;
+  } catch {
+    return false;
+  }
+}
+
 // 브라우저 세션 계정의 이메일. 세션을 읽지 못하면 null
 export async function sessionEmail(fetcher: typeof fetch): Promise<string | null> {
   const res = await call(fetcher, `${AUTH_PUBLIC_URL}/identity/sessions/whoami`);

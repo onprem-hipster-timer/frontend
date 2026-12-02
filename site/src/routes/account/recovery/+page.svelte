@@ -4,6 +4,7 @@
   import {
     accountHref,
     accountLoginChallenge,
+    appSignedIn,
     loadFlow,
     nodeValue,
     sessionEmail,
@@ -25,7 +26,7 @@
   // 브라우저에 세션이 있으면 복구 플로우가 만들어지지 않는다. 코드를 요청할 때 세션을 끝내고 플로우를 만든다
   let signedIn = $state(false);
 
-  // 그 세션 계정의 이메일. 모르면 빈 문자열
+  // 그 세션 계정의 이메일. 이 브라우저의 앱이 로그인되어 있을 때만 읽고, 모르면 빈 문자열
   let account = $state('');
 
   const screen = new FlowScreen(['email', 'code'], () => start(null));
@@ -37,7 +38,7 @@
 
     if (res.body.error?.id === 'session_already_available') {
       signedIn = true;
-      account = (await sessionEmail(fetch)) ?? '';
+      account = appSignedIn() ? ((await sessionEmail(fetch)) ?? '') : '';
 
       return;
     }

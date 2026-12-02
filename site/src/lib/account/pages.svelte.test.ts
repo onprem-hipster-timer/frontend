@@ -1279,7 +1279,10 @@ describe('비밀번호 재설정 화면', () => {
     return sent.map((s) => `${s.method} ${s.url.split('?')[0]}`);
   }
 
-  it('로그인한 브라우저에서 열면 이메일 칸 없이 계정 주소를 보이고, 코드 받기를 누르면 로그아웃 뒤 새 플로우로 코드를 요청한다', async () => {
+  // 이 브라우저의 앱이 로그인되어 있다
+  beforeEach(() => localStorage.setItem('FlutterSecureStorage.momeet.oauth_tokens', 'sealed'));
+
+  it('앱도 로그인된 브라우저에서 열면 이메일 칸 없이 계정 주소를 보이고, 코드 받기를 누르면 로그아웃 뒤 새 플로우로 코드를 요청한다', async () => {
     const sent = auth([
       ['/recovery/browser', [refused, { status: 200, body: flow('rc1', [], 'choose_method') }]],
       [
@@ -1315,6 +1318,37 @@ describe('비밀번호 재설정 화면', () => {
       email: 'haneul@example.com',
       csrf_token: 'csrf-rc1'
     });
+  });
+
+  it('앱이 로그인되어 있지 않은 브라우저에 세션만 남아 있으면 계정 주소를 묻지 않고 이메일 칸을 보이며, 입력해 코드 받기를 누르면 로그아웃 뒤 새 플로우로 코드를 요청한다', async () => {
+    localStorage.removeItem('FlutterSecureStorage.momeet.oauth_tokens');
+
+    const sent = auth([
+      ['/recovery/browser', [refused, { status: 200, body: flow('rc1', [], 'choose_method') }]],
+      [
+        '/sessions/whoami',
+        [{ status: 200, body: { identity: { traits: { email: 'haneul@example.com' } } } }]
+      ],
+      ...loggedOut,
+      ['/submit', [sentEmail]]
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await expect.element(screen.getByLabelText('이메일')).toBeVisible();
+    await expect.element(screen.getByText(/haneul@example\.com/)).not.toBeInTheDocument();
+    await screen.getByLabelText('이메일').fill('minsu@example.com');
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect.element(screen.getByLabelText('재설정 코드')).toBeVisible();
+    expect(paths(sent)).toEqual([
+      `GET ${self}/recovery/browser`,
+      `GET ${self}/logout/browser`,
+      `GET ${self}/logout`,
+      `GET ${self}/recovery/browser`,
+      `POST ${self}/submit`
+    ]);
+    expect(JSON.parse(sent[4].body)).toMatchObject({ method: 'code', email: 'minsu@example.com' });
   });
 
   it('로그인한 브라우저에서 계정 주소를 읽지 못하면 이메일 칸을 보이고, 입력해 코드 받기를 누르면 로그아웃 뒤 새 플로우로 코드를 요청한다', async () => {
