@@ -1,4 +1,6 @@
 <script lang="ts">
+  import IconAlertCircle from '@tabler/icons-svelte/icons/alert-circle';
+  import IconInfoCircle from '@tabler/icons-svelte/icons/info-circle';
   import type { Snippet } from 'svelte';
   import { Alert, AlertDescription } from '#lib/components/ui/alert/index.js';
   import type { Notice } from '#lib/account/outcome.js';
@@ -36,6 +38,11 @@
 
     {#if notice}
       <Alert variant={notice.tone === 'error' ? 'destructive' : 'default'}>
+        {#if notice.tone === 'error'}
+          <IconAlertCircle class="size-5" aria-hidden="true" />
+        {:else}
+          <IconInfoCircle class="size-5" aria-hidden="true" />
+        {/if}
         <AlertDescription class="wrap-anywhere break-keep whitespace-pre-line">
           {notice.text}
         </AlertDescription>

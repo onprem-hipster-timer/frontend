@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IconLink from '@tabler/icons-svelte/icons/link';
   import AccountField from '#lib/components/AccountField.svelte';
   import AccountFrame from '#lib/components/AccountFrame.svelte';
   import GoogleSignInButton from '#lib/components/GoogleSignInButton.svelte';
@@ -76,6 +77,7 @@
     >
       {#if linkEmail}
         <Alert>
+          <IconLink class="size-5" aria-hidden="true" />
           <AlertDescription class="wrap-anywhere break-keep whitespace-pre-line">
             {`${linkEmail}(으)로 이미 가입된 계정이 있습니다.\n이 계정의 비밀번호로 로그인하면 Google 계정이 연결되고, 다음부터 Google로 로그인할 수 있습니다.`}
           </AlertDescription>
