@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/shared/ui/ui.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
@@ -11,10 +13,10 @@ import 'package:momeet/features/calendar/presentation/widgets/shared_schedule_ma
 
 /// SfCalendar의 appointmentBuilder가 그리는 일정 블록. 보기 종류에 맞는 모양을 고른다.
 ///
-/// 마우스를 올린 블록은 다 들어가지 않는 제목을 흘려 보인다([MarqueeText]).
+/// 다 들어가지 않는 제목은 흘려 보인다([MarqueeText]).
 /// 칸에 다 들어가지 않아 숨긴 일정들의 자리는 숨긴 수를 +N으로 보인다.
 /// 공유받은 일정([shared])은 옅은 바탕에 테두리를 두고 제목 앞에 [SharedScheduleMark]를 둔다.
-class ScheduleAppointmentBlock extends StatefulWidget {
+class ScheduleAppointmentBlock extends StatelessWidget {
   const ScheduleAppointmentBlock({
     super.key,
     required this.details,
@@ -27,41 +29,26 @@ class ScheduleAppointmentBlock extends StatefulWidget {
   final bool shared;
 
   @override
-  State<ScheduleAppointmentBlock> createState() =>
-      _ScheduleAppointmentBlockState();
-}
-
-class _ScheduleAppointmentBlockState extends State<ScheduleAppointmentBlock> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    if (widget.details.isMoreAppointmentRegion) {
-      return _MoreBlock(count: widget.details.appointments.length);
+    if (details.isMoreAppointmentRegion) {
+      return _MoreBlock(count: details.appointments.length);
     }
-    final appointment = widget.details.appointments.first as Appointment;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: switch (widget.viewType) {
-        CalendarViewType.month => _MonthBlock(
-          appointment: appointment,
-          active: _hovered,
-          shared: widget.shared,
-        ),
-        CalendarViewType.day || CalendarViewType.week => ScheduleTimeSlotBlock(
-          appointment: appointment,
-          height: widget.details.bounds.height,
-          active: _hovered,
-          shared: widget.shared,
-        ),
-        CalendarViewType.agenda || CalendarViewType.year => _AgendaBlock(
-          appointment: appointment,
-          active: _hovered,
-          shared: widget.shared,
-        ),
-      },
-    );
+    final appointment = details.appointments.first as Appointment;
+    return switch (viewType) {
+      CalendarViewType.month => _MonthBlock(
+        appointment: appointment,
+        shared: shared,
+      ),
+      CalendarViewType.day || CalendarViewType.week => ScheduleTimeSlotBlock(
+        appointment: appointment,
+        height: details.bounds.height,
+        shared: shared,
+      ),
+      CalendarViewType.agenda || CalendarViewType.year => _AgendaBlock(
+        appointment: appointment,
+        shared: shared,
+      ),
+    };
   }
 }
 
@@ -100,27 +87,47 @@ class _MoreBlock extends StatelessWidget {
 
 /// 월 보기: 칸이 좁아 제목 한 줄만 보인다
 ///
-/// 칸 폭은 글자 배율을 따르지 않으므로 글자는 [monthChipMaxTextScale]까지만 키운다.
+/// 칸 폭은 글자 배율을 따르지 않으므로 글자는 [monthChipMaxTextScale]까지만 키운다. 여러 날에 걸친 막대도
+/// 하루 칸 기준으로 센 막대 높이에 들어가도록, 막대 높이에 제목 한 줄이 들어가는 배율(1 이상)까지만 키운다.
 class _MonthBlock extends StatelessWidget {
-  const _MonthBlock({
-    required this.appointment,
-    required this.active,
-    required this.shared,
-  });
+  const _MonthBlock({required this.appointment, required this.shared});
 
   final Appointment appointment;
-
-  /// 제목을 흘려 보일지
-  final bool active;
   final bool shared;
 
   static const _fontSize = 11.0;
+
+  /// 위아래 바깥 여백 0.5씩과 안쪽 여백 1씩
+  static const _verticalInsets = 3.0;
+
+  /// 높이 [height]인 막대에 제목 한 줄이 들어가는 글자 배율
+  static double _scaleToFit(BuildContext context, double height) {
+    final painter = TextPainter(
+      // 그리는 글자처럼 둘레의 글자 스타일(앱 글꼴)을 이어받아 잰다
+      text: TextSpan(
+        text: '가',
+        style: DefaultTextStyle.of(
+          context,
+        ).style.merge(const TextStyle(fontSize: _fontSize)),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final line = painter.height;
+    painter.dispose();
+    return (height - _verticalInsets) / line;
+  }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) => MediaQuery.withClampedTextScaling(
-        maxScaleFactor: monthChipMaxTextScale(constraints.maxWidth),
+        maxScaleFactor: math.max(
+          1,
+          math.min(
+            monthChipMaxTextScale(constraints.maxWidth),
+            _scaleToFit(context, constraints.maxHeight),
+          ),
+        ),
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 1, vertical: 0.5),
           decoration: scheduleBlockDecoration(
@@ -145,7 +152,6 @@ class _MonthBlock extends StatelessWidget {
               Expanded(
                 child: MarqueeText(
                   appointment.subject,
-                  active: active,
                   style: TextStyle(
                     color: scheduleBlockTextColor(
                       context,
@@ -167,16 +173,9 @@ class _MonthBlock extends StatelessWidget {
 
 /// 일정 목록 보기: 시작 시각과 제목 한 줄
 class _AgendaBlock extends StatelessWidget {
-  const _AgendaBlock({
-    required this.appointment,
-    required this.active,
-    required this.shared,
-  });
+  const _AgendaBlock({required this.appointment, required this.shared});
 
   final Appointment appointment;
-
-  /// 제목을 흘려 보일지
-  final bool active;
   final bool shared;
 
   @override
@@ -208,7 +207,6 @@ class _AgendaBlock extends StatelessWidget {
           Expanded(
             child: MarqueeText(
               appointment.subject,
-              active: active,
               style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11),
             ),
           ),

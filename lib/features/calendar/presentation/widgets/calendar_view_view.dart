@@ -105,7 +105,6 @@ class _CalendarViewWidgetViewState extends State<CalendarViewWidgetView> {
     final settings = widget.settings;
 
     _syncController(settings);
-
     // 불러오는 동안에는 빈 달력 위에 로딩 표시를 겹친다
     final (loaded, error) = widget.schedules.when(
       data: (dataSource) => (dataSource, null),
@@ -139,7 +138,7 @@ class _CalendarViewWidgetViewState extends State<CalendarViewWidgetView> {
               allowAppointmentResize: true,
               monthCellBuilder: (context, details) => _MonthCell(
                 details: details,
-                highlightWeekends: settings.highlightWeekends,
+                settings: settings,
                 holidays: widget.holidays,
               ),
               specialRegions: _holidayRegions(),
@@ -153,6 +152,7 @@ class _CalendarViewWidgetViewState extends State<CalendarViewWidgetView> {
                 alpha: 0.3,
               ),
               todayHighlightColor: colorScheme.primary,
+              todayTextStyle: _todayTextStyle(),
               // 기간 이름과 이동은 화면의 도구 줄이 맡는다
               headerHeight: 0,
               viewHeaderStyle: calendarViewHeaderStyle(colorScheme),
@@ -258,6 +258,12 @@ class _CalendarViewWidgetViewState extends State<CalendarViewWidgetView> {
     goToScheduleDetail(GoRouter.of(context), address);
   }
 
+  /// 월 보기에서만 날짜 칸에 맞춘 오늘 글자 스타일([calendarMonthTodayTextStyle])을 쓴다
+  TextStyle? _todayTextStyle() =>
+      widget.settings.viewType == CalendarViewType.month
+      ? calendarMonthTodayTextStyle(MediaQuery.textScalerOf(context))
+      : null;
+
   /// 일·주 보기의 공휴일 구역. build에서 부르므로 공휴일을 나중에 불러와도 반영된다
   List<TimeRegion>? _holidayRegions() => switch (widget.holidays) {
     final holidays? => calendarHolidayRegions(
@@ -281,27 +287,43 @@ class _CalendarViewWidgetViewState extends State<CalendarViewWidgetView> {
 class _MonthCell extends StatelessWidget {
   const _MonthCell({
     required this.details,
-    required this.highlightWeekends,
+    required this.settings,
     required this.holidays,
   });
 
   final MonthCellDetails details;
-  final bool highlightWeekends;
+  final CalendarSettingsState settings;
   final List<HolidayItem>? holidays;
+
+  /// 이 칸이 지금 보는 기간의 칸인지. 달력은 넘기기 위해 앞뒤 기간도 화면 밖에 그려 둔다
+  bool get _isShown {
+    final visible = details.visibleDates;
+    final displayDate = settings.displayDate;
+    // 주 수를 줄여 그리면 보는 날이 든 주부터 그린다
+    if (visible.length < DateTime.daysPerWeek * monthWeeksInView) {
+      return visible.any((date) => fmt.isSameDay(date, displayDate));
+    }
+    final month = visible[visible.length ~/ 2];
+    return month.year == displayDate.year && month.month == displayDate.month;
+  }
 
   @override
   Widget build(BuildContext context) {
     final date = details.date;
     final visible = details.visibleDates;
     final holidays = this.holidays;
-    return CalendarMonthCellView(
-      date: date,
-      isToday: fmt.isSameDay(date, DateTime.now()),
-      isCurrentMonth: date.month == visible[visible.length ~/ 2].month,
-      highlightWeekends: highlightWeekends,
-      holidayName: holidays == null
-          ? null
-          : holidayOn(holidays, date)?.dateName,
+    // 화면 밖 칸의 공휴일 이름은 흐르지 않게 멈춰 둔다
+    return TickerMode(
+      enabled: _isShown,
+      child: CalendarMonthCellView(
+        date: date,
+        isToday: fmt.isSameDay(date, DateTime.now()),
+        isCurrentMonth: date.month == visible[visible.length ~/ 2].month,
+        highlightWeekends: settings.highlightWeekends,
+        holidayName: holidays == null
+            ? null
+            : holidayOn(holidays, date)?.dateName,
+      ),
     );
   }
 }

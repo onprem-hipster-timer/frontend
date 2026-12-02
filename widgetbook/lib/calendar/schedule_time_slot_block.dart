@@ -44,7 +44,6 @@ Widget scheduleTimeSlotBlock(BuildContext context) {
             color: HexColor.fromHex(planTags.first.color),
           ),
           height: height,
-          active: false,
           shared: shared,
         ),
       ),

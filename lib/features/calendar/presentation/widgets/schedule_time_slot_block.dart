@@ -12,15 +12,11 @@ class ScheduleTimeSlotBlock extends StatelessWidget {
     super.key,
     required this.appointment,
     required this.height,
-    required this.active,
     required this.shared,
   });
 
   final Appointment appointment;
   final double height;
-
-  /// 제목을 흘려 보일지
-  final bool active;
   final bool shared;
 
   @override
@@ -69,7 +65,6 @@ class ScheduleTimeSlotBlock extends StatelessWidget {
             children: [
               _Title(
                 appointment.subject,
-                active: active,
                 shared: shared,
                 maxLines: lines.title,
                 style: titleStyle,
@@ -100,14 +95,12 @@ class ScheduleTimeSlotBlock extends StatelessWidget {
 class _Title extends StatelessWidget {
   const _Title(
     this.text, {
-    required this.active,
     required this.shared,
     required this.maxLines,
     required this.style,
   });
 
   final String text;
-  final bool active;
   final bool shared;
   final int maxLines;
   final TextStyle style;
@@ -120,12 +113,7 @@ class _Title extends StatelessWidget {
         if (shared)
           SharedScheduleMark(color: style.color!, size: style.fontSize!),
         Expanded(
-          child: MarqueeText(
-            text,
-            active: active,
-            maxLines: maxLines,
-            style: style,
-          ),
+          child: MarqueeText(text, maxLines: maxLines, style: style),
         ),
       ],
     );
