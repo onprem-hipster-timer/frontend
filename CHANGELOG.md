@@ -24,6 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Network
 - `AuthInterceptor`는 요청이 직접 담은 `Authorization`을 바꾸지 않는다. 401로 다시 보낼 때는 새로 받은 JWT를 담는다
 
+#### Tooling
+- 랜딩(`/`)·체험하기(`/demo`)·모임 소개(`/meet`)·집중 타이머 안내(`/timer`)·이용약관(`/terms`)·개인정보처리방침(`/privacy`)·개인정보 보호 조치 안내(`/trust`)를 `site/`의 SvelteKit 프로젝트에서 정적 HTML로 만든다. 주소·문구·모양은 그대로다. `web/`에는 앱이 쓰는 파일만 두고, `web/index.html`은 `flutter run`용 앱만의 페이지다
+- 배포는 `tool/build_web.sh`로 `flutter build web` 결과에 `site/` 빌드를 덮어써 `build/web` 하나로 만든다. CI는 `site/`의 린트·타입 검사·테스트·빌드를 돌린다
+- 약관·방침·보호 조치 안내 페이지는 마크다운 변환(`marked`)과 HTML 정리(`DOMPurify`)를 CDN 대신 사이트 빌드에 담는다
+
 ---
 
 ## [v2026.11.26-36c99da0] - 2026-11-26
