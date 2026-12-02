@@ -46,7 +46,7 @@ class FakeTimerRepository implements TimerRepository {
   Future<TimerRead> Function(String timerId) getOne = (timerId) async =>
       throw Exception('404');
 
-  /// 공유 설정 조회(getVisibility) 응답. 기본은 설정 없음(비공개)
+  /// 공유 설정 조회(getVisibility) 응답. 기본은 설정 없음(나만 보기)
   Future<VisibilityRead?> Function(String timerId) visibilityOf =
       (timerId) async => null;
 

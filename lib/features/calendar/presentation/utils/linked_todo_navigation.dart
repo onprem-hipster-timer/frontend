@@ -1,19 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/providers/schedule_detail_providers.dart';
 import 'package:momeet/features/todo/presentation/providers/todo_provider.dart';
 import 'package:momeet/router.dart';
 
-/// [scheduleId]와 이어진 할 일이 있는 할 일 그룹으로 간다. 할 일을 받지 못하면 할 일 탭으로 간다.
+/// [address] 일정과 이어진 할 일이 있는 할 일 그룹으로 간다. 할 일을 받지 못하면 할 일 탭으로 간다.
 /// 화면이 사라진 뒤에도 부를 수 있게 [ProviderContainer]와 [GoRouter]를 받는다
 ///
 /// 테스트: test/features/calendar/presentation/pages/schedule_detail_actions_test.dart
 Future<void> goToTodoOfSchedule(
   ProviderContainer container,
   GoRouter router,
-  String scheduleId,
+  ScheduleAddress address,
 ) async {
-  final provider = scheduleDetailProvider(scheduleId);
+  final provider = scheduleDetailProvider(address);
   // 받는 동안 autoDispose 프로바이더를 붙잡아 둔다
   final keepAlive = container.listen(provider, (_, _) {});
   String? groupId;

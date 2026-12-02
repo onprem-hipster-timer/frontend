@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:momeet/features/calendar/presentation/widgets/schedule_appointment_block.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_detail_body.dart';
 import 'package:momeet/features/meeting/meeting.dart' show meetingStepItem;
 import 'package:momeet/features/trial/domain/trial_flow.dart';
@@ -177,7 +178,13 @@ void main() {
     expect(leadOf(TrialStep.calendar), findsOneWidget);
     expect(_reveal, findsNothing);
 
-    await tester.tap(find.text(trialExamTitle));
+    // 흐르는 제목은 글자를 두 번 그리므로 제목이 든 막대를 누른다
+    await tester.tap(
+      find.ancestor(
+        of: find.text(trialExamTitle).first,
+        matching: find.byType(ScheduleAppointmentBlock),
+      ),
+    );
     await pumpFrames(tester, settle);
     await tester.tap(
       find.descendant(

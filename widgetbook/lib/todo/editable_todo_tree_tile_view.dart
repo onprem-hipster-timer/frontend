@@ -9,6 +9,7 @@ import 'package:momeet/features/todo/presentation/widgets/todo_tree/todo_elapsed
 import 'package:momeet/features/todo/presentation/widgets/todo_tree/todo_tag_indicators.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_tree/todo_timer_chip_view.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_tree/todo_timer_start_button_view.dart';
+import 'package:momeet/features/visibility/presentation/widgets/visibility_button.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet_widgetbook/calendar/samples_plan.dart';
 import 'package:widgetbook/widgetbook.dart';
@@ -197,6 +198,11 @@ class _Tile extends StatelessWidget {
           : timerHere
           ? const SizedBox.shrink()
           : TodoTimerStartButtonView(starting: starting, onPressed: () {}),
+      visibilityButton: VisibilityButton(
+        level: todo.visibilityLevel,
+        visualDensity: VisualDensity.compact,
+        onPressed: () {},
+      ),
       onEdit: () {},
       onDelete: () {},
       selected: selectedId == todo.id,

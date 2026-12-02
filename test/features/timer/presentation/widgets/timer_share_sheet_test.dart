@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:momeet/features/timer/presentation/providers/timer_providers.dart';
 import 'package:momeet/features/timer/presentation/widgets/timer_share_sheet.dart';
+import 'package:momeet/features/visibility/presentation/widgets/visibility_button.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/friend_providers.dart';
 
@@ -89,7 +90,7 @@ void main() {
   Future<void> save(WidgetTester tester) => tapInSheet(tester, saveButton());
 
   group('지금 설정', () {
-    testWidgets('읽는 동안 진행 표시를 두고, 설정이 없으면 비공개를 고른다', (tester) async {
+    testWidgets('읽는 동안 진행 표시를 두고, 설정이 없으면 나만 보기를 고른다', (tester) async {
       final loaded = Completer<VisibilityRead?>();
       repository.visibilityOf = (_) => loaded.future;
 
@@ -121,8 +122,15 @@ void main() {
         ],
       );
       expect(find.byType(TextField), findsNothing);
+      // 나만 보기는 이름만 보이고 설명을 두지 않는다
+      expect(
+        find.descendant(
+          of: find.widgetWithText(RadioListTile<VisibilityLevel>, '나만 보기'),
+          matching: find.byType(Text),
+        ),
+        findsOneWidget,
+      );
       for (final (label, description) in [
-        ('비공개', '나만 봄'),
         ('친구 공개', '모든 친구'),
         ('선택한 친구', '고른 친구만'),
       ]) {
@@ -206,12 +214,12 @@ void main() {
       expect(find.text('공유 설정을 저장했습니다'), findsOneWidget);
     });
 
-    testWidgets('비공개는 설정을 지운다', (tester) async {
+    testWidgets('나만 보기로 저장하면 설정을 지운다', (tester) async {
       repository.visibilityOf = (_) async =>
           makeVisibility(level: VisibilityLevel.friends);
 
       await open(tester);
-      await choose(tester, '비공개');
+      await choose(tester, '나만 보기');
       await save(tester);
 
       expect(repository.calls, [
@@ -391,7 +399,7 @@ void main() {
   });
 
   group('공유 범위 아이콘', () {
-    test('범위마다 아이콘이 다르고 설정이 없으면 비공개 아이콘이다', () {
+    test('범위마다 아이콘이 다르고 설정이 없으면 나만 보기 아이콘이다', () {
       expect(visibilityLevelIcon(null), Icons.lock_outline);
       expect(visibilityLevelIcon(VisibilityLevel.private), Icons.lock_outline);
       expect(

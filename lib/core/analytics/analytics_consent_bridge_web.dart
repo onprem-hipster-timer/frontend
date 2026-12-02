@@ -3,7 +3,7 @@ import 'dart:js_interop';
 
 import 'package:momeet/core/analytics/analytics_consent.dart';
 
-/// web/index.html이 만든 `window.__momeetAnalytics`. 없으면 메모리에만 둔다.
+/// site/static/landing/analytics.js가 만든 `window.__momeetAnalytics`. 없으면 메모리에만 둔다.
 AnalyticsConsentBridge createAnalyticsConsentBridge() {
   final js = _analytics;
   return js == null
@@ -29,7 +29,7 @@ extension type _EventTarget._(JSObject _) implements JSObject {
 
 class _WebAnalyticsConsentBridge implements AnalyticsConsentBridge {
   _WebAnalyticsConsentBridge(this._js) {
-    // index.html의 set()이 값을 바꿀 때마다 보내는 이벤트
+    // analytics.js의 set()이 값을 바꿀 때마다 보내는 이벤트
     _document.addEventListener(
       'analytics-consent',
       ((JSAny _) => _changes.add(current)).toJS,

@@ -5,6 +5,7 @@ import 'package:riverpod/experimental/mutation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 import 'package:momeet/shared/api/rest/export.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/providers/calendar_providers.dart';
 import 'package:momeet/features/calendar/presentation/providers/schedule_detail_providers.dart';
 import 'package:momeet/features/todo/presentation/providers/todo_provider.dart';
@@ -47,10 +48,10 @@ class ScheduleMutations extends _$ScheduleMutations {
 
   /// 일정 수정
   ///
-  /// [id] 수정할 일정 ID
+  /// [address] 수정할 일정
   /// [data] 수정할 일정 정보
   Future<void> updateSchedule(
-    String id,
+    ScheduleAddress address,
     ScheduleUpdate data, {
     RequestOptions? options,
   }) async {
@@ -58,7 +59,8 @@ class ScheduleMutations extends _$ScheduleMutations {
       final api = ref.read(schedulesApiProvider);
       final updatedSchedule = await api
           .updateScheduleV1SchedulesScheduleIdPatch(
-            scheduleId: id,
+            scheduleId: address.id,
+            instanceStart: address.instanceStart,
             body: data,
             options: options,
           );
@@ -72,23 +74,24 @@ class ScheduleMutations extends _$ScheduleMutations {
 
   /// 일정 삭제
   ///
-  /// [id] 삭제할 일정 ID
+  /// [address] 삭제할 일정
   /// [sourceTodoPolicy] 할 일 마감일에서 만들어진 일정이면 필수 (없으면 서버가 422)
   /// [linkedTimerPolicy] 연결된 타이머가 있으면 필수 (없으면 서버가 422)
   Future<void> deleteSchedule(
-    String id, {
+    ScheduleAddress address, {
     SourceTodoPolicy? sourceTodoPolicy,
     LinkedTimerPolicy? linkedTimerPolicy,
   }) async {
     try {
       final api = ref.read(schedulesApiProvider);
       await api.deleteScheduleV1SchedulesScheduleIdDelete(
-        scheduleId: id,
+        scheduleId: address.id,
+        instanceStart: address.instanceStart,
         sourceTodoPolicy: sourceTodoPolicy,
         linkedTimerPolicy: linkedTimerPolicy,
       );
       ref.invalidate(currentSchedulesProvider);
-      debugPrint('일정이 성공적으로 삭제되었습니다: $id');
+      debugPrint('일정이 성공적으로 삭제되었습니다: $address');
     } catch (error) {
       debugPrint('일정 삭제 실패: $error');
       rethrow;
@@ -97,14 +100,15 @@ class ScheduleMutations extends _$ScheduleMutations {
 
   /// 일정 → 할 일 변환. 할 일은 기본 할 일 그룹에 들어간다
   ///
-  /// [scheduleId] 변환할 일정 ID
-  Future<void> convertToTodo(String scheduleId) async {
+  /// [schedule] 변환할 일정
+  Future<void> convertToTodo(ScheduleRead schedule) async {
+    final scheduleId = schedule.id;
     try {
       final api = ref.read(schedulesApiProvider);
       await api.createTodoFromScheduleV1SchedulesScheduleIdTodoPost(
         scheduleId: scheduleId,
       );
-      ref.invalidate(scheduleDetailProvider(scheduleId));
+      ref.invalidate(scheduleDetailProvider(ScheduleAddress.of(schedule)));
       ref.invalidate(currentSchedulesProvider);
       // 기본 그룹이 이때 처음 만들어질 수 있고 할 일 목록은 그룹별이라 family 전체를 무효화한다.
       ref.invalidate(todosProvider);
@@ -117,11 +121,11 @@ class ScheduleMutations extends _$ScheduleMutations {
 
   /// 일정 이동 (드래그 앤 드롭용)
   ///
-  /// [id] 이동할 일정 ID
+  /// [address] 이동할 일정
   /// [newStartTime] 새로운 시작 시간
   /// [newEndTime] 새로운 종료 시간
   Future<void> moveSchedule(
-    String id, {
+    ScheduleAddress address, {
     required DateTime newStartTime,
     required DateTime newEndTime,
   }) async {
@@ -130,16 +134,16 @@ class ScheduleMutations extends _$ScheduleMutations {
       endTime: newEndTime.toUtc(),
     );
 
-    await updateSchedule(id, scheduleUpdate);
+    await updateSchedule(address, scheduleUpdate);
   }
 
   /// 일정 리사이즈 (시간 조절용)
   ///
-  /// [id] 리사이즈할 일정 ID
+  /// [address] 리사이즈할 일정
   /// [newStartTime] 새로운 시작 시간 (null이면 기존 유지)
   /// [newEndTime] 새로운 종료 시간
   Future<void> resizeSchedule(
-    String id, {
+    ScheduleAddress address, {
     DateTime? newStartTime,
     required DateTime newEndTime,
   }) async {
@@ -148,7 +152,7 @@ class ScheduleMutations extends _$ScheduleMutations {
       endTime: newEndTime.toUtc(),
     );
 
-    await updateSchedule(id, scheduleUpdate);
+    await updateSchedule(address, scheduleUpdate);
   }
 }
 
@@ -159,7 +163,7 @@ class ScheduleMutations extends _$ScheduleMutations {
 /// 일정 CUD의 UI 작업 상태(pending/error/success)를 담는 Mutation들.
 ///
 /// 사용 예: `await deleteScheduleMutation.run(ref, (tsx) =>
-/// tsx.get(scheduleMutationsProvider.notifier).deleteSchedule(id));`
+/// tsx.get(scheduleMutationsProvider.notifier).deleteSchedule(address));`
 final createScheduleMutation = Mutation<ScheduleRead>(label: 'createSchedule');
 final updateScheduleMutation = Mutation<void>(label: 'updateSchedule');
 final deleteScheduleMutation = Mutation<void>(label: 'deleteSchedule');

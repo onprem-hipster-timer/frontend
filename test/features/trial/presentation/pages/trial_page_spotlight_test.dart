@@ -42,7 +42,8 @@ void main() {
         .map((element) => tester.getRect(find.byWidget(element.widget)))
         .where((rect) => screen.contains(rect.center));
     expect(_ring, findsOneWidget);
-    expect(tester.getRect(_ring), blocks.single);
+    // 막대 높이는 칸 높이에서 나누어 정해져 소수점 아래 끝자리가 어긋날 수 있다
+    expect(tester.getRect(_ring), rectMoreOrLessEquals(blocks.single));
   });
 
   testWidgets('일정 상세 단계에서는 할 일로 변환을, 변환한 뒤에는 연결된 할 일 보기를 강조한다', (tester) async {

@@ -4,19 +4,26 @@ import 'package:momeet/features/calendar/presentation/utils/calendar_date_utils.
 
 void main() {
   group('autoMonthEventsPerDay', () {
-    // 기기별 칸 높이(앱바·도구 줄·내비를 뺀 달력 높이 ÷ 6)에서 잰 값
-    test('칸에 읽히는 줄(18 × 배율)이 들어가는 만큼 보인다', () {
+    // 기기별 칸(앱바·도구 줄·하단 바를 뺀 달력 자리 ÷ 7, ÷ 6) 크기
+    test('칸에서 날짜 자리를 뺀 높이에 읽히는 줄(18 × 배율)이 들어가는 만큼 보인다', () {
+      // 360×780 휴대폰
       expect(
-        autoMonthEventsPerDay(cellWidth: 100, cellHeight: 96.3, textScale: 1),
+        autoMonthEventsPerDay(cellWidth: 51.4, cellHeight: 89.3, textScale: 1),
         3,
       );
+      // 390×844 휴대폰
       expect(
-        autoMonthEventsPerDay(cellWidth: 100, cellHeight: 143, textScale: 1),
-        5,
+        autoMonthEventsPerDay(cellWidth: 55.7, cellHeight: 100, textScale: 1),
+        4,
       );
+      // 1440×900 데스크톱
       expect(
-        autoMonthEventsPerDay(cellWidth: 100, cellHeight: 91, textScale: 1),
-        2,
+        autoMonthEventsPerDay(
+          cellWidth: 205.7,
+          cellHeight: 109.3,
+          textScale: 1,
+        ),
+        4,
       );
     });
 
@@ -57,6 +64,15 @@ void main() {
         autoMonthEventsPerDay(cellWidth: 100, cellHeight: 500, textScale: 1),
         6,
       );
+    });
+  });
+
+  group('monthDateRowHeight', () {
+    test('날짜 자리는 오늘 동그라미 높이에서 시작해 숫자 줄이 그보다 커지면 따라 커진다', () {
+      expect(monthDateRowHeight(1), 28);
+      expect(monthDateRowHeight(1.1), 28);
+      expect(monthDateRowHeight(1.3), 32);
+      expect(monthDateRowHeight(2), 46);
     });
   });
 

@@ -110,17 +110,24 @@ bool periodContains(
 double monthChipMaxTextScale(double chipWidth) =>
     math.max(1, (chipWidth - 10) / (3 * 11));
 
+/// 월 보기 날짜 칸 위쪽 숫자 자리의 높이. 위 여백 4에 오늘 동그라미(지름 24)와 14pt 숫자 한 줄(본문 줄 높이로
+/// 20 × 배율)에 막대와의 틈 2를 더한 것 중 큰 쪽을 더한다. 달력은 이 높이 아래부터 일정 막대를 그린다.
+double monthDateRowHeight(double textScale) =>
+    4 + math.max(24, 20 * textScale + 2);
+
 /// 월 보기 칸 하나에 읽을 수 있게 들어가는 일정 수(0~6). 0이면 한 줄도 들어가지 않는다.
 ///
-/// 달력은 칸에서 날짜 숫자 자리를 뺀 높이를 일정 수로 똑같이 나눈다. 날짜 자리는 글자 배율에
-/// 비례하고(1.0에서 약 42), 11pt 일정 한 줄은 18 × 칩 글자 배율([monthChipMaxTextScale])은 돼야
-/// 읽힌다. 이 값은 기기 크기 14종 × 글자 배율 1.0·1.3에서 월 칸을 그려 잰 것이다.
+/// 달력은 칸에서 날짜 숫자 자리([monthDateRowHeight])를 뺀 높이를 일정 수로 똑같이 나눈다. 11pt 일정 한
+/// 줄은 18 × 칩 글자 배율([monthChipMaxTextScale])은 돼야 읽히므로, 그 줄이 들어가는 만큼 세어 막대가
+/// 칸 크기를 따라 그 높이에 가깝게 그려진다.
 int autoMonthEventsPerDay({
   required double cellWidth,
   required double cellHeight,
   required double textScale,
 }) {
-  final dateHeader = 20 + 22 * textScale;
   final minRow = 18 * math.min(textScale, monthChipMaxTextScale(cellWidth));
-  return ((cellHeight - dateHeader) / minRow).floor().clamp(0, 6);
+  return ((cellHeight - monthDateRowHeight(textScale)) / minRow).floor().clamp(
+    0,
+    6,
+  );
 }

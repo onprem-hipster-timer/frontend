@@ -1,6 +1,6 @@
 // 사용성 분석(Microsoft Clarity) 동의
 //
-// 웹에서는 web/index.html의 `window.__momeetAnalytics`가 동의를 저장하고 Clarity를 불러온다.
+// 웹에서는 site/static/landing/analytics.js의 `window.__momeetAnalytics`가 동의를 저장하고 Clarity를 불러온다.
 // 앱은 그 값을 읽고 바꾸기만 한다. 웹이 아니면(테스트 포함) 메모리에만 둔다.
 
 import 'dart:async';

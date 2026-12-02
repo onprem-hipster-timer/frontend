@@ -67,14 +67,12 @@ class CalendarMonthCellView extends StatelessWidget {
             ),
             if (holidayName != null) ...[
               const SizedBox(width: 4),
-              // 칸에 다 들어가지 않는 이름은 두 번 흘려 보인 뒤 말줄임으로 둔다
+              // 칸에 다 들어가지 않는 이름은 흘려 보인다
               Expanded(
                 child: Align(
                   alignment: Alignment.topRight,
                   child: MarqueeText(
                     holidayName,
-                    active: true,
-                    loops: 2,
                     style: TextStyle(
                       color: AppColors.of(context).holiday,
                       fontSize: 10,
