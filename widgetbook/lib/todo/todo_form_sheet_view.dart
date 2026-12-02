@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
     show AsyncData, AsyncError, AsyncLoading, AsyncValue;
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_form_sheet_view.dart';
+import 'package:momeet/features/visibility/presentation/widgets/visibility_button.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/domain/tag_group_with_tags.dart';
 import 'package:momeet_widgetbook/calendar/samples_plan.dart';
@@ -38,6 +39,12 @@ Widget todoFormSheetView(BuildContext context) {
     },
   );
   final long = knobs.boolean(label: '긴 제목', description: '할 일 수정에서 채워 둔 제목');
+  final level = knobs.object.dropdown(
+    label: '공유 범위',
+    description: '새 할 일에만 공유 설정 줄이 있다. 누르면 공유 설정 시트가 열리고, 고른 범위는 할 일을 만든 뒤 보낸다',
+    options: resourceVisibilityLevels,
+    labelBuilder: visibilityLevelLabel,
+  );
   final busy = knobs.boolean(
     label: '저장 중',
     description: '생성·수정을 누른 뒤 끝날 때까지 버튼에 진행 표시를 둔다',
@@ -79,6 +86,8 @@ Widget todoFormSheetView(BuildContext context) {
       busy: busy,
       onSubmit: (_) => Navigator.of(context).pop(),
       onCreateTag: (_) {},
+      visibilityLevel: level,
+      onEditVisibility: mode == _Mode.edit ? null : (_) {},
     ),
   );
 }

@@ -89,6 +89,16 @@ fvm flutter doctor -v
 fvm flutter run
 ```
 
+`flutter run`은 앱만 띄우므로 랜딩(`/#/landing`)이 빈 화면이다.
+
+### 7. 웹 페이지
+
+랜딩·체험하기·모임 소개 같은 웹 페이지는 `site/`(SvelteKit)에 있다. 명령은 `site/README.md`에 있다. 앱과 웹 페이지를 합쳐 빌드하면 결과가 `build/web`에 생긴다.
+
+```bash
+tool/build_web.sh --release
+```
+
 ## 🏗️ 프로젝트 구조 이해
 
 ### Core 레이어
@@ -125,6 +135,8 @@ features/<feature_name>/
 | `lib/router.dart` | GoRouter 라우팅 설정 |
 | `lib/core/config/app_config.dart` | 앱 전역 설정 |
 | `assets/.env` | 환경변수 (API URL 등) |
+| `site/` | 웹 페이지 (SvelteKit) |
+| `tool/build_web.sh` | 앱 빌드와 웹 페이지 빌드를 `build/web`에 합침 |
 | `.fvmrc` | FVM Flutter 버전 설정 |
 
 ## 📝 새로운 Feature 추가하기

@@ -100,8 +100,9 @@ class TimerDashboardLayout extends StatelessWidget {
         ),
       );
     }
+    // 다이얼이 화면의 보통 여백(16) 안 폭을 모두 쓰고, 높이는 나머지를 둔 만큼만 줄인다
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       child: Column(
         children: [
           if (addTimer != null) ...[

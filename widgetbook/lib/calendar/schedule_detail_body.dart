@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncData;
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_detail_body.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_timer_section_view.dart';
+import 'package:momeet/features/visibility/presentation/widgets/visibility_tile.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet_widgetbook/timer/samples_timer.dart';
 import 'package:widgetbook/widgetbook.dart';
@@ -43,6 +44,7 @@ Widget scheduleDetailBody(BuildContext context) {
     padding: const EdgeInsets.all(24),
     child: ScheduleDetailBody(
       schedule: schedule,
+      visibilityTile: VisibilityTile(level: null, onTap: () {}),
       timerSection: ScheduleTimerSectionView(
         timers: AsyncData([
           if (timers)

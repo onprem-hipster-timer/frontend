@@ -25,7 +25,9 @@ import 'package:momeet/features/timer/presentation/widgets/shared_timer_item.dar
 import 'package:momeet/features/timer/presentation/providers/break_timer_provider.dart';
 import 'package:momeet/features/timer/presentation/providers/timer_providers.dart';
 import 'package:momeet/features/timer/presentation/widgets/timer_dial.dart';
+import 'package:momeet/features/timer/presentation/widgets/timer_dial_painter.dart';
 import 'package:momeet/features/timer/presentation/widgets/timer_share_sheet.dart';
+import 'package:momeet/features/visibility/presentation/widgets/visibility_button.dart';
 import 'package:momeet/features/todo/presentation/providers/todo_provider.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_status_selector_view.dart';
 import 'package:momeet/shared/api/rest/export.dart';
@@ -3427,6 +3429,89 @@ void main() {
         );
         expect(dial.shortestSide, greaterThanOrEqualTo(240));
       });
+
+      for (final size in const [
+        Size(360, 800),
+        Size(390, 844),
+        Size(430, 932),
+      ]) {
+        for (final textScale in const [1.0, 2.0]) {
+          final label =
+              '${size.width.toInt()}x${size.height.toInt()} 글자 $textScale배';
+          testWidgets(
+            '$label 실행 중: 다이얼은 양옆 여백 16을 뺀 폭을 쓰고, 제목과 시계 사이 높이만큼만 줄어든다',
+            (tester) async {
+              await pumpInShell(
+                tester,
+                size: size,
+                textScale: textScale,
+                timer: running,
+              );
+
+              expect(tester.takeException(), isNull);
+              final dial = tester.getRect(dialFace());
+              final title = tester.getRect(find.byType(CurrentTaskDisplay));
+              final clock = tester.getRect(find.byType(DigitalClock));
+              final height = clock.top - title.bottom - 16 * 2;
+              expect(dial.width, math.min(size.width - 16 * 2, height));
+              expect(dial.center.dx, size.width / 2);
+              expect(title.bottom, lessThanOrEqualTo(dial.top));
+              expect(dial.bottom, lessThanOrEqualTo(clock.top));
+              for (final icon in [Icons.check, Icons.pause]) {
+                final fab = _dashboardFabByIcon(icon);
+                expect(tester.getRect(fab).top, greaterThan(clock.bottom));
+                expect(
+                  tester.getRect(fab).bottom,
+                  lessThanOrEqualTo(_shellPageBottom(size)),
+                  reason: '$icon',
+                );
+                expect(fab.hitTestable(), findsOneWidget, reason: '$icon');
+              }
+            },
+          );
+        }
+      }
+
+      testWidgets('844x390 실행 중: 가로 휴대폰은 다이얼을 왼쪽 여백 24에 둔다', (tester) async {
+        await pumpInShell(
+          tester,
+          size: const Size(844, 390),
+          textScale: 1,
+          timer: running,
+        );
+
+        final dashboard = tester.getRect(find.byType(TimerDashboard));
+        final dialBox = tester.getRect(find.byType(TimerDial));
+        expect(dialBox.left - dashboard.left, 24);
+      });
+
+      for (final (size, textScale, inside) in const [
+        (Size(844, 390), 1.0, true),
+        (Size(360, 800), 2.0, true),
+        (Size(360, 800), 1.0, false),
+        (Size(390, 844), 1.0, false),
+      ]) {
+        final label =
+            '${size.width.toInt()}x${size.height.toInt()} 글자 $textScale배';
+        testWidgets(
+          '$label 실행 중: 다이얼 한 변이 ${dialLabelsInsideBelowSide.toInt()}보다 작을 때만 숫자를 원판 안에 둔다',
+          (tester) async {
+            await pumpInShell(
+              tester,
+              size: size,
+              textScale: textScale,
+              timer: running,
+            );
+
+            final face = tester.getRect(dialFace());
+            final painter =
+                tester.widget<CustomPaint>(dialFace()).painter!
+                    as TimerDialPainter;
+            expect(face.width < dialLabelsInsideBelowSide, inside);
+            expect(painter.layoutFor(face.width).inside, inside);
+          },
+        );
+      }
     });
 
     group('하단 내비 바 셸 안의 빈 목록 안내', () {

@@ -1,7 +1,7 @@
 // 사용성 분석(Microsoft Clarity)에 보내는 이벤트와 세션 태그
 //
 // 이름과 값은 아래 enum의 고정 문자열뿐이다. 사람이 넣은 글자(닉네임 등)나 식별자(id·handle·모임 번호·제목)는
-// 보내지 않는다. 웹에서는 Clarity가 불러와져 있을 때(사용성 분석에 동의했을 때, web/landing/analytics.js)만
+// 보내지 않는다. 웹에서는 Clarity가 불러와져 있을 때(사용성 분석에 동의했을 때, site/static/landing/analytics.js)만
 // `window.clarity`로 보내고, 그 밖(동의 전, 웹이 아님, 테스트)에는 아무것도 하지 않는다. Clarity를 불러오거나
 // 미리 쌓아 두지 않는다.
 //
