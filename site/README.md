@@ -20,6 +20,26 @@
 - Tailwind(`src/routes/layout.css`)는 Storybook과 shadcn 컴포넌트에만 쓰고 페이지에는 싣지 않는다.
 - 랜딩·모임 소개의 미리보기 그림(`/landing/previews/`)은 배포 때 찍는다(`../docs/deployment.md`).
 
+## 페이지 섹션
+
+랜딩·모임 소개·타이머 안내는 `src/lib/components`의 섹션 컴포넌트에 글과 링크만 넘겨 만든다. 같은 종류의 새 페이지도 이 섹션을 차례로 놓아 만든다.
+
+| 컴포넌트      | 섹션                                     | 넘기는 것                                                         |
+| ------------- | ---------------------------------------- | ----------------------------------------------------------------- |
+| `PageHero`    | 첫 화면(`h1`)                            | 배지, 제목(`title`), 설명, 버튼(`actions`), 오른쪽 그림(`figure`) |
+| `HowItWorks`  | 쓰는 순서(번호 붙은 단계)                | 제목, 단계(`steps`)                                               |
+| `CardSection` | 이름표와 제목이 있는 카드 묶음(`.bento`) | 이름표, 제목(`title`), 카드를 담은 칸                             |
+| `FeatureCard` | 카드 하나                                | 제목, 글, 아이콘이나 그림(`media`), 미리보기·링크, 넓은 카드      |
+| `FaqSection`  | 자주 묻는 질문                           | 질문과 답(`items`)                                                |
+| `CtaBand`     | 페이지 끝의 시작하기 띠                  | 제목, 글(`text`), 버튼(`action`), 마스코트                        |
+
+- 섹션 제목은 `h2`, 카드와 단계의 제목은 `h3`다. 페이지마다 `h1`은 `PageHero` 하나다.
+- 카드를 담는 칸은 둘씩 놓는 `.bento-grid`(넓은 카드는 `wide`)와 한 줄에 셋씩 놓는 `.bento-row`다.
+- 첫 화면의 첫 버튼은 `.btn-primary`, 다음은 `.btn-ghost`다.
+- 섹션의 스타일은 `src/lib/landing/style.css`에 있어 어느 페이지에서나 같다.
+- 카드와 단계는 랜딩(`#landing`)에서만 스크롤하면 하나씩 나타난다(`static/landing/script.js`). 다른 페이지에서는 처음부터 보인다.
+- 페이지의 h1·구조화 데이터·주 동작·섹션 순서는 `src/routes/(landing)/pages.test.ts`가 확인한다.
+
 ## 명령
 
 ```bash
