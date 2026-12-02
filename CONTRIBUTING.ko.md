@@ -157,9 +157,7 @@ cd packages/momeet_lints && fvm dart test
 
 | 규칙 | 설명 |
 |------|------|
-| `no_direct_kratos_client` | `lib/shared/api/kratos/`와 `auth_provider.dart` 밖에서 `KratosClient` 사용 금지 |
 | `auth_action_no_loading_state` | 액션 메서드에서 `AuthStatus.loading()` 사용 금지 |
-| `auth_catch_require_classify` | catch 블록에서 `AuthErrorType.classify` 사용 강제 |
 | `no_manual_route_path` | `AppRoute.xxx.path`를 문자열로 결합하는 것 금지(`goNamed`/`pushNamed` 사용) |
 | `max_widget_class_lines` | `lib/`의 위젯·State 클래스는 200줄 이하 |
 | `max_build_lines` | 위젯·State의 `build`는 80줄 이하 |

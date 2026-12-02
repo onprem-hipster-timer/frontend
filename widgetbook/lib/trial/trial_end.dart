@@ -27,7 +27,7 @@ Widget trialEnd(BuildContext context) {
     child: TrialEnd(
       todo: flow.todo!,
       recordedSeconds: flow.recordedSeconds,
-      onSignUp: () => context.goNamed(AppRoute.signup.name),
+      onSignUp: () => context.goNamed(AppRoute.login.name),
       onOpenTrust: () {},
       onCreateMeeting: () => context.pushNamed(AppRoute.meetings.name),
       meetingPreview: TrialMeetingPreview(

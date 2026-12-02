@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:momeet/core/auth/oauth/oauth_session.dart';
 import 'package:momeet/core/config/app_config.dart';
 import 'package:momeet/core/network/explicit_null_interceptor.dart';
 import 'package:momeet/core/network/server_clock.dart';
@@ -11,11 +12,12 @@ import 'package:momeet/core/network/timezone_interceptor.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/core/providers/my_profile_provider.dart';
 
-/// 요청에 백엔드용 JWT를 붙이고, 401이면 JWT를 한 번 새로 받아 재시도하는 Interceptor
+/// 요청에 액세스 토큰을 붙이고, 401이면 토큰을 한 번 갱신해 재시도하는 Interceptor
 ///
-/// - JWT는 요청 직전에 만료가 가까우면 새로 받는다 (AuthNotifier.freshAccessToken).
-/// - 401은 서명 키 교체 등으로 JWT가 거부된 경우라 한 번만 새로 받아 재시도한다.
-///   세션이 끝났으면 AuthNotifier가 미인증으로 바꾸고 요청은 401로 끝난다.
+/// - 토큰은 요청 직전에 만료가 가까우면 갱신한다 (AuthNotifier.freshAccessToken).
+/// - 401은 서명 키 교체 등으로 토큰이 거부된 경우라 한 번만 갱신해 재시도한다.
+///   갱신이 거절돼 세션이 끝났으면 AuthNotifier가 미인증으로 바꾸고 요청은 401로 끝난다.
+///   인증 서버에 닿지 않으면 세션은 두고 요청은 401로 끝난다.
 /// - 동시 갱신은 AuthNotifier가 한 번으로 합치므로 대기열(Queued) 방식을 쓰지 않는다.
 ///   대기열 방식에서 onError 안의 재시도가 다시 실패하면 onError끼리 기다리며 멈춘다.
 /// - 회원 요청이 프로필 상태 때문에 거절([_profileStateStatuses])되면 프로필을 다시 받아
@@ -41,12 +43,16 @@ class AuthInterceptor extends Interceptor {
     try {
       token = await ref.read(authProvider.notifier).freshAccessToken();
     } catch (e) {
-      // JWT를 받지 못하면(네트워크 오류 등) 요청을 보내지 않는다
+      // 토큰을 갱신하지 못하면(인증 서버에 닿지 않음 등) 요청을 보내지 않는다. 세션은 남아 다시 시도할 수 있다
       return handler.reject(
         DioException(
           requestOptions: options,
           error: e,
-          type: e is DioException ? e.type : DioExceptionType.unknown,
+          type: switch (e) {
+            DioException(:final type) => type,
+            OAuthRefreshUnavailable() => DioExceptionType.connectionError,
+            _ => DioExceptionType.unknown,
+          },
         ),
       );
     }
@@ -109,7 +115,14 @@ class AuthInterceptor extends Interceptor {
     }
 
     try {
-      final token = await ref.read(authProvider.notifier).refreshAccessToken();
+      final auth = ref.read(authProvider.notifier);
+      // 이 요청을 보낸 뒤 다른 요청이 이미 갱신했으면 다시 갱신하지 않고 그 토큰으로 다시 보낸다
+      final current = await auth.freshAccessToken();
+      final token =
+          current != null &&
+              'Bearer $current' != options.headers['Authorization']
+          ? current
+          : await auth.refreshAccessToken();
       if (token == null) return handler.next(err); // 세션이 끝나 미인증이 됐다
       options.extra[_retriedKey] = true;
       options.headers['Authorization'] = 'Bearer $token';

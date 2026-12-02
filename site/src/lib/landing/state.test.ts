@@ -30,9 +30,12 @@ function open(hash: string, storedKeys: string[]): Momeet {
   return page.window.__momeet;
 }
 
-const sessionKey = 'FlutterSecureStorage.momeet.session_token';
+const sessionKey = 'FlutterSecureStorage.momeet.oauth_tokens';
 
-const oldSessionKey = 'flutter.momeet.session_token';
+const oldSessionKeys = [
+  'FlutterSecureStorage.momeet.session_token',
+  'flutter.momeet.session_token'
+];
 
 describe('static/landing/state.js', () => {
   it('저장된 세션 없이 첫 화면을 열면 랜딩을 보인다', () => {
@@ -47,8 +50,15 @@ describe('static/landing/state.js', () => {
     expect(momeet.isLanding).toBe(false);
   });
 
-  it('이전 버전의 세션 키만 남아 있어도 세션이 있는 것으로 본다', () => {
-    expect(open('#/', [oldSessionKey]).isLanding).toBe(false);
+  it('쓰지 않는 세션 키만 남아 있으면 세션이 없는 것으로 보고 랜딩을 보인다', () => {
+    const momeet = open('#/', oldSessionKeys);
+
+    expect(momeet.hasSession).toBe(false);
+    expect(momeet.isLanding).toBe(true);
+  });
+
+  it('로그인 콜백 주소로 열면 세션이 없어도 랜딩 대신 앱을 연다', () => {
+    expect(open('#/oauth/callback?code=c1&state=s1', []).isLanding).toBe(false);
   });
 
   it('세션이 있어도 /#/landing으로 열면 랜딩을 보인다', () => {

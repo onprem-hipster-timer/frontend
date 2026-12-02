@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:momeet/core/analytics/analytics_consent.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/core/providers/my_profile_provider.dart';
@@ -13,27 +12,25 @@ import 'package:momeet/features/auth/presentation/pages/consent_page.dart';
 import 'package:momeet/features/mypage/presentation/widgets/account_deletion_dialog.dart';
 import 'package:momeet/features/timer/presentation/providers/timer_providers.dart';
 import 'package:momeet/router.dart';
-import 'package:momeet/shared/api/kratos/kratos_client.dart';
-import 'package:momeet/shared/api/kratos/kratos_models.dart';
+import 'package:momeet/core/auth/oauth/oauth_session.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 
 import 'helpers/fake_rest_clients.dart';
-import 'helpers/kratos_mocks.dart';
+import 'helpers/auth_harness.dart';
 
 /// 실제 라우터(routerProvider)로 탈퇴 대기 화면을 거치는 흐름을 본다.
 ///
 /// 목적지는 다른 기능의 데이터를 부르지 않는 `/timer/detail`을 쓴다.
 void main() {
-  late KratosTestHarness harness;
+  late AuthTestHarness harness;
   late FakeUsersClient users;
 
   setUpAll(() async {
-    registerKratosFallbacks();
     await initializeDateFormatting('ko_KR');
   });
 
   setUp(() async {
-    harness = await KratosTestHarness.create();
+    harness = await AuthTestHarness.create();
     users = FakeUsersClient(consentRequired: false, deletionPending: true);
   });
 
@@ -124,7 +121,6 @@ void main() {
   });
 
   testWidgets('로그아웃하면 탈퇴를 취소하지 않고 로그인 화면으로 간다', (tester) async {
-    when(() => harness.kratos.logout(any())).thenAnswer((_) async {});
     final (router, _) = await pumpRouter(tester);
 
     await tapText(tester, '로그아웃');
@@ -173,7 +169,6 @@ void main() {
   testWidgets('탈퇴를 신청하면 로그인 화면으로 가서 신청했다고 알리고, 다시 로그인하면 탈퇴 대기 화면이다', (
     tester,
   ) async {
-    when(() => harness.kratos.logout(any())).thenAnswer((_) async {});
     users = FakeUsersClient(consentRequired: false);
     final (router, container) = await pumpRouter(tester, settle: false);
     router.go(destination);
@@ -188,14 +183,11 @@ void main() {
     expect(find.byType(AccountDeletionDialog), findsNothing);
     expect(find.textContaining('탈퇴를 신청했습니다'), findsOneWidget);
 
-    harness.stubCreateFlow(KratosFlowType.login, 'f2');
-    harness.stubSubmit(
-      KratosFlowType.login,
-      const KratosSubmitResult(sessionToken: 'ory_st_next'),
-    );
-    await container
-        .read(authProvider.notifier)
-        .signInWithEmail(email: testUser.email, password: 'pw');
+    // 로그인 콜백으로 앱이 다시 뜬 것처럼 저장된 토큰으로 인증 상태를 다시 정한다
+    await harness.tokenStore.save(testTokens(testJwt(), 'rt-next'));
+    container
+      ..invalidate(oauthSessionProvider)
+      ..invalidate(authProvider);
     await tester.pumpAndSettle();
 
     expect(location(router), gated);

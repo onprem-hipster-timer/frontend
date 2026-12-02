@@ -18,16 +18,8 @@
 /// context.go(AppRoute.todo.path);
 /// ```
 enum AppRoute {
-  // 인증 불필요 (공개 페이지). 게스트도 머무는 곳은 회원으로 로그인하는 길이다
+  // 인증 불필요 (공개 페이지). 인증 서버의 로그인 화면으로 보내는 곳이라 게스트도 머문다(회원으로 로그인하는 길이다)
   login(path: '/login', requiresAuth: false, allowsGuest: true),
-  signup(path: '/signup', requiresAuth: false, allowsGuest: true),
-  // 로그인한 사용자도 머문다: 비밀번호 변경도 메일 코드로 이 화면에서 한다
-  forgotPassword(
-    path: '/forgot-password',
-    requiresAuth: false,
-    authNeutral: true,
-    allowsGuest: true,
-  ),
   landing(path: '/landing', requiresAuth: false),
   loading(path: '/loading', requiresAuth: false),
   securityWarning(
@@ -37,20 +29,6 @@ enum AppRoute {
   ),
   // 게스트가 자기 모임 밖으로 가면 보는 안내. 게스트만 머문다
   guestSession(path: '/guest-session', requiresAuth: false, allowsGuest: true),
-
-  // 로그인 여부와 상관없이 머무는 페이지 (Kratos 메일 링크·오류로 들어옴)
-  verification(
-    path: '/verification',
-    requiresAuth: false,
-    authNeutral: true,
-    allowsGuest: true,
-  ),
-  authError(
-    path: '/auth-error',
-    requiresAuth: false,
-    authNeutral: true,
-    allowsGuest: true,
-  ),
 
   // 체험하기 (탭 셸 밖). 서버에 보내지 않아 로그인 여부와 상관없이, 게스트도 머문다
   trial(

@@ -39,4 +39,28 @@ void main() {
       expect(AppConfig.turnstileSiteKey, isNull);
     });
   });
+
+  group('인증 서버 설정', () {
+    tearDown(dotenv.clean);
+
+    test('AUTH_URL 끝의 /는 떼고 읽는다', () {
+      dotenv.testLoad(fileInput: 'AUTH_URL=https://auth.example.com/');
+      expect(AppConfig.authUrl, 'https://auth.example.com');
+    });
+
+    test('client_id와 audience를 앞뒤 공백 없이 읽는다', () {
+      dotenv.testLoad(
+        fileInput: 'OAUTH_CLIENT_ID= app-web \nOAUTH_AUDIENCE= momeet-api ',
+      );
+      expect(AppConfig.oauthClientId, 'app-web');
+      expect(AppConfig.oauthAudience, 'momeet-api');
+    });
+
+    test('하나라도 없거나 비어 있으면 읽을 때 예외가 난다', () {
+      dotenv.testLoad(fileInput: 'AUTH_URL=\nOAUTH_CLIENT_ID=');
+      expect(() => AppConfig.authUrl, throwsException);
+      expect(() => AppConfig.oauthClientId, throwsException);
+      expect(() => AppConfig.oauthAudience, throwsException);
+    });
+  });
 }

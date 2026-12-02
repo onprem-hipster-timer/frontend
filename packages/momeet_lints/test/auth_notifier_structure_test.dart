@@ -7,7 +7,6 @@ import 'support.dart';
 void main() {
   defineReflectiveSuite(() {
     defineReflectiveTests(AuthActionNoLoadingStateTest);
-    defineReflectiveTests(AuthCatchRequireClassifyTest);
   });
 }
 
@@ -15,9 +14,6 @@ const _types = '''
 class AuthStatus {
   const AuthStatus.loading();
   const AuthStatus.idle();
-}
-class AuthErrorType {
-  static Object classify(Object e) => e;
 }
 ''';
 
@@ -61,55 +57,5 @@ class AuthActionNoLoadingStateTest extends AnalysisRuleTest {
   }
 }
 ''');
-  }
-}
-
-@reflectiveTest
-class AuthCatchRequireClassifyTest extends AnalysisRuleTest {
-  String get _path => '$testPackageLibPath/core/providers/auth_provider.dart';
-
-  @override
-  void setUp() {
-    rule = AuthCatchRequireClassify();
-    super.setUp();
-  }
-
-  Future<void> test_catchWithoutClassify_reported() async {
-    const content = '''${_types}class AuthNotifier {
-  Future<void> signOut() async {
-    try {} catch (e) {
-      print(e);
-    }
-  }
-}
-''';
-    newFile(_path, content);
-    await assertDiagnosticsInFile(_path, [
-      lintAt(this, content, 'catch (e) {\n      print(e);\n    }'),
-    ]);
-  }
-
-  Future<void> test_catchWithClassify_ok() async {
-    newFile(_path, '''${_types}class AuthNotifier {
-  Future<void> signOut() async {
-    try {} catch (e) {
-      AuthErrorType.classify(e);
-    }
-  }
-}
-''');
-    await assertNoDiagnosticsInFile(_path);
-  }
-
-  Future<void> test_nonActionMethod_ok() async {
-    newFile(_path, '''${_types}class AuthNotifier {
-  Future<void> helper() async {
-    try {} catch (e) {
-      print(e);
-    }
-  }
-}
-''');
-    await assertNoDiagnosticsInFile(_path);
   }
 }

@@ -48,12 +48,8 @@ class _TodosClient extends FakeTodosClient {
   }
 }
 
-AuthUser _user(String id) => AuthUser(
-  id: id,
-  email: '$id@example.com',
-  emailVerified: true,
-  createdAt: DateTime.utc(2024, 1, 1),
-);
+AuthUser _user(String id) =>
+    AuthUser(id: id, email: '$id@example.com', emailVerified: true);
 
 TodoRead _todo(String id, {TodoStatus status = TodoStatus.unscheduled}) =>
     TodoRead(

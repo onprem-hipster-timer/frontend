@@ -44,7 +44,7 @@ auth(Kratos, Hydra)가 로그인 중에 브라우저를 보내는 화면이다. 
 
 ### Google 로그인
 
-auth의 Kratos가 Google을 켜면 로그인 플로우에 Google 버튼(`oidc` 묶음의 `provider`가 `google`)이 생기고, 로그인·회원가입 화면이 'Google 계정으로 계속하기'를 보인다. 플로우를 받는 동안은 같은 자리에 막힌 버튼을 둔다. 버튼은 앱의 버튼(`../lib/features/auth/presentation/widgets/google_sign_in_button_view.dart`)과 같고, 로고(`../assets/google_g_logo.webp`)와 글꼴(`../assets/fonts/GoogleSans-Medium.ttf`)도 앱의 파일이다.
+auth의 Kratos가 Google을 켜면 로그인 플로우에 Google 버튼(`oidc` 묶음의 `provider`가 `google`)이 생기고, 로그인·회원가입 화면이 'Google 계정으로 계속하기'를 보인다. 플로우를 받는 동안은 같은 자리에 막힌 버튼을 둔다. 버튼은 기존 앱의 모양과 문구를 유지하며, 저장소의 로고(`../assets/google_g_logo.webp`)와 글꼴(`../assets/fonts/GoogleSans-Medium.ttf`)을 쓴다.
 
 - 누르면 `login_challenge`로 만든 로그인 플로우에 `{"method":"oidc","provider":"google"}`를 내고, Kratos가 422로 준 Google 주소로 간다. 회원가입 화면도 로그인 플로우로 시작한다(처음 쓰는 Google 계정이면 Kratos가 가입으로 잇는다). 가입 플로우는 `login_challenge` 없이 만든다.
 - Google에서 돌아오면 Kratos가 인가 요청을 이어 간다. Google의 이메일로 이미 가입한 계정이 있으면 Kratos가 로그인 화면에 `flow`만 붙여 보내고(메시지 1010016), 화면은 그 계정의 비밀번호를 받아 로그인하면서 Google을 연결한다.

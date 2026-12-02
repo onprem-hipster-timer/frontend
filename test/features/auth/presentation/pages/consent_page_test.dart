@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:momeet/core/analytics/analytics_consent.dart';
 import 'package:momeet/core/config/legal_links.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
@@ -14,7 +13,7 @@ import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 
 import '../../../../helpers/fake_rest_clients.dart';
-import '../../../../helpers/kratos_mocks.dart';
+import '../../../../helpers/auth_harness.dart';
 import '../../../../helpers/pump_app.dart';
 
 const _age = '[필수] 만 14세 이상입니다';
@@ -25,15 +24,13 @@ const _all = '전체 동의';
 const _submit = '동의하고 시작하기';
 
 void main() {
-  late KratosTestHarness harness;
+  late AuthTestHarness harness;
   late FakeUsersClient users;
   late InMemoryAnalyticsConsentBridge analytics;
   late List<Uri> opened;
 
-  setUpAll(registerKratosFallbacks);
-
   setUp(() async {
-    harness = await KratosTestHarness.create();
+    harness = await AuthTestHarness.create();
     users = FakeUsersClient();
     analytics = InMemoryAnalyticsConsentBridge();
     opened = [];
@@ -278,7 +275,6 @@ void main() {
 
   group('동의하지 않기', () {
     testWidgets('필수 항목 없이는 쓸 수 없다고 알리고, 누르면 로그아웃한다', (tester) async {
-      when(() => harness.kratos.logout(any())).thenAnswer((_) async {});
       final container = await pumpConsent(tester);
 
       expect(find.textContaining('만 14세 미만은 가입할 수 없습니다'), findsOneWidget);
@@ -288,21 +284,9 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      verify(() => harness.kratos.logout(KratosTestHarness.sessionToken));
+      expect(harness.server.revoked, ['rt-0']);
       expect(container.read(isAuthenticatedProvider), isFalse);
       expect(users.agreed, isEmpty);
-    });
-
-    testWidgets('로그아웃하지 못하면 알린다', (tester) async {
-      when(
-        () => harness.kratos.logout(any()),
-      ).thenThrow(httpError('/self-service/logout/api', 500));
-      final container = await pumpConsent(tester);
-
-      await tapText(tester, '동의하지 않고 로그아웃');
-
-      expect(find.textContaining('로그아웃 실패'), findsOneWidget);
-      expect(container.read(isAuthenticatedProvider), isTrue);
     });
   });
 

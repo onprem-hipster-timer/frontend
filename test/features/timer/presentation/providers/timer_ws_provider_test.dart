@@ -3,12 +3,11 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/features/timer/presentation/providers/timer_providers.dart';
 
 import '../../../../helpers/fake_ws_server.dart';
-import '../../../../helpers/kratos_mocks.dart';
+import '../../../../helpers/auth_harness.dart';
 
 void main() {
   // 포그라운드 복귀 감지(AppLifecycleListener)에 바인딩이 필요하다.
@@ -17,13 +16,11 @@ void main() {
   HttpOverrides.global = null;
 
   late FakeWsServer server;
-  late KratosTestHarness harness;
-
-  setUpAll(registerKratosFallbacks);
+  late AuthTestHarness harness;
 
   setUp(() async {
     server = await FakeWsServer.start();
-    harness = await KratosTestHarness.create();
+    harness = await AuthTestHarness.create();
   });
 
   tearDown(() => server.close());
@@ -52,7 +49,7 @@ void main() {
     final client = container.read(timerWsClientProvider);
     await server.waitForConnections(1);
 
-    harness.accessToken = testJwt();
+    harness.server.nextAccessToken = testJwt();
     await container.read(authProvider.notifier).refreshAccessToken();
     await pumpEventQueue();
 
@@ -61,7 +58,6 @@ void main() {
   });
 
   test('로그아웃하면 클라이언트가 사라지고 스트림이 닫힌다', () async {
-    when(() => harness.kratos.logout(any())).thenAnswer((_) async {});
     final container = await boot();
     final client = container.read(timerWsClientProvider)!;
     var closed = false;
@@ -94,7 +90,7 @@ void main() {
   });
 
   test('미인증이면 클라이언트가 없다', () async {
-    harness = await KratosTestHarness.create(authenticated: false);
+    harness = await AuthTestHarness.create(authenticated: false);
     final container = await boot();
 
     expect(container.read(timerWsClientProvider), isNull);

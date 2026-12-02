@@ -8,7 +8,7 @@ import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 
 import '../../helpers/fake_rest_clients.dart';
-import '../../helpers/kratos_mocks.dart';
+import '../../helpers/auth_harness.dart';
 
 /// 인증 상태를 테스트에서 직접 바꾸는 [AuthNotifier]
 class _Auth extends AuthNotifier {
@@ -26,7 +26,6 @@ final _member = AuthUser(
   id: 'test-uid',
   email: 'user@example.com',
   emailVerified: true,
-  createdAt: DateTime.utc(2024),
 );
 
 void main() {

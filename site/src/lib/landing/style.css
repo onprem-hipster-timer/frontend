@@ -578,7 +578,10 @@ body.landing-active #flutter-host {
 #landing {
   opacity: 0;
   overflow-x: hidden;
-  animation: landingFadeIn 0.6s ease-out 0.1s forwards;
+  /* 올라오는 움직임은 끝난 뒤 남기지 않는다. transform 애니메이션이 남으면 고정 메뉴(.landing-nav)가 화면이 아니라 #landing에 붙는다 */
+  animation:
+    landingFadeIn 0.6s ease-out 0.1s forwards,
+    landingRise 0.6s ease-out 0.1s backwards;
 }
 
 #landing.fade-out {
@@ -588,11 +591,15 @@ body.landing-active #flutter-host {
 @keyframes landingFadeIn {
   from {
     opacity: 0;
-    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+  }
+}
+
+@keyframes landingRise {
+  from {
+    transform: translateY(8px);
   }
 }
 

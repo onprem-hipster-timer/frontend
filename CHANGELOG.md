@@ -10,10 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 #### Auth
-- 계정 화면: auth(Kratos, Hydra)가 로그인 중에 보내는 로그인(`/account/login`)·회원가입(`/account/registration`)·이메일 인증(`/account/verification`)·비밀번호 재설정(`/account/recovery`)·비밀번호 변경(`/account/settings`)·클라이언트 승인(`/account/consent`)·인증 오류(`/account/error`) 화면을 `site/`에 정적 페이지로 둔다. auth와는 쿠키로만 주고받고, 문구는 앱의 인증 화면과 같다. auth 주소는 빌드 때 `AUTH_PUBLIC_URL`로 받는다(기본값 `https://auth.momeet.date`, 배포에서는 같은 이름의 저장소 변수). 앱의 로그인 화면과 기존 주소(`/login` 등)는 그대로다
+- 계정 화면: auth(Kratos, Hydra)가 로그인 중에 보내는 로그인(`/account/login`)·회원가입(`/account/registration`)·이메일 인증(`/account/verification`)·비밀번호 재설정(`/account/recovery`)·비밀번호 변경(`/account/settings`)·클라이언트 승인(`/account/consent`)·인증 오류(`/account/error`) 화면을 `site/`에 정적 페이지로 둔다. auth와는 쿠키로만 주고받고, 문구는 앱의 인증 화면과 같다. auth 주소는 빌드 때 `AUTH_PUBLIC_URL`로 받는다(기본값 `https://auth.momeet.date`, 배포에서는 같은 이름의 저장소 변수). 앱의 `/login`은 인증 서버로 이동하고, 로그인 입력은 계정 웹 화면이 맡는다
 - 계정 화면 Google 로그인: auth가 Google을 켜면 로그인·회원가입 화면에 앱과 같은 'Google 계정으로 계속하기' 버튼(로고, Google Sans 글꼴, 밝은·어두운 색, 묻는 중·넘어가는 중)을 둔다. 로그인 플로우에 `oidc`로 내고 Kratos가 준 Google 주소로 가며, 인가 요청은 Google에서 돌아온 뒤 이어진다. Google의 이메일로 이미 가입한 계정이면 그 계정의 비밀번호로 로그인해 Google을 연결한다
 - 계정 화면 게스트 참여: 게스트를 받는 모임에서 시작한 로그인(인가 요청의 `guest_meeting`)이면 로그인 화면에 '게스트로 참여'를 둔다. 닉네임과 비밀번호로 앱과 같은 순서(이름 찾기, 처음이면 생성, 로그인 제출)를 밟고, 단계마다 Turnstile의 새 토큰을 `X-Turnstile-Token`으로 싣는다. 약관 동의는 로그인한 뒤 앱이 받는다. backend 주소는 `API_BASE_URL`, 사이트 키는 `TURNSTILE_SITE_KEY`로 받는다
 - 계정 화면은 `vercel.json`이 붙이는 `Content-Security-Policy` 헤더로 요청을 auth·backend 주소로만, 스크립트·스타일·글꼴·그림을 이 사이트에서만(Turnstile 위젯만 Cloudflare에서) 받고, 다른 사이트의 프레임 안에 표시되지 않는다. 인라인 스크립트를 허용하지 않으므로 빌드가 시작 스크립트를 `account/<화면>.start.js`로 옮긴다. `noindex`로 검색 결과에서 빠진다. `pnpm build`가 빌드 결과와 `vercel.json`의 헤더 규칙을 확인한다
+- 마이페이지 설정의 비밀번호 변경은 같은 사이트의 `/account/settings`를 연다. 계정 화면에서 이메일 복구로 본인을 확인한 뒤 비밀번호를 바꾼다(웹).
+- 인증 서버의 인가 코드 Flow(PKCE)로 로그인한다. 로그인 화면(`/login`)은 열리면 인증 서버로 보내고(`redirect`로 돌아갈 곳, `guest_meeting`이면 그 모임의 게스트 로그인), 앞선 로그인이 실패했으면 까닭과 '다시 시도'를 보인다. 웹이 아니면 아직 로그인할 수 없다고 안내한다
+- 로그인 콜백 `/oauth/callback`은 앱이 첫 화면을 그리기 전에 처리하고 주소를 돌아갈 화면으로 바꾼다. 돌아갈 곳은 라우터의 `redirect`와 같이 검사한다. 게스트로 로그인해 모임으로 돌아오면 그 모임을 게스트의 모임으로 적어 둔다
+- 설정에 `AUTH_URL`·`OAUTH_CLIENT_ID`·`OAUTH_AUDIENCE`를 둔다(`docs/deployment.md`의 로그인 연결)
 
 #### Legal
 - 약관 예고: 동의를 마친 회원이 탭 화면에 들어오면 프로필의 `consent_notice` 중 확인하지 않은 예고를 창으로 띄운다(같은 버전은 이번 로그인에서 한 번). 제목은 기기 시간대의 시행일로 'M월 D일부터 약관이 바뀝니다'(시행했으면 '바뀌었습니다'), 본문은 안내 문구와 시행 전에 다시 동의해야 하면 그 안내, 약관 주소가 있으면 '바뀌는 약관 보기' 링크를 둔다. 확인을 누르면 `PUT /v1/users/me/consent-notice`로 본 것을 남기고, 남기지 못해도 알리지 않는다. 예고가 있는 동안 마이페이지 설정의 약관 링크 아래 'M월 D일부터 바뀌는 약관' 줄이 같은 창을 연다
@@ -23,17 +27,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### API
 - 스냅숏을 backend(543ee7d) 스펙으로 바꾸고 클라이언트를 재생성한다: 게스트 생성(`POST /v1/guests`)에 `consent`가 없고, 이름 찾기 응답(`GuestLookupRead`)은 `handle`만 담는다. 게스트 약관 동의 상태 `GET /v1/guests/me/consent`(`GuestConsentRead`), 다음 약관 예고(`ConsentNoticeRead`, 프로필의 `consent_notice`, `PUT /v1/users/me/consent-notice`·`ConsentNoticeSeenCreate`)
 
+#### Auth
+- 인증 상태는 로그인 세션의 토큰에서 정한다. 회원·게스트는 액세스 토큰의 `schema_id`로 가리고 이름·이메일도 토큰에서 읽는다. 갱신이 거절되면 미인증이 되고, 게스트 계정을 쓸 수 없게 됐으면 지워진 게스트로 알린다. 다른 탭이 다른 계정으로 로그인하면 이 탭은 미인증이 되어 처음 상태에서 다시 시작한다
+- 로그아웃은 리프레시 토큰을 폐기하고 토큰을 지운다. 폐기하지 못해도 로그아웃한다
+- '안전한 정규 유저로 바꾸기'는 게스트 토큰을 폐기하지 않고 모임마다 따로 둔다. 회원으로 돌아오면 그 토큰(만료가 가까우면 갱신)으로 게스트 시간을 옮기고, '게스트로 계속하기'는 그 토큰으로 게스트 세션을 잇는다
+- 랜딩의 로그인 여부는 `FlutterSecureStorage.momeet.oauth_tokens`로 본다. 앱은 시작할 때 쓰지 않는 세션 키(`momeet.session_token`)를 지우므로 그 키만 있던 사용자는 다시 로그인한다
+- 랜딩의 '무료로 시작하기'와 체험하기의 가입 버튼은 로그인으로 간다. 회원 가입은 로그인 화면에서 한다
+
 #### Meeting
-- 게스트 입장: 처음 쓰는 이름은 동의 없이 만들고(`POST /v1/guests`) 로그인한 뒤, 게스트 상태가 되기 전에 `GET /v1/guests/me/consent`의 `consent_version`으로 폼에서 받은 동의를 `PUT /v1/guests/me/consent`로 남긴다. 남기지 못해도 들어가고, 모임이 동의를 요구하면(428) 모임 화면이 다시 동의를 받는다. 이미 있는 이름으로 들어갈 때는 동의를 보내지 않는다
 - 약관이 바뀌어 다시 받는 게스트 동의는 이름 찾기 대신 `GET /v1/guests/me/consent`로 지금 버전을 받는다(Turnstile 토큰을 쓰지 않는다)
+- 'Guest'는 그 모임의 게스트 로그인(`guest_meeting`)으로 간다. 게스트 이름·비밀번호 입력과 사람 확인은 로그인 화면이 맡는다
+- 게스트의 '편집'은 게스트 계정 지우기만 한다
 
 #### Network
 - `AuthInterceptor`는 요청이 직접 담은 `Authorization`을 바꾸지 않는다. 401로 다시 보낼 때는 새로 받은 JWT를 담는다
+- `AuthInterceptor`는 로그인 세션의 액세스 토큰을 담고, 401이면 한 번 갱신해 다시 보낸다. 그사이 다른 요청이 갱신했으면 갱신하지 않고 그 토큰으로 다시 보낸다. 인증 서버에 닿지 않으면 세션을 두고 요청은 연결 오류로 끝난다
 
 #### Tooling
 - 랜딩(`/`)·체험하기(`/demo`)·모임 소개(`/meet`)·집중 타이머 안내(`/timer`)·이용약관(`/terms`)·개인정보처리방침(`/privacy`)·개인정보 보호 조치 안내(`/trust`)를 `site/`의 SvelteKit 프로젝트에서 정적 HTML로 만든다. 주소·문구·모양은 그대로다. `web/`에는 앱이 쓰는 파일만 두고, `web/index.html`은 `flutter run`용 앱만의 페이지다
 - 배포는 `tool/build_web.sh`로 `flutter build web` 결과에 `site/` 빌드를 덮어써 `build/web` 하나로 만든다. CI는 `site/`의 린트·타입 검사·테스트·빌드를 돌린다
 - 약관·방침·보호 조치 안내 페이지는 마크다운 변환(`marked`)과 HTML 정리(`DOMPurify`)를 CDN 대신 사이트 빌드에 담는다
+- `sitemap.xml`은 사이트 빌드가 빌드한 페이지에서 만든다(`svelte-sitemap`). 약관·방침·보호 조치 안내가 목록에 들어가고 계정 화면은 빠진다
+
+### Removed
+
+#### Auth
+- 앱 안의 로그인·회원 가입·비밀번호 찾기·이메일 인증·인증 오류 화면과 라우트(`/signup`, `/forgot-password`, `/verification`, `/auth-error`), Google 로그인 버튼, Kratos 클라이언트(`lib/shared/api/kratos/`), 세션 토큰 저장소, `AuthErrorType`
+- 마이페이지의 '비밀번호 변경'. 비밀번호는 로그인 화면의 비밀번호 찾기로 바꾼다
+- 마이페이지 프로필의 가입일
+
+#### Meeting
+- 앱 안의 게스트 폼(이름 찾기·만들기·로그인)과 게스트 이름 바꾸기
+
+#### Tooling
+- 린트 규칙 `no_direct_kratos_client`, `auth_catch_require_classify`
+- 쓰지 않는 Google 로고와 Google Sans 글꼴
+- 사용성 분석 이벤트 `meeting_guest_entered_new`, `meeting_guest_entered_returning`
 
 ---
 

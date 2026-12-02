@@ -14,7 +14,7 @@ import 'package:momeet/router.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 
 import 'helpers/fake_rest_clients.dart';
-import 'helpers/kratos_mocks.dart';
+import 'helpers/auth_harness.dart';
 
 const _title = '6월 1일부터 약관이 바뀝니다';
 
@@ -23,16 +23,15 @@ const _title = '6월 1일부터 약관이 바뀝니다';
 /// 처음 화면(캘린더)은 불러오기 표시가 계속 돌아 pumpAndSettle 대신 잠깐씩 넘긴다. 옮겨 갈 곳은 다른 기능의
 /// 데이터를 부르지 않는 `/timer/detail`을 쓴다.
 void main() {
-  late KratosTestHarness harness;
+  late AuthTestHarness harness;
   late FakeUsersClient users;
 
   setUpAll(() async {
-    registerKratosFallbacks();
     await initializeDateFormatting('ko_KR');
   });
 
   setUp(() async {
-    harness = await KratosTestHarness.create();
+    harness = await AuthTestHarness.create();
     users = FakeUsersClient(consentRequired: false);
     users.profile = users.profile.copyWith(consentNotice: makeConsentNotice());
   });
@@ -125,7 +124,7 @@ void main() {
     });
 
     testWidgets('로그인하지 않았으면 띄우지 않는다', (tester) async {
-      harness = await KratosTestHarness.create(authenticated: false);
+      harness = await AuthTestHarness.create(authenticated: false);
       final router = await pumpRouter(tester);
       await go(tester, router, AppRoute.login.path);
 
@@ -134,7 +133,7 @@ void main() {
     });
 
     testWidgets('게스트에게는 띄우지 않는다', (tester) async {
-      harness.stubGuestSession();
+      await harness.stubGuestSession();
       await pumpRouter(tester);
 
       expect(find.byType(GuestSessionPage), findsOneWidget);
@@ -155,10 +154,10 @@ void main() {
       await go(tester, router, AppRoute.calendar.path);
       expect(find.byType(AlertDialog), findsNothing);
 
-      await go(tester, router, AppRoute.forgotPassword.path);
+      await go(tester, router, AppRoute.trial.path);
       expect(
         router.routerDelegate.currentConfiguration.uri.path,
-        AppRoute.forgotPassword.path,
+        AppRoute.trial.path,
       );
       await go(tester, router, '/timer/detail');
 

@@ -1,0 +1,261 @@
+// 로그인 콜백 처리 테스트. 인증 서버와 탭의 sessionStorage는 흉내 낸다.
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:momeet/core/auth/oauth/oauth_session.dart';
+import 'package:momeet/core/auth/oauth/pending_authorization.dart';
+import 'package:momeet/core/auth/sign_in_callback.dart';
+import 'package:momeet/core/providers/auth_provider.dart';
+import 'package:momeet/core/providers/kept_guest_session_store.dart';
+
+import '../../helpers/auth_harness.dart';
+
+void main() {
+  late AuthTestHarness harness;
+  late ProviderContainer container;
+
+  OAuthSession session() => container.read(oauthSessionProvider);
+
+  /// 앱을 새로 띄운 것처럼 저장소에서 토큰을 읽은 세션을 만든다(콜백은 새로 뜬 페이지에서 처리한다)
+  Future<void> reload() async {
+    await harness.restart();
+    container.dispose();
+    container = ProviderContainer(overrides: harness.overrides);
+  }
+
+  Future<void> setUpHarness({bool authenticated = false}) async {
+    harness = await AuthTestHarness.create(authenticated: authenticated);
+    container = ProviderContainer(overrides: harness.overrides);
+    addTearDown(() => container.dispose());
+  }
+
+  /// 로그인을 시작하고 인가 요청의 state를 돌려준다
+  Future<String> begin(String returnTo) async {
+    await session().beginSignIn(returnTo: returnTo);
+    return harness.redirects.last.queryParameters['state']!;
+  }
+
+  /// 웹 페이지가 바꾼 대로 해시 뒤의 앱 경로 [route]로 앱을 연다
+  Future<String?> open(String route) async {
+    await reload();
+    return completeSignInCallback(
+      Uri.parse('https://app.example.com/#$route'),
+      session,
+      harness.prefs,
+    );
+  }
+
+  String callback(Map<String, String> query) =>
+      Uri(path: '/oauth/callback', queryParameters: query).toString();
+
+  test('웹 페이지 없이 콜백 경로 그대로 열려도 로그인을 마친다', () async {
+    await setUpHarness();
+    final state = await begin('/meetings/abc');
+    await reload();
+
+    final next = await completeSignInCallback(
+      Uri.parse(
+        'https://app.example.com/oauth/callback?code=code-1&state=$state',
+      ),
+      session,
+      harness.prefs,
+    );
+
+    expect(next, '/meetings/abc');
+    expect(await harness.storedTokens(), isNotNull);
+  });
+
+  test('콜백이 아닌 주소로 열리면 로그인 세션을 만들지 않는다', () async {
+    await setUpHarness();
+
+    final next = await completeSignInCallback(
+      Uri.parse('https://app.example.com/#/meetings/abc'),
+      () => fail('세션을 만들었다'),
+      harness.prefs,
+    );
+
+    expect(next, isNull);
+  });
+
+  test('콜백이 아닌 주소로 열리면 아무것도 하지 않는다', () async {
+    await setUpHarness();
+    await begin('/meetings/abc');
+
+    expect(await open('/meetings/abc?code=c&state=s'), isNull);
+    expect(await open(''), isNull);
+    expect(harness.server.tokenForms, isEmpty);
+    expect(harness.tab.read(pendingAuthorizationKey), isNotNull);
+  });
+
+  test('state가 맞는 콜백으로 열리면 토큰을 저장하고 돌아갈 위치를 연다', () async {
+    await setUpHarness();
+    final state = await begin('/meetings/abc');
+
+    final next = await open(callback({'code': 'code-1', 'state': state}));
+
+    expect(next, '/meetings/abc');
+    expect(harness.server.tokenForms.single['code'], 'code-1');
+    expect(await harness.storedTokens(), isNotNull);
+    expect(
+      harness.prefs.getString(guestMeetingKey),
+      isNull,
+      reason: '회원 로그인은 게스트 모임을 적지 않는다',
+    );
+  });
+
+  test('게스트로 로그인했고 돌아갈 위치가 모임 화면이면 그 모임을 게스트의 모임으로 적어 둔다', () async {
+    await setUpHarness();
+    harness.server.issueAccessToken = () => guestJwt(testGuest);
+    final state = await begin('/meetings/abc');
+
+    await open(callback({'code': 'code-1', 'state': state}));
+
+    expect(harness.prefs.getString(guestMeetingKey), 'guest-uid abc');
+  });
+
+  test('게스트로 로그인했어도 돌아갈 위치가 모임 화면이 아니면 모임을 적지 않는다', () async {
+    await setUpHarness();
+    harness.server.issueAccessToken = () => guestJwt(testGuest);
+    final state = await begin('/meetings/abc/edit');
+
+    await open(callback({'code': 'code-1', 'state': state}));
+
+    expect(harness.prefs.getString(guestMeetingKey), isNull);
+  });
+
+  test('돌아갈 위치가 앱에 없는 경로면 그곳 대신 보안 경고를 연다', () async {
+    await setUpHarness();
+    final state = await begin('/unknown-page');
+
+    final next = await open(callback({'code': 'code-1', 'state': state}));
+
+    expect(next, startsWith('/security-warning?blocked='));
+  });
+
+  test('앱 밖 주소를 돌아갈 위치로 주고 시작한 로그인은 첫 화면으로 돌아온다', () async {
+    await setUpHarness();
+    final state = await begin('https://evil.example/');
+
+    final next = await open(callback({'code': 'code-1', 'state': state}));
+
+    expect(next, '/');
+  });
+
+  test('state가 다른 콜백이면 코드를 보내지 않고 로그인 화면이 처음부터 다시 하게 한다', () async {
+    await setUpHarness();
+    await begin('/meetings/abc');
+
+    final next = await open(callback({'code': 'code-1', 'state': 'forged'}));
+
+    expect(next, '/login?redirect=%2F&failed=restart');
+    expect(harness.server.tokenForms, isEmpty);
+    expect(await harness.storedTokens(), isNull);
+  });
+
+  test('state가 없는 콜백이면 코드를 보내지 않는다', () async {
+    await setUpHarness();
+    await begin('/meetings/abc');
+
+    final next = await open(callback({'code': 'code-1'}));
+
+    expect(next, contains('failed=restart'));
+    expect(harness.server.tokenForms, isEmpty);
+  });
+
+  test('로그인을 시작하지 않은 탭에서 콜백이 열리면 코드를 보내지 않는다', () async {
+    await setUpHarness();
+
+    final next = await open(callback({'code': 'code-1', 'state': 's'}));
+
+    expect(next, contains('failed=restart'));
+    expect(harness.server.tokenForms, isEmpty);
+  });
+
+  test('같은 콜백을 두 번 열면 두 번째는 코드를 보내지 않고 저장된 토큰도 바꾸지 않는다', () async {
+    await setUpHarness();
+    final state = await begin('/meetings/abc');
+    final uri = callback({'code': 'code-1', 'state': state});
+    await open(uri);
+    final first = await harness.storedTokens();
+
+    final again = await open(uri);
+
+    expect(again, contains('failed=restart'));
+    expect(harness.server.tokenForms, hasLength(1));
+    expect((await harness.storedTokens())?.refreshToken, first?.refreshToken);
+  });
+
+  test('로그아웃한 뒤에 콜백이 열리면 남은 로그인 요청이 없어 로그인하지 않는다', () async {
+    await setUpHarness(authenticated: true);
+    final state = await begin('/meetings/abc');
+    await session().signOut();
+    harness.tab.delete(pendingAuthorizationKey);
+
+    final next = await open(callback({'code': 'code-1', 'state': state}));
+
+    expect(next, contains('failed=restart'));
+    expect(await harness.storedTokens(), isNull);
+  });
+
+  test('인가가 거부된 콜백이면 로그인 화면이 거절됐다고 알리고 돌아갈 위치를 남긴다', () async {
+    await setUpHarness();
+    final state = await begin('/meetings/abc');
+
+    final next = await open(
+      callback({'error': 'access_denied', 'state': state}),
+    );
+
+    expect(Uri.parse(next!).queryParameters, {
+      'redirect': '/meetings/abc',
+      'failed': 'declined',
+    });
+    expect(harness.server.tokenForms, isEmpty);
+  });
+
+  test('코드 교환이 일시적으로 실패하면 로그인 화면이 잠시 뒤 다시 하게 한다', () async {
+    await setUpHarness();
+    harness.server.reply = TokenReply.unavailable;
+    final state = await begin('/');
+
+    final next = await open(callback({'code': 'code-1', 'state': state}));
+
+    expect(next, contains('failed=temporary'));
+    expect(await harness.storedTokens(), isNull);
+  });
+
+  test('게스트 세션이 있는 채로 회원으로 로그인하면 게스트의 리프레시 토큰을 폐기한다', () async {
+    await setUpHarness(authenticated: true);
+    await harness.stubGuestSession();
+    await reload();
+    harness.server.issueAccessToken = testJwt;
+    final state = await begin('/');
+
+    await open(callback({'code': 'code-1', 'state': state}));
+
+    expect(harness.server.revoked, ['rt-guest']);
+  });
+
+  test('따로 둔 게스트 토큰은 회원으로 로그인한 뒤에도 폐기하지 않는다', () async {
+    await setUpHarness(authenticated: true);
+    await harness.stubGuestSession();
+    await harness.prefs.setString(guestMeetingKey, 'guest-uid abc');
+    await reload();
+    final auth = container.read(authProvider.notifier);
+    container.read(authProvider);
+    await pumpEventQueue();
+    await auth.keepGuestForImport();
+    harness.server.issueAccessToken = testJwt;
+    final state = await begin('/meetings/abc');
+
+    await open(callback({'code': 'code-1', 'state': state}));
+
+    expect(harness.server.revoked, isEmpty);
+    expect(
+      (await const KeptGuestSessionStore(
+        FlutterSecureStorage(),
+      ).read('abc'))?.refreshToken,
+      'rt-guest',
+    );
+  });
+}

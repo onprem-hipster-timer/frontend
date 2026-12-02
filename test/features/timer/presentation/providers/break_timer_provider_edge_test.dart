@@ -345,7 +345,6 @@ void main() {
       id: id,
       email: email ?? '$id@example.com',
       emailVerified: true,
-      createdAt: DateTime.utc(2026),
     );
 
     final secret = makeTimer(

@@ -36,10 +36,7 @@ class _MeetingGuestConsentStepState
     turnstileFactoryProvider,
   )!();
   late final _steps = MeetingGuestSteps(
-    meetingId: widget.meetingId,
-    turnstile: _turnstile,
     guests: ref.read(guestsApiProvider),
-    auth: ref.read(authProvider.notifier),
     analytics: () => ref.read(analyticsConsentProvider).asBool,
   );
 
