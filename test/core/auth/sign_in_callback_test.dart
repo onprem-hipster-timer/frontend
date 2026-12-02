@@ -124,6 +124,15 @@ void main() {
     expect(harness.prefs.getString(guestMeetingKey), isNull);
   });
 
+  test('돌아갈 위치가 쿼리가 붙은 앱 경로면 보안 경고 없이 그곳을 연다', () async {
+    await setUpHarness();
+    final state = await begin('/timer/detail?id=t1');
+
+    final next = await open(callback({'code': 'code-1', 'state': state}));
+
+    expect(next, '/timer/detail?id=t1');
+  });
+
   test('돌아갈 위치가 앱에 없는 경로면 그곳 대신 보안 경고를 연다', () async {
     await setUpHarness();
     final state = await begin('/unknown-page');

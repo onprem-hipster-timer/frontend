@@ -170,6 +170,13 @@ void main() {
     test('등록된 보호 경로를 허용한다', () {
       expect(isValidRedirectPath('/timer/detail'), true);
     });
+
+    test('등록된 보호 경로에 쿼리가 붙어도 허용하고, 경로가 없으면 쿼리가 있어도 거부한다', () {
+      expect(isValidRedirectPath('/timer/detail?id=t1'), true);
+      expect(isValidRedirectPath('/todo?tab=done'), true);
+      expect(isValidRedirectPath('/unknown?id=t1'), false);
+      expect(isValidRedirectPath('/login?redirect=%2Ftodo'), false);
+    });
   });
 
   // ============================================================
@@ -1007,6 +1014,7 @@ void main() {
 
       test('돌아갈 곳이 앱에 있으면 보안 경고 없이 그곳으로 간다', () {
         expect(settle(loginFor('/timer/detail')), '/timer/detail');
+        expect(settle(loginFor('/timer/detail?id=t1')), '/timer/detail?id=t1');
       });
 
       test('약관 동의 전이거나 탈퇴를 기다려도 막은 주소는 보안 경고에서 멈춘다', () {
