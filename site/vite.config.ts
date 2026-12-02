@@ -1,5 +1,6 @@
 import { mdsvex } from 'mdsvex';
-import { searchForWorkspaceRoot } from 'vite';
+import { searchForWorkspaceRoot, type Plugin } from 'vite';
+import { readFile } from 'node:fs/promises';
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import { enhancedImages } from '@sveltejs/enhanced-img';
@@ -16,9 +17,40 @@ const dirname =
 // 합친 빌드(tool/build_web.sh)에서 앱(Flutter) 빌드가 내보내는 주소. 미리보기 그림(/landing/previews/)은 배포 때 찍는다
 const appPaths = ['/meetings', '/manifest.json'];
 
+// 배포 때 찍은 그림을 개발 서버에서도 같은 주소로 제공한다. 빌드 결과에는 복사하지 않는다.
+function localPreviews(): Plugin {
+  return {
+    name: 'local-landing-previews',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+
+        const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+        const file = /^\/landing\/previews\/([a-z0-9-]+\.webp)$/.exec(pathname)?.[1];
+
+        if (!file) return next();
+
+        try {
+          const body = await readFile(path.resolve(dirname, '../build/web/landing/previews', file));
+
+          res.setHeader('Content-Type', 'image/webp');
+          res.setHeader('Content-Length', body.length);
+          res.setHeader('Cache-Control', 'no-cache');
+          res.end(req.method === 'HEAD' ? undefined : body);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === 'ENOENT') return next();
+
+          next(error);
+        }
+      });
+    }
+  };
+}
+
 // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
   plugins: [
+    localPreviews(),
     enhancedImages(),
     tailwindcss(),
     mdsvex({ extensions: ['.svx', '.md'] }),
