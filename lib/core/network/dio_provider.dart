@@ -51,7 +51,8 @@ class AuthInterceptor extends Interceptor {
       );
     }
 
-    if (token != null) {
+    // 요청이 직접 담은 JWT(아직 인증 상태가 되기 전의 세션)는 그대로 둔다
+    if (token != null && options.headers['Authorization'] == null) {
       options.headers['Authorization'] = 'Bearer $token';
     }
 
@@ -111,6 +112,7 @@ class AuthInterceptor extends Interceptor {
       final token = await ref.read(authProvider.notifier).refreshAccessToken();
       if (token == null) return handler.next(err); // 세션이 끝나 미인증이 됐다
       options.extra[_retriedKey] = true;
+      options.headers['Authorization'] = 'Bearer $token';
       return handler.resolve(await dio.fetch<dynamic>(options));
     } on DioException catch (e) {
       return handler.next(e);

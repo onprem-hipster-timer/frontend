@@ -199,6 +199,8 @@ final defaultTodoGroup = makeTodoGroup(
 
 /// 메모리에 할 일과 할 일 그룹을 들고 있는 [TodosClient]. 받은 요청을 기록한다.
 ///
+/// 목록은 서버처럼 `scope`로 거른다([ResourceScope.mine]이 기본).
+///
 /// 할 일 그룹은 서버처럼 기본 그룹이 늘 있고([groups]에 없으면 [defaultTodoGroup]을 넣는다),
 /// 기본 먼저·이름순으로 준다. 그룹을 지우면 그 그룹의 할 일은 기본 그룹으로 옮겨진다.
 /// 할 일의 그룹을 바꾸면 하위 할 일도 함께 옮겨지고, 상위 할 일이 옛 그룹에 남으면 상위 연결이 풀린다.
@@ -228,6 +230,9 @@ class FakeTodosClient extends Fake implements TodosClient {
   /// 목록 조회마다 받은 `group_ids` 필터.
   final readGroupIds = <List<String>?>[];
 
+  /// 목록 조회마다 받은 `scope`.
+  final readScopes = <ResourceScope?>[];
+
   /// 설정하면 목록 조회가 이 오류로 실패한다.
   Object? readError;
 
@@ -250,6 +255,7 @@ class FakeTodosClient extends Fake implements TodosClient {
     RequestOptions? options,
   }) async {
     readGroupIds.add(todoGroupIds);
+    readScopes.add(scope);
     final failures = readFailures;
     if (readError != null && (failures == null || failures > 0)) {
       if (failures != null) readFailures = failures - 1;
@@ -257,7 +263,8 @@ class FakeTodosClient extends Fake implements TodosClient {
     }
     return [
       for (final todo in todos)
-        if (todoGroupIds == null || todoGroupIds.contains(todo.todoGroupId))
+        if ((todoGroupIds == null || todoGroupIds.contains(todo.todoGroupId)) &&
+            _inScope(scope, todo.isShared))
           todo,
     ];
   }
@@ -439,7 +446,15 @@ class FakeTodosClient extends Fake implements TodosClient {
 List<String> explicitNullFields(RequestOptions? options) =>
     (options?.extra['explicit_nulls'] as List<String>?) ?? const [];
 
+/// 서버처럼 `scope`로 거른다. mine(기본)은 내 것만, shared는 공유받은 것만, all은 둘 다
+bool _inScope(ResourceScope? scope, bool isShared) => switch (scope) {
+  ResourceScope.shared => isShared,
+  ResourceScope.all => true,
+  _ => !isShared,
+};
+
 /// 메모리에 일정을 들고 있는 [SchedulesClient]. 받은 요청을 기록한다.
+/// 목록은 서버처럼 `scope`로 거른다.
 class FakeSchedulesClient extends Fake implements SchedulesClient {
   FakeSchedulesClient([List<ScheduleRead> schedules = const []])
     : schedules = [...schedules];
@@ -451,14 +466,52 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
   final deleted = <(String, SourceTodoPolicy?, LinkedTimerPolicy?)>[];
   final convertedToTodo = <(String, String?)>[];
 
+  /// 타이머 목록을 읽은 일정 id. 타이머는 없다고 답한다
+  final timersRead = <String>[];
+
   /// 설정하면 조회가 이 오류로 실패한다.
   Object? readError;
 
   /// 설정하면 쓰기 요청이 이 오류로 실패한다.
   Object? writeError;
 
+  /// 목록 조회마다 받은 `scope`.
+  final readScopes = <ResourceScope?>[];
+
+  /// 일정 하나에 보낸 요청. `get:s-1`, 반복 일정의 회차면 `delete:series-1@2026-11-18T01:00:00.000Z`처럼
+  /// 원본 일정 id와 회차 시작 시각(UTC)이다
+  final calls = <String>[];
+
+  /// 회차에 붙여 준 id의 수
+  var _issued = 0;
+
   void _failWrite() {
     if (writeError != null) throw writeError!;
+  }
+
+  void _call(String method, String scheduleId, DateTime? instanceStart) =>
+      calls.add(
+        instanceStart == null
+            ? '$method:$scheduleId'
+            : '$method:$scheduleId@${instanceStart.toUtc().toIso8601String()}',
+      );
+
+  /// 서버처럼 반복 일정의 회차(`parentId`가 있는 일정)는 돌려줄 때마다 새 id를 붙인다
+  ScheduleRead _issue(ScheduleRead schedule) => schedule.parentId == null
+      ? schedule
+      : schedule.copyWith(id: 'occurrence-${++_issued}');
+
+  /// [scheduleId] 일정의 자리. [instanceStart]가 있으면 [scheduleId]를 원본으로 둔 그 회차다. 없으면 404
+  int _indexOf(String scheduleId, DateTime? instanceStart) {
+    final index = instanceStart == null
+        ? schedules.indexWhere((s) => s.id == scheduleId)
+        : schedules.indexWhere(
+            (s) =>
+                s.parentId == scheduleId &&
+                (s.instanceStart?.isAtSameMomentAs(instanceStart) ?? false),
+          );
+    if (index < 0) throw httpError('/v1/schedules/$scheduleId', 404);
+    return index;
   }
 
   @override
@@ -471,8 +524,12 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
     ResourceScope? scope = ResourceScope.mine,
     RequestOptions? options,
   }) async {
+    readScopes.add(scope);
     if (readError != null) throw readError!;
-    return [...schedules];
+    return [
+      for (final schedule in schedules)
+        if (_inScope(scope, schedule.isShared)) _issue(schedule),
+    ];
   }
 
   @override
@@ -482,8 +539,9 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
     String? timezone,
     RequestOptions? options,
   }) async {
+    _call('get', scheduleId, instanceStart);
     if (readError != null) throw readError!;
-    return schedules.firstWhere((s) => s.id == scheduleId);
+    return _issue(schedules[_indexOf(scheduleId, instanceStart)]);
   }
 
   @override
@@ -515,9 +573,10 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
     String? timezone,
     RequestOptions? options,
   }) async {
+    _call('patch', scheduleId, instanceStart);
     _failWrite();
     updated.add((scheduleId, body, options));
-    final index = schedules.indexWhere((s) => s.id == scheduleId);
+    final index = _indexOf(scheduleId, instanceStart);
     final old = schedules[index];
     final next = old.copyWith(
       title: body.title ?? old.title,
@@ -525,7 +584,7 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
       endTime: body.endTime ?? old.endTime,
     );
     schedules[index] = next;
-    return next;
+    return _issue(next);
   }
 
   @override
@@ -536,9 +595,10 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
     LinkedTimerPolicy? linkedTimerPolicy,
     RequestOptions? options,
   }) async {
+    _call('delete', scheduleId, instanceStart);
     _failWrite();
     deleted.add((scheduleId, sourceTodoPolicy, linkedTimerPolicy));
-    schedules.removeWhere((s) => s.id == scheduleId);
+    schedules.removeAt(_indexOf(scheduleId, instanceStart));
   }
 
   @override
@@ -550,6 +610,105 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
     _failWrite();
     convertedToTodo.add((scheduleId, todoGroupId));
   }
+
+  @override
+  Future<List<TimerRead>> getScheduleTimersV1SchedulesScheduleIdTimersGet({
+    required String scheduleId,
+    String? timezone,
+    bool? includeSchedule = false,
+    RequestOptions? options,
+  }) async {
+    timersRead.add(scheduleId);
+    return const [];
+  }
+}
+
+/// 메모리에 공유 설정을 들고 있는 [VisibilityClient]. 받은 요청을 `get:schedule/s-1`처럼 [calls]에 기록한다.
+///
+/// 설정이 없는 리소스를 읽으면 서버처럼 404로 답한다. 저장하면 받은 목록 그대로 둔다.
+class FakeResourceVisibilityClient extends Fake implements VisibilityClient {
+  /// `(리소스 종류, 리소스 id)`별 설정
+  final settings = <(ResourceType, String), VisibilityRead>{};
+
+  final calls = <String>[];
+
+  /// 저장(PUT)한 본문
+  final saved = <VisibilityUpdate>[];
+
+  /// 설정하면 조회가 이 오류로 실패한다.
+  Object? readError;
+
+  /// 설정하면 저장·삭제가 이 오류로 실패한다.
+  Object? writeError;
+
+  /// 설정하면 저장·삭제가 이 Future가 끝날 때까지 응답하지 않는다.
+  Future<void>? gate;
+
+  /// 저장·삭제가 끝나면 그 리소스와 새 범위(지웠으면 null)로 부른다. 리소스 쪽 가짜에 반영할 때 쓴다
+  void Function(ResourceType type, String id, VisibilityLevel? level)? onWrite;
+
+  /// [type]의 [id]에 [update]를 저장해 둔다
+  void put(ResourceType type, String id, VisibilityUpdate update) {
+    settings[(type, id)] = VisibilityRead(
+      id: 'visibility-$id',
+      resourceType: type,
+      resourceId: id,
+      ownerId: 'me',
+      level: update.level,
+      createdAt: _at,
+      updatedAt: _at,
+      allowedUserIds: update.allowedUserIds ?? const [],
+      allowedEmails: update.allowedEmails ?? const [],
+      allowedDomains: update.allowedDomains ?? const [],
+    );
+  }
+
+  Future<void> _write() async {
+    await gate;
+    if (writeError != null) throw writeError!;
+  }
+
+  @override
+  Future<VisibilityRead> getVisibilityV1VisibilityResourceTypeResourceIdGet({
+    required ResourceType resourceType,
+    required String resourceId,
+    RequestOptions? options,
+  }) async {
+    calls.add('get:${resourceType.json}/$resourceId');
+    if (readError != null) throw readError!;
+    final setting = settings[(resourceType, resourceId)];
+    if (setting == null) {
+      throw httpError('/v1/visibility/${resourceType.json}/$resourceId', 404);
+    }
+    return setting;
+  }
+
+  @override
+  Future<VisibilityRead> setVisibilityV1VisibilityResourceTypeResourceIdPut({
+    required ResourceType resourceType,
+    required String resourceId,
+    required VisibilityUpdate body,
+    RequestOptions? options,
+  }) async {
+    calls.add('put:${resourceType.json}/$resourceId');
+    await _write();
+    saved.add(body);
+    put(resourceType, resourceId, body);
+    onWrite?.call(resourceType, resourceId, body.level);
+    return settings[(resourceType, resourceId)]!;
+  }
+
+  @override
+  Future<void> deleteVisibilityV1VisibilityResourceTypeResourceIdDelete({
+    required ResourceType resourceType,
+    required String resourceId,
+    RequestOptions? options,
+  }) async {
+    calls.add('delete:${resourceType.json}/$resourceId');
+    await _write();
+    settings.remove((resourceType, resourceId));
+    onWrite?.call(resourceType, resourceId, null);
+  }
 }
 
 /// 약관 동의 테스트용 현재 약관 버전.
@@ -557,6 +716,25 @@ const testConsentVersion = '2026-11-01';
 
 /// 탈퇴 테스트에서 신청한 시각. 파기는 3일 뒤다.
 final testDeletionRequestedAt = DateTime.utc(2026, 11, 11, 3);
+
+/// 예고한 다음 약관. 시행 시각은 한국 시간 6월 1일 0시이고, 아직 확인하지 않았다.
+ConsentNoticeRead makeConsentNotice({
+  String version = '2099-06-01',
+  DateTime? effectiveAt,
+  String? url = 'https://mo.momeet.date/terms-next',
+  bool requiresReconsent = false,
+  String? message,
+  bool inEffect = false,
+  DateTime? seenAt,
+}) => ConsentNoticeRead(
+  version: version,
+  effectiveAt: effectiveAt ?? DateTime(2099, 6, 1).toUtc(),
+  url: url,
+  requiresReconsent: requiresReconsent,
+  message: message,
+  inEffect: inEffect,
+  seenAt: seenAt,
+);
 
 /// 메모리에 내 프로필을 들고 있는 [UsersClient]. 받은 동의·탈퇴 요청을 기록한다.
 ///
@@ -597,6 +775,12 @@ class FakeUsersClient extends Fake implements UsersClient {
 
   /// 설정하면 동의 요청이 이것이 끝날 때까지 기다린다.
   Future<void>? consentGate;
+
+  /// 약관 예고를 확인했다고 보낸 버전들
+  final noticeSeen = <String>[];
+
+  /// 설정하면 약관 예고 확인이 이 오류로 실패한다.
+  Object? noticeError;
 
   /// 탈퇴 신청(POST) 횟수
   int deletionRequests = 0;
@@ -644,6 +828,20 @@ class FakeUsersClient extends Fake implements UsersClient {
       analyticsConsent: analytics,
     );
     return profile;
+  }
+
+  @override
+  Future<void> putMyConsentNoticeV1UsersMeConsentNoticePut({
+    required ConsentNoticeSeenCreate body,
+    RequestOptions? options,
+  }) async {
+    noticeSeen.add(body.version);
+    if (noticeError != null) throw noticeError!;
+    profile = profile.copyWith(
+      consentNotice: profile.consentNotice?.copyWith(
+        seenAt: DateTime.utc(2099, 1, 1),
+      ),
+    );
   }
 
   @override

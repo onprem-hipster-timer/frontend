@@ -7,6 +7,7 @@ import 'package:momeet/features/timer/presentation/widgets/start_timer_sheet.dar
 import 'package:momeet/features/todo/presentation/providers/todo_provider.dart';
 import 'package:momeet/features/todo/presentation/utils/todo_actions.dart';
 import 'package:momeet/features/todo/presentation/utils/todo_tree_builder.dart';
+import 'package:momeet/features/todo/presentation/utils/todo_visibility_sheet.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_status_selector.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_tree/editable_todo_tree_tile_view.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_tree/todo_tag_indicators.dart';
@@ -14,11 +15,12 @@ import 'package:momeet/features/todo/presentation/widgets/todo_tree/todo_child_c
 import 'package:momeet/features/todo/presentation/widgets/todo_tree/todo_elapsed_badge.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_tree/todo_timer_chip.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_tree/todo_timer_start_button.dart';
+import 'package:momeet/features/visibility/presentation/widgets/visibility_button.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 
 /// 고칠 수 있는 할 일 트리 한 줄. 펼쳐 있으면 하위를 같은 모양으로 이어 그린다. 모양은 [EditableTodoTreeTileView]
 ///
-/// 누르면 선택하고 [onTap]을 부른다. 상태 메뉴·수정·삭제·타이머 시작을 두고,
+/// 누르면 선택하고 [onTap]을 부른다. 상태 메뉴·타이머 시작·공유 설정·수정·삭제를 두고,
 /// 길게 눌러 다른 줄 위에 놓으면 그 하위로 옮긴다(자기 하위 위에는 놓을 수 없다).
 class EditableTodoTreeTile extends ConsumerWidget {
   const EditableTodoTreeTile({
@@ -68,6 +70,11 @@ class EditableTodoTreeTile extends ConsumerWidget {
         if (node.hasChildren) TodoChildCountBadge(count: node.children.length),
       ],
       timerButton: canLinkTimer(todo) ? TodoTimerStartButton(todo: todo) : null,
+      visibilityButton: VisibilityButton(
+        level: todo.visibilityLevel,
+        visualDensity: VisualDensity.compact,
+        onPressed: () => showTodoVisibilitySheet(context, node),
+      ),
       onEdit: () => TodoActions.showEditTodoDialog(context, todo),
       onDelete: () =>
           TodoActions.showDeleteTodoDialog(context, ref, todo, node),

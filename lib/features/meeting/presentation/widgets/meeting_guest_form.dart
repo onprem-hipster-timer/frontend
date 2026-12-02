@@ -14,8 +14,8 @@ import 'package:momeet/features/meeting/presentation/widgets/meeting_guest_conse
 import 'package:momeet/features/meeting/presentation/widgets/meeting_guest_form_view.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 
-/// 찾은 이름. [handle]이 없으면 처음 쓰는 이름이다. [consentVersion]은 지금 약관 버전이다
-typedef _Found = ({String name, String? handle, String consentVersion});
+/// 찾은 이름. [handle]이 없으면 처음 쓰는 이름이다
+typedef _Found = ({String name, String? handle});
 
 /// 게스트로 들어가는 폼: 이름 → 비밀번호 → (처음 쓰는 이름이면) 약관 동의 → 들어가기. 처음 쓰는 이름의
 /// 비밀번호는 공백뿐이 아니고 [guestPasswordMinChars]글자 이상이어야 하며, 이미 있는 이름의 로그인에는 이를 보지 않는다.
@@ -54,8 +54,8 @@ class _MeetingGuestFormState extends ConsumerState<MeetingGuestForm> {
 
   var _busy = false;
 
-  /// 이 폼에서 게스트를 새로 만들었다(들어가면 새 게스트로 센다)
-  var _created = false;
+  /// 이 폼에서 새로 만든 게스트의 handle. 들어가면 새 게스트로 세고, 폼에서 한 약관 동의를 남긴다
+  String? _createdHandle;
   GuestConsentChecks _consent = (age: false, terms: false, privacy: false);
   String? _message;
   String? _passwordError;
@@ -105,11 +105,7 @@ class _MeetingGuestFormState extends ConsumerState<MeetingGuestForm> {
         .lookup(name)
         .then<_Found?>(
           (read) {
-            final found = (
-              name: name,
-              handle: read.handle,
-              consentVersion: read.consentVersion,
-            );
+            final found = (name: name, handle: read.handle);
             if (mounted && _typedName == name) setState(() => _found = found);
             return found;
           },
@@ -144,19 +140,18 @@ class _MeetingGuestFormState extends ConsumerState<MeetingGuestForm> {
         final created = await _steps.create(
           name: found.name,
           password: _password.text,
-          consentVersion: found.consentVersion,
         );
-        _created = true;
+        _createdHandle = created.handle;
         // 다시 시도하면 만들지 않고 로그인만 한다
-        found = (
-          name: found.name,
-          handle: created.handle,
-          consentVersion: found.consentVersion,
-        );
+        found = (name: found.name, handle: created.handle);
         if (mounted) setState(() => _found = found);
       }
-      await _steps.signIn(handle: found.handle!, password: _password.text);
-      _reportEntered(ref, created: _created);
+      await _steps.signIn(
+        handle: found.handle!,
+        password: _password.text,
+        agreed: found.handle == _createdHandle,
+      );
+      _reportEntered(ref, created: _createdHandle != null);
     } catch (error) {
       if (mounted) await _refused(error);
     } finally {
@@ -170,21 +165,12 @@ class _MeetingGuestFormState extends ConsumerState<MeetingGuestForm> {
       final text = guestPasswordRefusalText(_password.text, error);
       return setState(() => _passwordError = text);
     }
-    if (refusal != GuestRefusal.nameTaken &&
-        refusal != GuestRefusal.consentChanged) {
+    if (refusal != GuestRefusal.nameTaken) {
       return setState(() => _message = guestRefusalText(error));
     }
-    // 그 사이 같은 이름이 생겼거나 약관이 바뀌었다: 다시 찾아 로그인이나 새 약관 동의로 간다
-    setState(() {
-      _found = null;
-      if (refusal == GuestRefusal.consentChanged) {
-        _consent = (age: false, terms: false, privacy: false);
-      }
-    });
+    // 그 사이 같은 이름이 생겼다: 다시 찾아 로그인으로 간다
+    setState(() => _found = null);
     await _find();
-    if (mounted && refusal == GuestRefusal.consentChanged) {
-      setState(() => _message = guestRefusalText(error));
-    }
   }
 
   @override

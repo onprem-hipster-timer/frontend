@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 세션 토큰의 보안 저장소 키. 이전 버전이 SharedPreferences에 둔 키와 같다.
 ///
 /// 웹에서는 암호화된 값이 localStorage의 `FlutterSecureStorage.momeet.session_token`에 들어간다
-/// (flutter_secure_storage_web의 기본 `publicKey` 접두사). web/landing/state.js가 Flutter 부팅 전에
+/// (flutter_secure_storage_web의 기본 `publicKey` 접두사). site/static/landing/state.js가 Flutter 부팅 전에
 /// 이 키가 있는지로 첫 화면(랜딩 여부)을 정하므로, 키나 [WebOptions.publicKey]를 바꾸면 함께 바꾼다.
 const sessionTokenKey = 'momeet.session_token';
 

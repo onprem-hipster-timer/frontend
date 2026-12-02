@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -224,16 +225,14 @@ void main() {
       expect(created.name, '민수');
       expect(created.password, '1234');
       expect(created.resourceId, 'meeting-1');
-      expect(created.consent.version, '2026-11-13');
+      final (consent, consentToken) = guests.consents.single;
+      expect(consentToken, isNull, reason: '동의 기록에는 토큰을 담지 않는다');
+      expect(consent.version, '2026-11-13');
       expect(
-        [
-          created.consent.ageOver14,
-          created.consent.terms,
-          created.consent.privacy,
-        ],
+        [consent.ageOver14, consent.terms, consent.privacy],
         [true, true, true],
       );
-      expect(created.consent.analytics, isNull, reason: '이 브라우저가 고르지 않았다');
+      expect(consent.analytics, isNull, reason: '이 브라우저가 고르지 않았다');
       verifyGuestLogin(handle: 'g1@guest.invalid', token: 'token-3');
       expect(turnstiles.issued, ['token-1', 'token-2', 'token-3']);
       expect(turnstiles.last.resets, 3, reason: '응답마다 다시 확인');
@@ -251,7 +250,7 @@ void main() {
       await tester.enterText(passwordField(), '1234');
       await press(tester, '참여하기');
 
-      expect(guests.creates.single.$1.consent.analytics, isTrue);
+      expect(guests.consents.single.$1.analytics, isTrue);
     });
 
     testWidgets('약관 세 항목을 하나씩 모두 체크해야 참여할 수 있다', (tester) async {
@@ -271,6 +270,89 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(submit('참여하기')).onPressed, isNotNull);
       expect(find.text('보기'), findsNWidgets(2));
+    });
+
+    testWidgets(
+      '새 이름으로 들어가면 동의 없이 만들고 로그인한 뒤, 약관 버전을 받아 그 버전으로 동의하고서야 게스트가 된다',
+      (tester) async {
+        when(
+          () => harness.kratos.submit(
+            KratosFlowType.login,
+            any(),
+            any(),
+            sessionToken: any(named: 'sessionToken'),
+            turnstileToken: any(named: 'turnstileToken'),
+          ),
+        ).thenAnswer((_) async {
+          guests.log.add('sign-in');
+          return const KratosSubmitResult(sessionToken: 'ory_st_guest');
+        });
+        guests.consentVersion = '2026-12-01';
+        await pumpVisitor(tester);
+        container(tester).listen(currentGuestProvider, (_, guest) {
+          if (guest != null) guests.log.add('entered');
+        });
+        await openGuest(tester);
+        await enterName(tester, '민수');
+        await agreeAll(tester);
+        await tester.enterText(passwordField(), '1234');
+        final gate = guests.consentGate = Completer<void>();
+
+        await tester.ensureVisible(submit('참여하기'));
+        await tester.tap(submit('참여하기'));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(guests.log.last, 'consent PUT');
+        expect(container(tester).read(currentGuestProvider), isNull);
+        gate.complete();
+        await tester.pumpAndSettle();
+
+        expect(guests.log, [
+          'lookup',
+          'create',
+          'sign-in',
+          'consent GET',
+          'consent PUT',
+          'entered',
+        ]);
+        expect(guests.creates.single.$1.toJson(), isNot(contains('consent')));
+        final bearer = 'Bearer ${harness.accessToken}';
+        expect(guests.consentReads, [bearer], reason: '막 로그인한 게스트의 JWT');
+        expect(guests.consentAuthorizations, [bearer]);
+        expect(guests.consents.single.$1.version, '2026-12-01');
+        expect(find.text('약관이 바뀌었습니다. 계속하려면 다시 동의해 주세요.'), findsNothing);
+      },
+    );
+
+    testWidgets('로그인한 뒤 동의를 남기지 못해도 들어가고, 모임이 동의를 요구하면 그 자리에서 다시 받는다', (
+      tester,
+    ) async {
+      guests.consentError = DioException(
+        requestOptions: RequestOptions(path: '/v1/guests/me/consent'),
+        type: DioExceptionType.connectionError,
+      );
+      meetings
+        ..guestName = '민수'
+        ..participateError = guestError(428, 'ConsentRequiredError');
+      await pumpVisitor(tester);
+      // 앱의 요청 파이프라인처럼 거절을 인증 상태에 적는다
+      meetings.onRefused = container(
+        tester,
+      ).read(authProvider.notifier).guestRefused;
+      await openGuest(tester);
+      await enterName(tester, '민수');
+      await agreeAll(tester);
+      await tester.enterText(passwordField(), '1234');
+
+      await press(tester, '참여하기');
+
+      expect(container(tester).read(currentGuestProvider), isNotNull);
+      expect(find.text('약관이 바뀌었습니다. 계속하려면 다시 동의해 주세요.'), findsOneWidget);
+      await agreeAll(tester);
+      await press(tester, '동의하고 계속하기');
+
+      expect(guests.consents, hasLength(2));
+      expect(guests.creates, hasLength(1));
+      expect(find.text('게스트 민수로 진행 중입니다'), findsOneWidget);
     });
 
     testWidgets('만든 뒤 로그인이 거절되면 다시 눌러도 다시 만들지 않고 로그인만 한다', (tester) async {
@@ -341,25 +423,6 @@ void main() {
       expect(find.text('전체 동의'), findsNothing);
       expect(submit('들어가기'), findsOneWidget);
       expect(container(tester).read(currentGuestProvider), isNull);
-    });
-
-    testWidgets('약관이 그 사이 바뀌면 알리고 체크를 지워 새 버전으로 다시 받는다', (tester) async {
-      await pumpVisitor(tester);
-      await openGuest(tester);
-      await enterName(tester, '민수');
-      await agreeAll(tester);
-      await tester.enterText(passwordField(), '1234');
-      guests.consentVersion = '2026-12-01';
-
-      await press(tester, '참여하기');
-
-      expect(find.text('약관이 바뀌었습니다. 바뀐 내용을 확인하고 다시 동의해 주세요'), findsOneWidget);
-      expect(tester.widget<FilledButton>(submit('참여하기')).onPressed, isNull);
-      await agreeAll(tester);
-      await press(tester, '참여하기');
-
-      expect(guests.creates.last.$1.consent.version, '2026-12-01');
-      expect(container(tester).read(currentGuestProvider), isNotNull);
     });
 
     testWidgets('게스트가 100명이면 더 들어올 수 없다고 한다', (tester) async {
@@ -546,6 +609,18 @@ void main() {
         container(tester).read(currentGuestProvider)?.meetingId,
         'meeting-1',
       );
+    });
+
+    testWidgets('이미 있는 이름으로 들어가면 약관 동의를 스스로 남기지 않는다', (tester) async {
+      await pumpVisitor(tester);
+      await openGuest(tester);
+      await enterName(tester, '민수');
+      await tester.enterText(passwordField(), '1234');
+
+      await press(tester, '들어가기');
+
+      expect(container(tester).read(currentGuestProvider), isNotNull);
+      expect(guests.log, ['lookup']);
     });
 
     testWidgets('예전에 만든 짧은 비밀번호로도 들어간다', (tester) async {

@@ -57,6 +57,24 @@ class MyProfileNotifier extends _$MyProfileNotifier {
     await agree(current.consentVersion, analytics: value);
   }
 
+  /// 예고한 다음 약관 [version]을 확인했다고 남기고, 지금 프로필의 그 예고를 확인한 것으로 바꾼다. 남기지
+  /// 못하면 오류를 그대로 던진다
+  Future<void> seeConsentNotice(String version) async {
+    await ref
+        .read(usersApiProvider)
+        .putMyConsentNoticeV1UsersMeConsentNoticePut(
+          body: ConsentNoticeSeenCreate(version: version),
+        );
+    final profile = state.value;
+    final notice = profile?.consentNotice;
+    if (profile == null || notice == null || notice.version != version) return;
+    state = AsyncData(
+      profile.copyWith(
+        consentNotice: notice.copyWith(seenAt: notice.seenAt ?? DateTime.now()),
+      ),
+    );
+  }
+
   /// 회원 탈퇴를 신청하고 이 기기에서 로그아웃한다. 신청이 실패하면 오류를 그대로 던진다.
   ///
   /// 서버도 모든 기기의 세션을 끊지만, 이 기기는 바로 로그인 화면으로 가도록 직접 로그아웃한다.

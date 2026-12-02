@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart' show RequestOptions;
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/core/providers/retry_policy.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
@@ -134,7 +135,7 @@ void main() {
         GoRoute(
           path: '/schedule',
           builder: (context, state) =>
-              const ScheduleDetailPage(scheduleId: 'schedule-1'),
+              ScheduleDetailPage(address: ScheduleAddress('schedule-1')),
         ),
         GoRoute(
           path: AppRoute.todo.path,

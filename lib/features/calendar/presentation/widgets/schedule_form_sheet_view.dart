@@ -4,12 +4,14 @@ import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/features/calendar/presentation/utils/schedule_formatters.dart'
     as fmt;
 import 'package:momeet/features/calendar/presentation/widgets/schedule_time_range_fields.dart';
+import 'package:momeet/features/visibility/presentation/widgets/visibility_tile.dart';
 
 /// 일정 생성/수정을 위한 Modal Bottom Sheet 위젯
 ///
 /// FloatingActionButton을 눌렀을 때 올라오는 Bottom Sheet 내부에서 사용됩니다.
 /// 제목, 일시(시작/종료), 설명, 종일 옵션을 입력받아 새로운 일정을 생성하거나 기존 일정을 수정합니다.
 /// 칸과 시간을 검사한 뒤 다듬은 제목·설명과 고른 시간으로 [onSubmit]을 부르고, [busy]인 동안은 버튼에 진행 표시를 둔다.
+/// [onEditVisibility]를 주면 칸 맨 아래에 고른 공유 범위 [visibilityLevel]의 줄을 두고, 누르면 그것을 부른다.
 class ScheduleFormSheetView extends StatefulWidget {
   /// 초기 시작 시간 (선택사항)
   final DateTime? initialStartTime;
@@ -27,6 +29,9 @@ class ScheduleFormSheetView extends StatefulWidget {
   final void Function(String title, String description, ScheduleTimeRange range)
   onSubmit;
 
+  final VisibilityLevel? visibilityLevel;
+  final VoidCallback? onEditVisibility;
+
   const ScheduleFormSheetView({
     super.key,
     this.initialStartTime,
@@ -35,6 +40,8 @@ class ScheduleFormSheetView extends StatefulWidget {
     this.existingSchedule,
     required this.busy,
     required this.onSubmit,
+    this.visibilityLevel,
+    this.onEditVisibility,
   });
 
   @override
@@ -134,6 +141,8 @@ class _ScheduleFormSheetViewState extends State<ScheduleFormSheetView> {
           maxLines: 3,
           textInputAction: TextInputAction.newline,
         ),
+        if (widget.onEditVisibility case final onTap?)
+          VisibilityTile(level: widget.visibilityLevel, onTap: onTap),
       ],
     );
   }

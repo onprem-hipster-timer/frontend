@@ -13,12 +13,15 @@ extension GuestAuth on AuthNotifier {
   /// 모임 [meetingId]의 게스트로 로그인한다. 회원과 같은 Kratos 로그인 플로우에 [handle]과 [password]를
   /// 내고, 받은 세션으로 JWT를 받는다. [turnstileToken]은 이 제출에만 쓴다.
   ///
+  /// [beforeEntering]은 그 JWT로 게스트 상태가 되기 전에 부른다. 끝날 때까지 인증 상태는 그대로다.
+  ///
   /// 실패하면 Kratos·`/auth` 프록시의 거절([KratosException])을 그대로 던진다. 화면이 게스트의 말로 바꾼다.
   Future<void> signInAsGuest({
     required String meetingId,
     required String handle,
     required String password,
     required String turnstileToken,
+    Future<void> Function(String accessToken)? beforeEntering,
   }) async {
     final flow = await _kratos.createFlow(KratosFlowType.login);
     final result = await _kratos.submit(KratosFlowType.login, flow.id, {
@@ -26,7 +29,12 @@ extension GuestAuth on AuthNotifier {
       'identifier': handle,
       'password': password,
     }, turnstileToken: turnstileToken);
-    await _authenticateWith(result.sessionToken!, guestMeetingId: meetingId);
+    final sessionToken = result.sessionToken!;
+    if (beforeEntering != null) {
+      final session = await _kratos.whoami(sessionToken);
+      if (session != null) await beforeEntering(session.accessToken);
+    }
+    await _authenticateWith(sessionToken, guestMeetingId: meetingId);
   }
 
   /// 게스트 이름을 [name]으로 바꾼다(Kratos 설정 플로우의 profile). [handle]은 지금 게스트의 것 그대로다.

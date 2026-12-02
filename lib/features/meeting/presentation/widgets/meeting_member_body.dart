@@ -184,10 +184,9 @@ class _LoadError extends ConsumerWidget {
     void retry() => retryMeetingLoad(ref, meetingId);
     final error = this.error;
 
-    if (guest case final guest?) {
+    if (guest != null) {
       return MeetingGuestProblem(
         meetingId: meetingId,
-        guest: guest,
         denial: ref.watch(currentGuestDenialProvider),
         error: error,
         onRetry: retry,

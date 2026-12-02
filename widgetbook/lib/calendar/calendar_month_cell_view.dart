@@ -15,7 +15,7 @@ Widget calendarMonthCellView(BuildContext context) {
   final holiday = knobs.object.dropdown(
     label: '3월 1일 공휴일',
     options: _holidayNames.keys.toList(),
-    description: '공휴일은 빨간 숫자 옆에 이름을 두고, 칸에 다 들어가지 않으면 두 번 흘려 보인 뒤 줄인다',
+    description: '공휴일은 빨간 숫자 옆에 이름을 두고, 칸에 다 들어가지 않으면 계속 흘려 보인다',
   );
   final today = knobs.boolean(
     label: '오늘 포함',

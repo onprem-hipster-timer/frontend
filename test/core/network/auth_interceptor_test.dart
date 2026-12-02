@@ -87,6 +87,19 @@ void main() {
     );
   });
 
+  test('요청이 직접 담은 JWT는 지금 JWT로 바꾸지 않는다', () async {
+    harness = await KratosTestHarness.create();
+    final backend = _FakeBackend([200]);
+    final (_, dio) = await boot(backend);
+
+    await dio.get<dynamic>(
+      '/v1/guests/me/consent',
+      options: Options(headers: {'Authorization': 'Bearer entering'}),
+    );
+
+    expect(authorization(backend.requests.single), 'Bearer entering');
+  });
+
   test('만료가 가까운 JWT는 요청 전에 새로 받는다', () async {
     harness = await KratosTestHarness.create(
       accessTokenExpiresIn: const Duration(seconds: 30),

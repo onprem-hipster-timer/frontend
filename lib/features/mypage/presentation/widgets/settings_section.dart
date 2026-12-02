@@ -7,6 +7,8 @@ import 'package:momeet/shared/ui/ui.dart';
 import 'package:momeet/core/config/legal_links.dart';
 import 'package:momeet/core/providers/browser_provider.dart';
 import 'package:momeet/core/theme/theme_provider.dart';
+import 'package:momeet/features/auth/domain/consent_notice.dart';
+import 'package:momeet/features/auth/presentation/widgets/consent_notice_dialog.dart';
 import 'package:momeet/core/providers/timezone_provider.dart';
 import 'package:momeet/features/mypage/presentation/widgets/account_deletion_dialog.dart';
 import 'package:momeet/features/settings/settings.dart';
@@ -55,23 +57,7 @@ class SettingsSection extends StatelessWidget {
                 onTap: () => context.pushNamed(AppRoute.forgotPassword.name),
               ),
               const Divider(height: 1),
-              _LegalLinkTile(
-                icon: Icons.description_outlined,
-                title: '이용약관',
-                url: LegalLinks.terms,
-              ),
-              const Divider(height: 1),
-              _LegalLinkTile(
-                icon: Icons.privacy_tip_outlined,
-                title: '개인정보처리방침',
-                url: LegalLinks.privacy,
-              ),
-              const Divider(height: 1),
-              _LegalLinkTile(
-                icon: Icons.shield_outlined,
-                title: '개인정보 보호 조치 안내',
-                url: LegalLinks.trust,
-              ),
+              const _LegalTiles(),
               const Divider(height: 1),
               ListTile(
                 leading: Icon(Icons.logout, color: theme.colorScheme.error),
@@ -190,6 +176,65 @@ class _AnalyticsTile extends ConsumerWidget {
       subtitle: const Text('화면 개선을 위해 화면 이용 기록을 Microsoft Clarity(미국)로 보냅니다'),
       value: consent == AnalyticsConsent.granted,
       onChanged: (value) => _set(context, ref, value),
+    );
+  }
+}
+
+/// 약관 문서 링크들과, 예고한 다음 약관이 있으면 그 줄
+class _LegalTiles extends StatelessWidget {
+  const _LegalTiles();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _LegalLinkTile(
+          icon: Icons.description_outlined,
+          title: '이용약관',
+          url: LegalLinks.terms,
+        ),
+        const Divider(height: 1),
+        _LegalLinkTile(
+          icon: Icons.privacy_tip_outlined,
+          title: '개인정보처리방침',
+          url: LegalLinks.privacy,
+        ),
+        const Divider(height: 1),
+        _LegalLinkTile(
+          icon: Icons.shield_outlined,
+          title: '개인정보 보호 조치 안내',
+          url: LegalLinks.trust,
+        ),
+        const _ConsentNoticeTile(),
+      ],
+    );
+  }
+}
+
+/// 예고한 다음 약관이 있으면 언제부터 바뀌는지 보이고, 누르면 예고 창을 연다. 예고가 없으면 줄도 없다
+class _ConsentNoticeTile extends ConsumerWidget {
+  const _ConsentNoticeTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notice = ref.watch(
+      myProfileProvider.select((profile) => profile.value?.consentNotice),
+    );
+    if (notice == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        const Divider(height: 1),
+        ListTile(
+          leading: Icon(Icons.update, color: theme.colorScheme.onSurface),
+          title: Text(notice.rowLabel),
+          trailing: Icon(
+            Icons.chevron_right,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          onTap: () => showConsentNoticeDialog(context, notice),
+        ),
+      ],
     );
   }
 }

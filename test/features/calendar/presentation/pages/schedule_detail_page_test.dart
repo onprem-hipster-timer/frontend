@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/core/providers/retry_policy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,9 +57,9 @@ void main() {
     Object? scheduleError,
   }) {
     return pumpApp(
-      const ScheduleDetailPage(scheduleId: testScheduleId),
+      ScheduleDetailPage(address: ScheduleAddress(testScheduleId)),
       overrides: [
-        scheduleDetailProvider(testScheduleId).overrideWith(
+        scheduleDetailProvider(ScheduleAddress(testScheduleId)).overrideWith(
           (ref) => scheduleError != null
               ? Future<ScheduleRead>.error(scheduleError)
               : Future.value(schedule ?? testSchedule),
@@ -177,6 +178,38 @@ void main() {
       expect(find.text(_linkedTodoLabel), findsOneWidget);
       expect(find.text(_convertLabel), findsNothing);
     });
+
+    testWidgets('반복 일정이면 변환 버튼이 표시되지 않는다', (tester) async {
+      await tester.pumpWidget(
+        buildPage(
+          schedule: makeSchedule(
+            id: testScheduleId,
+            title: '주간 회의',
+            recurrenceRule: 'FREQ=WEEKLY',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('주간 회의'), findsOneWidget);
+      expect(find.text(_convertLabel), findsNothing);
+    });
+
+    testWidgets('반복 일정의 회차면 변환 버튼이 표시되지 않는다', (tester) async {
+      final instanceStart = DateTime.utc(2026, 4, 14, 10);
+      await tester.pumpWidget(
+        buildPage(
+          schedule: makeSchedule(
+            id: 'occurrence-1',
+            title: '주간 회의',
+          ).copyWith(parentId: testScheduleId, instanceStart: instanceStart),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('주간 회의'), findsOneWidget);
+      expect(find.text(_convertLabel), findsNothing);
+    });
   });
 
   // ============================================================
@@ -288,8 +321,9 @@ void main() {
             routes: [
               GoRoute(
                 path: 'detail',
-                builder: (context, state) =>
-                    const ScheduleDetailPage(scheduleId: testScheduleId),
+                builder: (context, state) => ScheduleDetailPage(
+                  address: ScheduleAddress(testScheduleId),
+                ),
               ),
             ],
           ),
@@ -300,7 +334,7 @@ void main() {
           retry: appRetry,
           overrides: [
             scheduleDetailProvider(
-              testScheduleId,
+              ScheduleAddress(testScheduleId),
             ).overrideWith((ref) => Future.value(testSchedule)),
             scheduleTimersProvider(
               testScheduleId,
@@ -312,6 +346,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // 상세 화면은 한 화면보다 길어 삭제 버튼까지 내린다
+      await tester.ensureVisible(find.text('삭제'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('삭제'));
       await tester.pumpAndSettle();
       await tester.tap(

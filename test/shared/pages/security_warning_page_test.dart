@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:momeet/shared/pages/security_warning_page.dart';
 
+import '../../helpers/large_text.dart';
+
 void main() {
   group('SecurityWarningPage', () {
     Widget buildPage({String? attemptedUrl}) {
@@ -89,6 +91,56 @@ void main() {
         find.text('${SecurityWarningPage.contactEmail} 복사됨'),
         findsOneWidget,
       );
+    });
+
+    group('받은 주소를 글자로만 보인다', () {
+      const markup = '/<b>x</b><script>alert(1)</script>';
+      final hostile = <String, String>{
+        '아주 긴 주소': '/${'x' * 400}',
+        '줄바꿈과 제어 문자': '/a\n\n\nb\u0000c\td',
+        '방향을 바꾸는 문자': '/abc\u202Egnp.exe',
+        '마크업': markup,
+        'javascript: 주소': 'javascript:alert(1)',
+        '긴 한글 주소': '/${'가' * 300}',
+        '자르는 자리에 이모지가 걸친 주소': '/${'😀' * 250}',
+      };
+
+      for (final MapEntry(key: name, value: value) in hostile.entries) {
+        testWidgets('$name도 320 너비·글자 2배에서 넘치지 않고 고를 수 있는 글자로만 보인다', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: SecurityWarningPage(attemptedUrl: value),
+              routes: {'/other': (_) => const Text('other')},
+            ),
+          );
+          await useLargeTextOnSmallPhone(tester);
+          expect(tester.takeException(), isNull);
+
+          final shown = find.byWidgetPredicate(
+            (w) =>
+                w is SelectableText &&
+                w.data == SecurityWarningPage.sanitizeBlockedUrl(value),
+          );
+          expect(shown, findsOneWidget);
+          expect(
+            find.ancestor(of: shown, matching: find.byType(InkWell)),
+            findsNothing,
+          );
+
+          await tester.tap(shown, warnIfMissed: false);
+          await tester.pumpAndSettle();
+          expect(find.byType(SecurityWarningPage), findsOneWidget);
+          expect(find.text('other'), findsNothing);
+        });
+      }
+
+      testWidgets('마크업은 해석하지 않고 그대로 보인다', (tester) async {
+        await tester.pumpWidget(buildPage(attemptedUrl: markup));
+
+        expect(find.text(markup), findsOneWidget);
+      });
     });
 
     testWidgets('상수 값이 올바르다', (tester) async {
@@ -203,6 +255,38 @@ void main() {
         final path = '/${'x' * 300}';
         final result = SecurityWarningPage.sanitizeBlockedUrl(path);
         expect(result!.length, 203);
+      });
+
+      test('이모지처럼 두 단위로 된 글자는 가운데를 자르지 않는다', () {
+        final result = SecurityWarningPage.sanitizeBlockedUrl(
+          '/${'😀' * 250}',
+        )!;
+        expect(result.runes.length, 203);
+        expect(result.runes.where((r) => r >= 0xD800 && r <= 0xDFFF), isEmpty);
+      });
+    });
+
+    group('보이지 않는 문자', () {
+      test('제어 문자는 퍼센트 인코딩해 보인다', () {
+        expect(
+          SecurityWarningPage.sanitizeBlockedUrl('/a\nb\u0000c\td\u007F'),
+          '/a%0Ab%00c%09d%7F',
+        );
+      });
+
+      test('글자 방향을 바꾸는 문자는 퍼센트 인코딩해 보인다', () {
+        expect(
+          SecurityWarningPage.sanitizeBlockedUrl('/abc\u202Egnp.exe'),
+          '/abc%E2%80%AEgnp.exe',
+        );
+        expect(
+          SecurityWarningPage.sanitizeBlockedUrl('/a\u2066b\u200Fc'),
+          '/a%E2%81%A6b%E2%80%8Fc',
+        );
+      });
+
+      test('한글과 이모지는 그대로 보인다', () {
+        expect(SecurityWarningPage.sanitizeBlockedUrl('/모임/😀'), '/모임/😀');
       });
     });
   });
