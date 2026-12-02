@@ -291,7 +291,25 @@ class _TimerDialPainter extends CustomPainter {
     if (side <= 0) return;
     final center = size.center(Offset.zero);
     final showLabels = labels && side >= _minLabelSide;
-    final radius = side / 2 * (showLabels ? 0.78 : 0.96);
+    final step = face.inMinutes ~/ 12;
+    final labelPainters = [
+      if (showLabels)
+        for (var i = 0; i < 12; i++)
+          TextPainter(
+            text: TextSpan(text: '${i * step}', style: labelStyle),
+            textDirection: TextDirection.ltr,
+          )..layout(),
+    ];
+    // 숫자는 한 변 끝에 닿게 두고, 원판은 숫자 바로 안쪽까지 키운다
+    final labelHalf = labelPainters.fold(
+      0.0,
+      (half, painter) =>
+          math.max(half, math.max(painter.width, painter.height) / 2),
+    );
+    final labelRadius = side / 2 - labelHalf;
+    final radius = showLabels
+        ? labelRadius - labelHalf - side * 0.02
+        : side / 2 * 0.96;
 
     canvas.drawCircle(center, radius, Paint()..color = faceColor);
 
@@ -319,22 +337,15 @@ class _TimerDialPainter extends CustomPainter {
       );
     }
 
-    if (showLabels) {
-      final step = face.inMinutes ~/ 12;
-      final labelRadius = side / 2 * 0.89;
-      for (var i = 0; i < 12; i++) {
-        final angle = 2 * math.pi * i / 12 - math.pi / 2;
-        final painter = TextPainter(
-          text: TextSpan(text: '${i * step}', style: labelStyle),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        final position =
-            center +
-            Offset(math.cos(angle), math.sin(angle)) * labelRadius -
-            Offset(painter.width / 2, painter.height / 2);
-        painter.paint(canvas, position);
-        painter.dispose();
-      }
+    for (var i = 0; i < labelPainters.length; i++) {
+      final painter = labelPainters[i];
+      final angle = 2 * math.pi * i / 12 - math.pi / 2;
+      final position =
+          center +
+          Offset(math.cos(angle), math.sin(angle)) * labelRadius -
+          Offset(painter.width / 2, painter.height / 2);
+      painter.paint(canvas, position);
+      painter.dispose();
     }
 
     canvas.drawCircle(center, radius * 0.08, Paint()..color = knobColor);
