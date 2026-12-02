@@ -265,6 +265,27 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
+  testWidgets('틱이 이르거나 늦게 와도 원판은 되돌아가지 않고 실제 남은 시간보다 앞서지 않는다', (tester) async {
+    await pumpDial(tester);
+    var remaining = 30.minutes;
+    var last = fraction(tester);
+    // 틱 사이 간격(ms). 남은 시간은 틱마다 1초씩 준다
+    for (final gap in [400, 1600, 1000, 200, 1300, 1000]) {
+      remaining -= const Duration(seconds: 1);
+      await tick(tester, remaining);
+      for (var elapsed = 0; elapsed < gap; elapsed += 100) {
+        await tester.pump(const Duration(milliseconds: 100));
+        final drawn = fraction(tester);
+        expect(drawn, lessThanOrEqualTo(last + tolerance));
+        expect(drawn, greaterThanOrEqualTo(fractionOf(remaining) - tolerance));
+        last = drawn;
+      }
+    }
+    await tester.pump(const Duration(seconds: 2));
+    expect(fraction(tester), fractionOf(remaining));
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
   testWidgets('줄어드는 도중에 다이얼이 사라져도 예외가 없다', (tester) async {
     await pumpDial(tester);
     await tick(tester, const Duration(minutes: 29, seconds: 59));
