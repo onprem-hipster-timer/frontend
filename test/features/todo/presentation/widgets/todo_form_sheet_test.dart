@@ -1,25 +1,33 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart' show RequestOptions;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:momeet/features/todo/presentation/providers/todo_provider.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_group_field_view.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_form_sheet.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
+import 'package:momeet/shared/providers/friend_providers.dart';
 
 import '../../../../helpers/fake_rest_clients.dart';
 import '../../../../helpers/schedule_fixtures.dart';
 import '../../../../helpers/sheet_host.dart';
 import '../../../../helpers/large_text.dart';
+import '../../../../helpers/timer_fixtures.dart';
 
 void main() {
   late FakeTodosClient todos;
   late FakeTagsClient tags;
+  late FakeResourceVisibilityClient visibility;
 
   final focus = makeTag(id: 'tag-focus', name: '집중', groupId: 'group-work');
   final study = makeTag(id: 'tag-study', name: '공부', groupId: 'group-study');
   final study2 = makeTag(id: 'tag-read', name: '독서', groupId: 'group-study');
 
   setUp(() {
+    visibility = FakeResourceVisibilityClient();
     todos = FakeTodosClient(const [], [
       makeTodoGroup(id: 'group-work', name: '업무'),
       makeTodoGroup(id: 'group-study', name: '학습'),
@@ -40,6 +48,13 @@ void main() {
     overrides: [
       todosApiProvider.overrideWithValue(todos),
       tagsApiProvider.overrideWithValue(tags),
+      visibilityApiProvider.overrideWithValue(visibility),
+      friendsProvider.overrideWith(
+        (ref) async => [
+          makeFriend('friend-1', displayName: '영희'),
+          makeFriend('friend-2', displayName: '철수'),
+        ],
+      ),
     ],
     open: (context) => showTodoFormSheet(
       context,
@@ -368,6 +383,269 @@ void main() {
     });
   });
 
+  group('새 할 일의 공유 설정', () {
+    Finder row() => find.widgetWithText(ListTile, '공유 설정');
+    Finder sheetSave() => find.widgetWithText(FilledButton, '저장');
+    const deadlineNotice = '마감 일정은 함께 공유되지 않습니다. 캘린더의 일정에서 따로 공유합니다.';
+
+    Future<void> choose(WidgetTester tester, String level) async {
+      await tapVisible(tester, row());
+      await tapVisible(
+        tester,
+        find.widgetWithText(RadioListTile<VisibilityLevel>, level),
+      );
+    }
+
+    /// 할 일 목록을 지켜본다(화면에 목록이 있는 것처럼)
+    void watchList(WidgetTester tester) {
+      ProviderScope.containerOf(
+        tester.element(find.byType(TodoFormSheet)),
+      ).listen(todosProvider(null), (_, _) {});
+    }
+
+    testWidgets('처음에는 나만 보기이고, 그대로 만들면 공유 설정을 보내지 않는다', (tester) async {
+      await open(tester);
+
+      expect(
+        find.descendant(of: row(), matching: find.text('나만 보기')),
+        findsOneWidget,
+      );
+      await tester.enterText(field('할 일 제목'), '보고서 쓰기');
+      await tapVisible(tester, find.text('생성'));
+
+      expect(todos.created, hasLength(1));
+      expect(visibility.calls, isEmpty);
+      expect(find.text('할 일이 생성되었습니다'), findsOneWidget);
+    });
+
+    testWidgets('친구 공개를 고르면 줄에 보이고, 알림 없이 시트만 닫히며 아직 보내지 않는다', (tester) async {
+      await open(tester);
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+
+      expect(find.byType(RadioListTile<VisibilityLevel>), findsNothing);
+      expect(find.text('새 할 일 만들기'), findsOneWidget);
+      expect(
+        find.descendant(of: row(), matching: find.text('친구 공개')),
+        findsOneWidget,
+      );
+      expect(find.text('공유 설정을 저장했습니다'), findsNothing);
+      expect(visibility.calls, isEmpty);
+      expect(todos.created, isEmpty);
+    });
+
+    testWidgets('친구 공개를 고르고 만들면 할 일을 만든 뒤 그 할 일 id로 PUT을 보내고 목록을 다시 읽는다', (
+      tester,
+    ) async {
+      int? createdAtPut;
+      int? readsAtPut;
+      visibility.onWrite = (_, _, _) {
+        createdAtPut = todos.created.length;
+        readsAtPut = todos.readScopes.length;
+      };
+      await open(tester);
+      watchList(tester);
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('할 일 제목'), '보고서 쓰기');
+      await tapVisible(tester, find.text('생성'));
+
+      expect(createdAtPut, 1);
+      expect(visibility.calls, ['put:todo/todo-new-1']);
+      expect(visibility.saved.single.toJson(), {'level': 'friends'});
+      expect(todos.readScopes.length, greaterThan(readsAtPut!));
+      expect(find.text('새 할 일 만들기'), findsNothing);
+      expect(find.text('할 일이 생성되었습니다'), findsOneWidget);
+    });
+
+    testWidgets('선택한 친구를 고르고 만들면 고른 친구 id만 보낸다', (tester) async {
+      await open(tester);
+      await choose(tester, '선택한 친구');
+      await tapVisible(tester, find.widgetWithText(CheckboxListTile, '영희'));
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('할 일 제목'), '보고서 쓰기');
+      await tapVisible(tester, find.text('생성'));
+
+      expect(visibility.saved.single.toJson(), {
+        'level': 'selected',
+        'allowed_user_ids': ['friend-1'],
+      });
+    });
+
+    testWidgets('이메일·도메인 허용을 고르고 만들면 넣은 이메일과 도메인을 보낸다', (tester) async {
+      await open(tester);
+      await choose(tester, '이메일·도메인 허용');
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(BottomSheet).last,
+          matching: find.byType(TextField),
+        ),
+        'kim@example.com; school.ac.kr',
+      );
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('할 일 제목'), '보고서 쓰기');
+      await tapVisible(tester, find.text('생성'));
+
+      expect(visibility.saved.single.toJson(), {
+        'level': 'allowed_emails',
+        'allowed_emails': ['kim@example.com'],
+        'allowed_domains': ['school.ac.kr'],
+      });
+    });
+
+    testWidgets('공유 설정을 다시 열면 앞서 고른 범위와 친구가 골라져 있다', (tester) async {
+      await open(tester);
+      await choose(tester, '선택한 친구');
+      await tapVisible(tester, find.widgetWithText(CheckboxListTile, '철수'));
+      await tapVisible(tester, sheetSave());
+      await tapVisible(tester, row());
+
+      expect(
+        tester
+            .widget<RadioGroup<VisibilityLevel>>(
+              find.byType(RadioGroup<VisibilityLevel>),
+            )
+            .groupValue,
+        VisibilityLevel.selected,
+      );
+      expect(
+        tester
+            .widget<CheckboxListTile>(
+              find.widgetWithText(CheckboxListTile, '철수'),
+            )
+            .value,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<CheckboxListTile>(
+              find.widgetWithText(CheckboxListTile, '영희'),
+            )
+            .value,
+        isFalse,
+      );
+    });
+
+    testWidgets('친구 공개를 골랐다가 나만 보기로 되돌리고 만들면 공유 설정을 보내지 않는다', (tester) async {
+      await open(tester);
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+      await choose(tester, '나만 보기');
+      await tapVisible(tester, sheetSave());
+
+      expect(
+        find.descendant(of: row(), matching: find.text('나만 보기')),
+        findsOneWidget,
+      );
+      await tester.enterText(field('할 일 제목'), '보고서 쓰기');
+      await tapVisible(tester, find.text('생성'));
+
+      expect(todos.created, hasLength(1));
+      expect(visibility.calls, isEmpty);
+    });
+
+    testWidgets('마감일을 고른 뒤 공유 설정을 열면 마감 일정은 따로 공유한다고 알린다', (tester) async {
+      await open(tester);
+      await tapVisible(tester, row());
+      expect(find.text(deadlineNotice), findsNothing);
+      await tapVisible(tester, find.widgetWithText(OutlinedButton, '취소').last);
+
+      await tapVisible(tester, find.text('마감일'));
+      await tapVisible(tester, find.text('확인'));
+      await tapVisible(tester, row());
+
+      expect(find.text(deadlineNotice), findsOneWidget);
+    });
+
+    testWidgets('마감일이 있는 할 일도 공유 설정은 할 일에만 보낸다', (tester) async {
+      await open(tester);
+      await tapVisible(tester, find.text('마감일'));
+      await tapVisible(tester, find.text('확인'));
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('할 일 제목'), '보고서 쓰기');
+      await tapVisible(tester, find.text('생성'));
+
+      expect(todos.created.single.deadline, isNotNull);
+      expect(visibility.calls, ['put:todo/todo-new-1']);
+    });
+
+    testWidgets('하위 할 일을 만들 때도 공유 설정을 고르고 그 할 일에 보낸다', (tester) async {
+      await open(tester, defaultParentId: 'parent-1');
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('할 일 제목'), '자료 찾기');
+      await tapVisible(tester, find.text('생성'));
+
+      expect(todos.created.single.parentId, 'parent-1');
+      expect(visibility.calls, ['put:todo/todo-new-1']);
+    });
+
+    testWidgets('공유 설정을 보내지 못하면 할 일은 두고 시트를 닫은 뒤 나만 보기로 만들었다고 알린다', (
+      tester,
+    ) async {
+      visibility.writeError = Exception('서버 오류');
+      await open(tester);
+      watchList(tester);
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('할 일 제목'), '보고서 쓰기');
+      final readsBefore = todos.readScopes.length;
+      await tapVisible(tester, find.text('생성'));
+
+      expect(todos.created, hasLength(1));
+      expect(todos.todos.map((t) => t.id), contains('todo-new-1'));
+      expect(todos.deleted, isEmpty);
+      expect(visibility.calls, ['put:todo/todo-new-1']);
+      expect(find.text('새 할 일 만들기'), findsNothing);
+      expect(find.text('공유 설정을 저장하지 못했습니다. 나만 보기로 만들었습니다'), findsOneWidget);
+      expect(find.text('할 일이 생성되었습니다'), findsNothing);
+      expect(todos.readScopes.length, greaterThan(readsBefore));
+    });
+
+    testWidgets('할 일을 만들지 못하면 공유 설정을 보내지 않는다', (tester) async {
+      todos.writeError = Exception('서버 오류');
+      await open(tester);
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('할 일 제목'), '보고서 쓰기');
+      await tapVisible(tester, find.text('생성'));
+
+      expect(visibility.calls, isEmpty);
+      expect(find.text('새 할 일 만들기'), findsOneWidget);
+      expect(find.textContaining('할 일 생성에 실패했습니다'), findsOneWidget);
+    });
+
+    testWidgets('생성을 연달아 누르거나 공유 설정을 보내는 중에 다시 눌러도 할 일은 하나만 만든다', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      visibility.gate = gate.future;
+      await open(tester);
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('할 일 제목'), '보고서 쓰기');
+      final submit = find.widgetWithText(FilledButton, '생성');
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+
+      await tester.tap(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      await tester.pump();
+      expect(visibility.calls, hasLength(1));
+      await tester.tap(find.byType(FilledButton), warnIfMissed: false);
+      await tester.pump();
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(todos.created, hasLength(1));
+      expect(visibility.calls, hasLength(1));
+      expect(find.text('할 일이 생성되었습니다'), findsOneWidget);
+    });
+  });
+
   group('할 일 수정', () {
     TodoRead existing({
       TodoStatus status = TodoStatus.unscheduled,
@@ -385,6 +663,13 @@ void main() {
       tags: [study],
       createdAt: DateTime.utc(2026, 1, 1),
     );
+
+    testWidgets('수정 시트에는 공유 설정 줄이 없다', (tester) async {
+      await open(tester, todo: existing());
+
+      expect(find.text('할 일 수정'), findsOneWidget);
+      expect(find.text('공유 설정'), findsNothing);
+    });
 
     testWidgets('지금 할 일 그룹을 칸에 보이고, 바꾸지 않으면 그룹을 보내지 않는다', (tester) async {
       await open(tester, todo: existing());

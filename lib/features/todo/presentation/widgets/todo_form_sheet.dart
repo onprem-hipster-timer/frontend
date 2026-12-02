@@ -10,6 +10,11 @@ import 'package:momeet/shared/providers/tag_providers.dart' as tag_providers;
 import 'package:momeet/features/tag/presentation/widgets/tag_form_sheet.dart';
 import 'package:momeet/features/tag/presentation/widgets/tag_group_form_sheet.dart';
 import 'package:momeet/features/todo/presentation/utils/todo_form_submit.dart';
+import 'package:momeet/features/todo/presentation/utils/todo_visibility_sheet.dart';
+import 'package:momeet/features/visibility/data/pending_resource_visibility.dart';
+import 'package:momeet/features/visibility/presentation/widgets/visibility_button.dart';
+import 'package:momeet/features/visibility/presentation/widgets/visibility_sheet.dart';
+import 'package:momeet/shared/providers/api_providers.dart';
 import 'package:momeet/router.dart';
 import 'package:momeet/shared/domain/terms.dart';
 
@@ -17,9 +22,12 @@ import 'package:momeet/shared/domain/terms.dart';
 ///
 /// Modal Bottom Sheet로 표시되며, Todo의 제목, 설명, 태그, 상태를 편집할 수 있습니다.
 /// 새로 만들면 알림에 '할 일 보기'(새 할 일이 든 할 일 그룹 화면으로 이동)를 둔다. 지금 그 그룹 화면이면 새 할 일이 이미 보이므로 두지 않는다.
+/// 새 할 일은 공유 설정 시트로 공유 범위를 미리 고르고, 만든 뒤 그 할 일에 보낸다(`PUT /v1/visibility/todo/{id}`).
+/// 보내지 못하면 할 일은 둔 채(나만 보기) 알린다.
 ///
 /// 테스트: test/features/todo/presentation/pages/todo_dashboard_page_test.dart,
-/// test/features/todo/presentation/pages/todo_group_detail_page_test.dart
+/// test/features/todo/presentation/pages/todo_group_detail_page_test.dart,
+/// test/features/todo/presentation/widgets/todo_form_sheet_test.dart
 class TodoFormSheet extends ConsumerStatefulWidget {
   /// 수정할 Todo (null인 경우 생성 모드)
   final TodoRead? todo;
@@ -45,11 +53,19 @@ class TodoFormSheet extends ConsumerStatefulWidget {
 class _TodoFormSheetState extends ConsumerState<TodoFormSheet> {
   late final _isEditMode = widget.todo != null;
 
+  /// 새 할 일에 보낼 공유 설정
+  final _visibility = PendingResourceVisibility(ResourceType.todo);
+
+  /// 만들고 공유 설정을 보내는 동안
+  bool _submitting = false;
+
   @override
   Widget build(BuildContext context) {
-    final isLoading = _isEditMode
-        ? ref.watch(updateTodoMutation).isPending
-        : ref.watch(createTodoMutation).isPending;
+    final isLoading =
+        _submitting ||
+        (_isEditMode
+            ? ref.watch(updateTodoMutation).isPending
+            : ref.watch(createTodoMutation).isPending);
 
     return TodoFormSheetView(
       todo: widget.todo,
@@ -60,14 +76,33 @@ class _TodoFormSheetState extends ConsumerState<TodoFormSheet> {
       busy: isLoading,
       onSubmit: _handleSubmit,
       onCreateTag: (groupId) => _createTag(context, ref, groupId: groupId),
+      visibilityLevel: _visibility.level,
+      onEditVisibility: _isEditMode ? null : _editVisibility,
+    );
+  }
+
+  /// 마감 일정은 할 일과 따로 공유하므로 [hasDeadline]이면 알린다
+  void _editVisibility(bool hasDeadline) {
+    showVisibilitySheet(
+      context,
+      target: _visibility,
+      levels: resourceVisibilityLevels,
+      notice: hasDeadline ? todoDeadlineVisibilityNotice : null,
+      announceSaved: false,
+      onSaved: (_) async {
+        if (mounted) setState(() {});
+      },
     );
   }
 
   /// 폼 제출 처리
   Future<void> _handleSubmit(TodoFormValues values) async {
+    // 다시 그리기 전에 연달아 누른 생성은 보내지 않는다
+    if (_submitting) return;
     final navigator = Navigator.of(context);
     final scaffoldMessenger = ScaffoldMessenger.of(context);
     VoidCallback? openGroup;
+    var shared = true;
 
     try {
       if (_isEditMode) {
@@ -82,14 +117,40 @@ class _TodoFormSheetState extends ConsumerState<TodoFormSheet> {
       } else {
         // 시트를 닫은 뒤에도 알림에서 이동할 수 있게 라우터를 잡아 둔다
         final router = GoRouter.of(context);
-        final created = await createTodoFromForm(
-          ref,
-          values,
-          parentId: widget.defaultParentId,
-        );
-        openGroup = _openGroupAction(router, created.todoGroupId);
+        final container = ProviderScope.containerOf(context, listen: false);
+        setState(() => _submitting = true);
+        try {
+          final created = await createTodoFromForm(
+            ref,
+            values,
+            parentId: widget.defaultParentId,
+          );
+          openGroup = _openGroupAction(router, created.todoGroupId);
+          // 공유 설정을 보내지 못해도 만든 할 일은 둔다(나만 보기)
+          if (_visibility.level != VisibilityLevel.private) {
+            try {
+              await _visibility.send(
+                container.read(visibilityApiProvider),
+                created.id,
+              );
+              container.invalidate(todosProvider);
+            } catch (error) {
+              debugPrint('할 일 공유 설정 저장 에러: $error');
+              shared = false;
+            }
+          }
+        } finally {
+          if (mounted) setState(() => _submitting = false);
+        }
       }
-      if (mounted) {
+      if (mounted && !shared) {
+        navigator.pop();
+        scaffoldMessenger.showAppSnackBar(
+          '${Terms.visibility.withJosa('을', '를')} 저장하지 못했습니다. '
+          '나만 보기로 만들었습니다',
+          kind: AppNoticeKind.error,
+        );
+      } else if (mounted) {
         navigator.pop();
         scaffoldMessenger.showAppSnackBar(
           _isEditMode

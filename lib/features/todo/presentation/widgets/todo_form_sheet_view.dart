@@ -7,12 +7,14 @@ import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_form_st
 import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_group_field_view.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_tag_picker_view.dart';
 import 'package:momeet/features/todo/presentation/utils/todo_form_values.dart';
+import 'package:momeet/features/visibility/presentation/widgets/visibility_tile.dart';
 import 'package:momeet/shared/domain/terms.dart';
 
 /// 할 일 생성/수정 폼 시트. 제목, 설명, 할 일 목록, 상태, 마감일, 태그를 편집한다.
 ///
 /// [todo]가 있으면 그 값으로 채운 수정 폼이다. 칸을 모두 검사한 뒤 고른 값으로 [onSubmit]을 부르고,
 /// [busy]인 동안은 버튼에 진행 표시를 둔다.
+/// [onEditVisibility]를 주면 칸 맨 아래에 고른 공유 범위 [visibilityLevel]의 줄을 두고, 누르면 마감일을 골랐는지와 함께 그것을 부른다.
 class TodoFormSheetView extends StatefulWidget {
   const TodoFormSheetView({
     super.key,
@@ -24,6 +26,8 @@ class TodoFormSheetView extends StatefulWidget {
     required this.busy,
     required this.onSubmit,
     required this.onCreateTag,
+    this.visibilityLevel,
+    this.onEditVisibility,
   });
 
   /// 수정할 Todo (null인 경우 생성 모드)
@@ -42,6 +46,11 @@ class TodoFormSheetView extends StatefulWidget {
 
   /// 새 태그를 만든다. 태그 그룹 줄에서 누르면 그 그룹 id, 아니면 null
   final ValueChanged<String?> onCreateTag;
+
+  final VisibilityLevel? visibilityLevel;
+
+  /// 공유 설정을 연다. 마감일을 골랐으면 true를 받는다
+  final ValueChanged<bool>? onEditVisibility;
 
   @override
   State<TodoFormSheetView> createState() => _TodoFormSheetViewState();
@@ -126,18 +135,9 @@ class _TodoFormSheetViewState extends State<TodoFormSheetView> {
           selected: _selectedStatus,
           onChanged: (status) => setState(() => _selectedStatus = status),
         ),
-        AppPickerField(
-          label: '마감일',
-          icon: Icons.calendar_today,
-          value: _selectedDeadline == null
-              ? null
-              : '${_selectedDeadline!.year}년 ${_selectedDeadline!.month}월 ${_selectedDeadline!.day}일',
-          placeholder: '선택 안 함',
-          onTap: () async {
-            final picked = await pickTodoDeadline(context, _selectedDeadline);
-            if (picked != null) setState(() => _selectedDeadline = picked);
-          },
-          onClear: () => setState(() => _selectedDeadline = null),
+        _DeadlineField(
+          deadline: _selectedDeadline,
+          onChanged: (deadline) => setState(() => _selectedDeadline = deadline),
         ),
         TodoTagPickerView(
           tagGroups: widget.tagGroups,
@@ -145,6 +145,11 @@ class _TodoFormSheetViewState extends State<TodoFormSheetView> {
           onToggle: _toggleTag,
           onCreateTag: widget.onCreateTag,
         ),
+        if (widget.onEditVisibility case final onEdit?)
+          VisibilityTile(
+            level: widget.visibilityLevel,
+            onTap: () => onEdit(_selectedDeadline != null),
+          ),
       ],
     );
   }
@@ -172,5 +177,31 @@ class _TodoFormSheetViewState extends State<TodoFormSheetView> {
       deadline: _selectedDeadline,
       todoGroupId: _selectedGroupId,
     ));
+  }
+}
+
+/// 마감일 칸. 누르면 날짜를 골라 [onChanged]로 넘기고, 지우면 null을 넘긴다
+class _DeadlineField extends StatelessWidget {
+  const _DeadlineField({required this.deadline, required this.onChanged});
+
+  final DateTime? deadline;
+  final ValueChanged<DateTime?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final deadline = this.deadline;
+    return AppPickerField(
+      label: '마감일',
+      icon: Icons.calendar_today,
+      value: deadline == null
+          ? null
+          : '${deadline.year}년 ${deadline.month}월 ${deadline.day}일',
+      placeholder: '선택 안 함',
+      onTap: () async {
+        final picked = await pickTodoDeadline(context, deadline);
+        if (picked != null) onChanged(picked);
+      },
+      onClear: () => onChanged(null),
+    );
   }
 }
