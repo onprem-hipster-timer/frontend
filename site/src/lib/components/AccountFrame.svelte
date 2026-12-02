@@ -1,0 +1,53 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { Alert, AlertDescription } from '#lib/components/ui/alert/index.js';
+  import type { Notice } from '#lib/account/outcome.js';
+
+  type Props = {
+    title: string;
+    // 제목 앞에 다른 글과 구분해 보이는 이름(클라이언트 이름처럼 auth가 준 값)
+    name?: string;
+    lead?: string;
+    notice?: Notice | null;
+    children: Snippet;
+    // 화면 아래의 다른 화면으로 가는 링크
+    footer?: Snippet;
+  };
+
+  let { title, name, lead, notice = null, children, footer }: Props = $props();
+</script>
+
+<main
+  class="flex min-h-dvh justify-center bg-background px-6 py-10 text-foreground md:items-center"
+>
+  <div
+    class="flex w-full max-w-sm min-w-0 flex-col gap-6 md:rounded-xl md:border md:bg-card md:p-8 md:shadow-sm"
+  >
+    <a href="/" class="w-fit text-lg font-bold text-primary">momeet</a>
+
+    <header class="flex flex-col gap-2">
+      <h1 class="text-2xl font-bold wrap-anywhere break-keep">
+        {#if name}<span class="text-primary">{name}</span>{/if}{title}
+      </h1>
+      {#if lead}
+        <p class="wrap-anywhere break-keep whitespace-pre-line text-muted-foreground">{lead}</p>
+      {/if}
+    </header>
+
+    {#if notice}
+      <Alert variant={notice.tone === 'error' ? 'destructive' : 'default'}>
+        <AlertDescription class="wrap-anywhere break-keep whitespace-pre-line">
+          {notice.text}
+        </AlertDescription>
+      </Alert>
+    {/if}
+
+    {@render children()}
+
+    {#if footer}
+      <nav class="flex flex-col items-center gap-1 text-sm">
+        {@render footer()}
+      </nav>
+    {/if}
+  </div>
+</main>

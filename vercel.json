@@ -44,6 +44,10 @@
       "dest": "/demo.html"
     },
     {
+      "src": "/account/(login|registration|verification|recovery|settings|consent|error)/?",
+      "dest": "/account/$1.html"
+    },
+    {
       "handle": "filesystem"
     },
     {
