@@ -38,3 +38,16 @@
     </AccountFrame>
   {/snippet}
 </Story>
+
+<!-- 로그인, 게스트 참여, 회원가입처럼 개인정보를 넣는 화면은 보호 조치 안내 링크를 더한다 -->
+<Story
+  name="보호 조치 안내가 있을 때"
+  exportName="WithTrust"
+  args={{ title: '로그인', trust: true }}
+>
+  {#snippet template(args)}
+    <AccountFrame title={args.title} trust={args.trust}>
+      <p>화면마다 입력 칸과 버튼이 들어가는 자리</p>
+    </AccountFrame>
+  {/snippet}
+</Story>

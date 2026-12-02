@@ -42,7 +42,7 @@
   }: Props = $props();
 </script>
 
-<AccountFrame title="게스트로 참여" {notice}>
+<AccountFrame title="게스트로 참여" {notice} trust>
   <form
     class="flex flex-col gap-4"
     novalidate

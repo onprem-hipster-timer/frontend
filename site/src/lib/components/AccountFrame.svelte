@@ -14,9 +14,11 @@
     children: Snippet;
     // 화면 아래의 다른 화면으로 가는 링크
     footer?: Snippet;
+    // 개인정보를 넣는 화면(로그인, 게스트 참여, 회원가입)이면 보호 조치 안내 링크를 둔다
+    trust?: boolean;
   };
 
-  let { title, name, lead, notice = null, children, footer }: Props = $props();
+  let { title, name, lead, notice = null, children, footer, trust = false }: Props = $props();
 </script>
 
 <main
@@ -70,5 +72,24 @@
         {@render footer()}
       </nav>
     {/if}
+
+    <!-- 로그인 흐름 밖의 문서는 새 탭으로 열어 이 탭의 인가 요청을 잃지 않는다 -->
+    {#if trust}
+      <a
+        href="/trust"
+        target="_blank"
+        rel="noopener"
+        class="mx-auto w-fit rounded-sm text-sm text-muted-foreground underline underline-offset-4"
+      >
+        내 정보는 어떻게 지키나요?
+      </a>
+    {/if}
+
+    <footer
+      class="flex flex-wrap justify-center gap-x-4 text-xs text-muted-foreground *:rounded-sm *:py-1 *:underline-offset-4 *:hover:underline"
+    >
+      <a href="/terms" target="_blank" rel="noopener">이용약관</a>
+      <a href="/privacy" target="_blank" rel="noopener"><strong>개인정보처리방침</strong></a>
+    </footer>
   </div>
 </main>

@@ -1936,3 +1936,124 @@ describe('계정 화면의 서비스 이름', () => {
     }
   );
 });
+
+const trustLink = { name: '내 정보는 어떻게 지키나요?' };
+
+describe('약관과 보호 조치 안내 링크', () => {
+  it.each(accountPages)(
+    '%s 화면의 맨 아래에 이용약관과 개인정보처리방침이 새 탭 링크로 있다',
+    async (_, Page, search) => {
+      auth([]);
+      openAt(search);
+      const screen = await render(Page);
+
+      for (const [name, href] of [
+        ['이용약관', '/terms'],
+        ['개인정보처리방침', '/privacy']
+      ]) {
+        const link = screen.getByRole('link', { name });
+
+        await expect.element(link).toHaveAttribute('href', href);
+        await expect.element(link).toHaveAttribute('target', '_blank');
+        await expect.element(link).toHaveAttribute('rel', 'noopener');
+      }
+
+      const links = [...screen.container.querySelectorAll('a')];
+
+      expect(links.at(-1)?.getAttribute('href')).toBe('/privacy');
+    }
+  );
+
+  it('로그인 화면에는 회원가입 링크 아래에 보호 조치 안내가 새 탭 링크로 있다', async () => {
+    auth([['/login/browser', [{ status: 200, body: flow('l1') }]]]);
+    openAt('?login_challenge=ch-1');
+    const screen = await render(LoginPage);
+
+    const trust = screen.getByRole('link', trustLink);
+
+    await expect.element(trust).toHaveAttribute('href', '/trust');
+    await expect.element(trust).toHaveAttribute('target', '_blank');
+    await expect.element(trust).toHaveAttribute('rel', 'noopener');
+
+    const hrefs = [...screen.container.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+
+    expect(hrefs.indexOf('/trust')).toBeGreaterThan(
+      hrefs.findIndex((href) => href?.startsWith('/account/registration'))
+    );
+  });
+
+  it('회원가입 화면에는 보호 조치 안내가 있다', async () => {
+    auth([['/registration/browser', [{ status: 200, body: flow('r1') }]]]);
+    const screen = await render(RegistrationPage);
+
+    await expect.element(screen.getByLabelText('이메일')).toBeVisible();
+    await expect.element(screen.getByRole('link', trustLink)).toHaveAttribute('href', '/trust');
+  });
+
+  it('게스트로 참여하는 폼에도 보호 조치 안내가 있다', async () => {
+    openAt('?login_challenge=ch-1');
+    fakeTurnstile();
+    const { screen } = await openGuestForm([]);
+
+    await expect.element(screen.getByLabelText('닉네임')).toBeVisible();
+    await expect.element(screen.getByRole('link', trustLink)).toHaveAttribute('href', '/trust');
+    Reflect.deleteProperty(window, 'turnstile');
+  });
+
+  it('로그인 화면의 인가 요청이 만료되었으면 다시 로그인 버튼만 두고 보호 조치 안내는 두지 않는다', async () => {
+    auth([
+      ['/login/browser', [{ status: 410, body: { error: { id: 'self_service_flow_expired' } } }]]
+    ]);
+    openAt('?login_challenge=ch-old');
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('link', { name: '다시 로그인' })).toBeVisible();
+    await expect.element(screen.getByRole('link', trustLink)).not.toBeInTheDocument();
+  });
+
+  it('클라이언트 승인 화면에는 보호 조치 안내를 두지 않는다', async () => {
+    auth([
+      [
+        '/consent/request',
+        [
+          {
+            status: 200,
+            body: { client_id: 'c1', client_name: '스터디 플래너', requested_scope: [] }
+          }
+        ]
+      ]
+    ]);
+    openAt('?consent_challenge=cc-1');
+    const screen = await render(ConsentPage);
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+    await expect.element(screen.getByRole('link', trustLink)).not.toBeInTheDocument();
+  });
+
+  it('인증 오류 화면에는 보호 조치 안내를 두지 않는다', async () => {
+    auth([['/errors', [{ status: 404, body: {} }]]]);
+    openAt('?id=gone');
+    const screen = await render(ErrorPage);
+
+    await expect.element(screen.getByRole('link', { name: '로그인 화면으로' })).toBeVisible();
+    await expect.element(screen.getByRole('link', trustLink)).not.toBeInTheDocument();
+  });
+
+  it('비밀번호를 바꾼 뒤의 화면에는 보호 조치 안내를 두지 않는다', async () => {
+    const settings = { ...flow('s1'), identity: { traits: { email: 'haneul@example.com' } } };
+
+    auth([
+      ['/settings/flows', [{ status: 200, body: settings }]],
+      ['/submit', [{ status: 200, body: { ...settings, state: 'success' } }]]
+    ]);
+    openAt('?flow=s1');
+    const screen = await render(SettingsPage);
+
+    await screen.getByLabelText('새 비밀번호', { exact: true }).fill('momeet-2027');
+    await screen.getByLabelText('새 비밀번호 확인').fill('momeet-2027');
+    await screen.getByRole('button', { name: '비밀번호 변경' }).click();
+
+    await expect.element(screen.getByRole('link', { name: '로그인' })).toBeVisible();
+    await expect.element(screen.getByRole('link', trustLink)).not.toBeInTheDocument();
+  });
+});

@@ -49,7 +49,7 @@
   }
 </script>
 
-<AccountFrame title="회원가입" lead="momeet과 함께 하루를 시작하세요" {notice}>
+<AccountFrame title="회원가입" lead="momeet과 함께 하루를 시작하세요" {notice} trust={!signedIn}>
   {#if signedIn}
     <Button class="h-12 text-base font-bold" {disabled} onclick={onlogout}>로그아웃</Button>
   {:else}

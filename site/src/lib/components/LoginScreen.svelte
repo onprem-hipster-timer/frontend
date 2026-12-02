@@ -57,6 +57,7 @@
       ? '요청 시간이 지났습니다.\n처음부터 다시 시도해주세요'
       : '일상을 계획하고 기록하세요'}
   notice={signedIn || expired ? null : notice}
+  trust={!signedIn && !expired}
 >
   {#if signedIn}
     <Button href="/#/login" data-sveltekit-reload class="h-12 text-base font-bold">
