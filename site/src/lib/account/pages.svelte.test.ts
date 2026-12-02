@@ -509,6 +509,32 @@ describe('회원가입 화면', () => {
       csrf_token: 'csrf-r1'
     });
   });
+
+  it('이메일 형식이 맞지 않다고 Kratos가 답하면 이메일 칸 아래에 올바른 이메일 주소를 입력하라고 알린다', async () => {
+    const rejected = flow('r1', [
+      {
+        attributes: { name: 'traits.email', value: 'haneul' },
+        messages: [{ id: 4000040, text: '"haneul" is not valid "email"', type: 'error' }]
+      }
+    ]);
+
+    auth([
+      ['/registration/browser', [{ status: 200, body: flow('r1') }]],
+      ['/submit', [{ status: 400, body: rejected }]]
+    ]);
+
+    const screen = await render(RegistrationPage);
+
+    await screen.getByLabelText('이메일').fill('haneul');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByLabelText('비밀번호 확인').fill('momeet-2026');
+    await screen.getByRole('button', { name: '회원가입' }).click();
+
+    await expect
+      .element(screen.getByLabelText('이메일'))
+      .toHaveAccessibleDescription('올바른 이메일 주소를 입력해주세요');
+    expect(screen.container.textContent).not.toContain('is not valid');
+  });
 });
 
 const googleNode = {

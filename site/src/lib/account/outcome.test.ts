@@ -107,6 +107,25 @@ describe('flowMessages', () => {
     expect(notice).toEqual({ text: '필수 항목을 입력해주세요', tone: 'error' });
   });
 
+  it('이메일 형식 오류(4000040)는 그 칸에 올바른 이메일 주소를 입력하라고 보인다', () => {
+    const invalid: Flow = {
+      ...flow,
+      ui: {
+        ...flow.ui,
+        nodes: [
+          {
+            attributes: { name: 'traits.email' },
+            messages: [{ id: 4000040, text: 'not valid email', type: 'error' }]
+          }
+        ]
+      }
+    };
+
+    expect(flowMessages(invalid, ['traits.email']).fieldErrors).toEqual({
+      'traits.email': ['올바른 이메일 주소를 입력해주세요']
+    });
+  });
+
   it('메시지가 없으면 알림도 칸 오류도 없다', () => {
     expect(flowMessages(flow, ['password'])).toEqual({ notice: null, fieldErrors: {} });
   });
