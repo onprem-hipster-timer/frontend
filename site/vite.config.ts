@@ -1,4 +1,5 @@
 import { mdsvex } from 'mdsvex';
+import { searchForWorkspaceRoot } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import { enhancedImages } from '@sveltejs/enhanced-img';
@@ -45,6 +46,8 @@ export default defineConfig({
       extensions: ['.svelte', '.svx', '.md']
     })
   ],
+  // layout.css가 앱의 글꼴 파일(../assets/fonts)을 쓴다
+  server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), '../assets/fonts'] } },
   test: {
     expect: {
       requireAssertions: true
