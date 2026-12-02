@@ -100,6 +100,8 @@ class _TodoFormSheetState extends ConsumerState<TodoFormSheet> {
     // 다시 그리기 전에 연달아 누른 생성은 보내지 않는다
     if (_submitting) return;
     final navigator = Navigator.of(context);
+    // 보내는 사이 시트가 닫혔으면 다시 닫지 않는다(아래 화면이 닫힌다)
+    final route = ModalRoute.of(context);
     final scaffoldMessenger = ScaffoldMessenger.of(context);
     VoidCallback? openGroup;
     var shared = true;
@@ -144,14 +146,14 @@ class _TodoFormSheetState extends ConsumerState<TodoFormSheet> {
         }
       }
       if (mounted && !shared) {
-        navigator.pop();
+        if (route?.isActive ?? false) navigator.pop();
         scaffoldMessenger.showAppSnackBar(
           '${Terms.visibility.withJosa('을', '를')} 저장하지 못했습니다. '
           '나만 보기로 만들었습니다',
           kind: AppNoticeKind.error,
         );
       } else if (mounted) {
-        navigator.pop();
+        if (route?.isActive ?? false) navigator.pop();
         scaffoldMessenger.showAppSnackBar(
           _isEditMode
               ? todoUpdatedMessage(

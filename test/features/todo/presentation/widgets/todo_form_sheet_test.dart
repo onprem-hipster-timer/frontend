@@ -644,6 +644,31 @@ void main() {
       expect(visibility.calls, hasLength(1));
       expect(find.text('할 일이 생성되었습니다'), findsOneWidget);
     });
+
+    testWidgets('공유 설정을 보내는 중에 폼이 닫혀도 보내기를 마치고 오류 없이 끝난다', (tester) async {
+      final gate = Completer<void>();
+      visibility.gate = gate.future;
+      await open(tester);
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('할 일 제목'), '보고서 쓰기');
+      final submit = find.widgetWithText(FilledButton, '생성');
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
+      await tester.pump();
+      await tester.pump();
+      expect(visibility.calls, hasLength(1));
+
+      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+      await tester.pump();
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(todos.created, hasLength(1));
+      expect(find.text('새 할 일 만들기'), findsNothing);
+    });
   });
 
   group('할 일 수정', () {

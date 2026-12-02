@@ -632,6 +632,49 @@ void main() {
       expect(visibility.calls, hasLength(1));
       expect(find.text('일정이 생성되었습니다'), findsOneWidget);
     });
+
+    testWidgets('친구 공개를 고르고 저장하지 않은 채 공유 설정을 닫으면 나만 보기 그대로다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '친구 공개');
+      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+      await tester.pumpAndSettle();
+
+      expect(find.text('새 일정'), findsOneWidget);
+      expect(
+        find.descendant(of: row(), matching: find.text('나만 보기')),
+        findsOneWidget,
+      );
+      await tester.enterText(field('제목'), '회의');
+      await tapVisible(tester, find.text('저장'));
+
+      expect(schedules.created, hasLength(1));
+      expect(visibility.calls, isEmpty);
+    });
+
+    testWidgets('공유 설정을 보내는 중에 폼이 닫혀도 보내기를 마치고 오류 없이 끝난다', (tester) async {
+      final gate = Completer<void>();
+      visibility.gate = gate.future;
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('제목'), '회의');
+      final submit = find.widgetWithText(FilledButton, '저장');
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
+      await tester.pump();
+      await tester.pump();
+      expect(visibility.calls, hasLength(1));
+
+      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+      await tester.pump();
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(schedules.created, hasLength(1));
+      expect(find.text('새 일정'), findsNothing);
+    });
   });
 
   group('일정 수정', () {

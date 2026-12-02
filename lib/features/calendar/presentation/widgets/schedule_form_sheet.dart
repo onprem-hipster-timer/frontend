@@ -144,6 +144,8 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
         // 시트를 닫은 뒤에도 알림에서 이동할 수 있게 라우터를 잡아 둔다
         final router = GoRouter.of(context);
         final container = ProviderScope.containerOf(context, listen: false);
+        // 보내는 사이 시트가 닫혔으면 다시 닫지 않는다(아래 화면이 닫힌다)
+        final route = ModalRoute.of(context);
         setState(() => _submitting = true);
         final ScheduleRead created;
         var shared = true;
@@ -175,7 +177,7 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
         }
 
         if (mounted) {
-          navigator.pop();
+          if (route?.isActive ?? false) navigator.pop();
           if (shared) {
             scaffoldMessenger.showAppSnackBar(
               '일정이 생성되었습니다',
