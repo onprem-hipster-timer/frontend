@@ -938,6 +938,128 @@ void main() {
     });
 
     // ----------------------------------------------------------
+    // 보안 경고 화면
+    // ----------------------------------------------------------
+    group('보안 경고 화면', () {
+      const external = 'https://other.example/path';
+      const unregistered = '/not/registered';
+      String warningFor(String blocked) =>
+          '${AppRoute.securityWarning.path}?blocked=${Uri.encodeComponent(blocked)}';
+      String loginFor(String redirect) =>
+          '${AppRoute.login.path}?redirect=${Uri.encodeComponent(redirect)}';
+
+      /// [start]에서 authRedirect를 멈출 때까지 되풀이해 도착한 주소. 여섯 번 안에 멈추지 않으면 실패한다.
+      /// [startLoading]이면 첫 번째만 인증을 불러오는 중이다.
+      String settle(
+        String start, {
+        bool isAuthenticated = true,
+        bool? consentRequired = false,
+        bool? deletionPending = false,
+        bool isGuest = false,
+        bool startLoading = false,
+      }) {
+        var location = start;
+        var loading = startLoading;
+        for (var i = 0; i < 6; i++) {
+          final uri = Uri.parse(location);
+          final next = authRedirect(
+            isAuthenticated: isAuthenticated,
+            isAuthLoading: loading,
+            matchedLocation: uri.path,
+            redirectAfterLogin: uri.queryParameters['redirect'],
+            queryParameters: uri.queryParameters,
+            consentRequired: consentRequired,
+            deletionPending: deletionPending,
+            isGuest: isGuest,
+            guestMeetingId: isGuest ? 'meeting-1' : null,
+          );
+          loading = false;
+          if (next == null) return location;
+          location = next;
+        }
+        fail('$start에서 멈추지 않는다: $location');
+      }
+
+      test('보안 경고 화면은 로그인 여부와 약관 동의·탈퇴 대기와 상관없이 머문다', () {
+        for (final at in [
+          warningFor(external),
+          AppRoute.securityWarning.path,
+        ]) {
+          expect(settle(at), at);
+          expect(settle(at, consentRequired: true), at);
+          expect(settle(at, consentRequired: null), at);
+          expect(settle(at, deletionPending: true), at);
+          expect(settle(at, deletionPending: null, consentRequired: null), at);
+          expect(settle(at, isAuthenticated: false), at);
+          expect(settle(at, isAuthenticated: false, isGuest: true), at);
+        }
+      });
+
+      test('로그인한 사용자가 돌아갈 곳이 앱에 없는 로그인 화면을 열면 막은 주소를 담은 보안 경고에서 멈춘다', () {
+        for (final refused in [external, unregistered, 'javascript:alert(1)']) {
+          expect(
+            settle(loginFor(refused)),
+            warningFor(refused),
+            reason: refused,
+          );
+        }
+      });
+
+      test('돌아갈 곳이 앱에 있으면 보안 경고 없이 그곳으로 간다', () {
+        expect(settle(loginFor('/timer/detail')), '/timer/detail');
+      });
+
+      test('약관 동의 전이거나 탈퇴를 기다려도 막은 주소는 보안 경고에서 멈춘다', () {
+        expect(
+          settle(loginFor(external), consentRequired: true),
+          warningFor(external),
+        );
+        expect(
+          settle(loginFor(external), deletionPending: true),
+          warningFor(external),
+        );
+      });
+
+      test('보안 경고의 버튼이 가는 홈(/)은 사용자마다 머물 수 있는 화면에서 멈춘다', () {
+        const home = '/';
+        expect(settle(home), home);
+        expect(settle(home, consentRequired: true), AppRoute.consent.path);
+        expect(
+          settle(home, deletionPending: true),
+          AppRoute.accountDeletion.path,
+        );
+        expect(
+          settle(home, isAuthenticated: false, isGuest: true),
+          AppRoute.guestSession.path,
+        );
+        expect(settle(home, isAuthenticated: false), AppRoute.landing.path);
+      });
+
+      test('불러오는 중에 연 로그인 화면의 돌아갈 곳이 앱에 없으면 불러온 뒤 보안 경고에서 멈춘다', () {
+        expect(
+          settle(loginFor(external), startLoading: true),
+          warningFor(external),
+        );
+      });
+
+      test('불러오는 중에 연 보안 경고는 불러온 뒤 같은 주소로 돌아와 머문다', () {
+        expect(
+          settle(warningFor(external), startLoading: true),
+          warningFor(external),
+        );
+        expect(
+          settle(
+            warningFor(external),
+            startLoading: true,
+            isAuthenticated: false,
+            isGuest: true,
+          ),
+          warningFor(external),
+        );
+      });
+    });
+
+    // ----------------------------------------------------------
     // 로그아웃 시나리오 (인증 → 미인증 전환)
     // ----------------------------------------------------------
     group('로그아웃 시나리오', () {
