@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AuthResponse, Flow } from './auth';
-import { errorNotice, flowMessages, settle } from './outcome';
+import { confirmPasswordErrors, errorNotice, flowMessages, settle } from './outcome';
 
 function res(status: number, body: AuthResponse['body'], retryAfter: string | null = null) {
   return { status, body, retryAfter };
@@ -156,5 +156,21 @@ describe('errorNotice', () => {
     expect(errorNotice(res(400, { error: { id: 'invalid_identifier' } })).text).toBe(
       '이메일은 영문, 숫자, 기호로만 입력해주세요'
     );
+  });
+});
+
+describe('confirmPasswordErrors', () => {
+  it('확인 칸이 비어 있으면 비밀번호를 다시 입력하라고 알린다', () => {
+    expect(confirmPasswordErrors('momeet-2026', '')).toEqual(['비밀번호를 다시 입력해주세요']);
+  });
+
+  it('두 칸이 다르면 일치하지 않는다고 알린다', () => {
+    expect(confirmPasswordErrors('momeet-2026', 'momeet-2025')).toEqual([
+      '비밀번호가 일치하지 않습니다'
+    ]);
+  });
+
+  it('두 칸이 같으면 오류가 없다', () => {
+    expect(confirmPasswordErrors('momeet-2026', 'momeet-2026')).toEqual([]);
   });
 });

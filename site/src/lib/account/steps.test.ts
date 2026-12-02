@@ -5,6 +5,7 @@ import {
   afterRecovery,
   afterRegistration,
   afterSettings,
+  consentGrants,
   submitVerification
 } from './steps';
 
@@ -149,5 +150,25 @@ describe('submitVerification', () => {
     const result = await submitVerification(fetcher, flow, { method: 'code', code: '000000' });
 
     expect(result.body.id).toBe('v1');
+  });
+});
+
+describe('consentGrants', () => {
+  it('scope와 상관없이 이메일 주소와 이름을 받는다는 것을 맨 앞에 보인다', () => {
+    expect(consentGrants(['openid'])).toEqual(['내 이메일 주소와 이름 보기']);
+  });
+
+  it('offline_access는 로그인 상태 유지로 설명한다', () => {
+    expect(consentGrants(['openid', 'offline_access'])).toEqual([
+      '내 이메일 주소와 이름 보기',
+      '다시 로그인하지 않아도 로그인 상태 유지하기'
+    ]);
+  });
+
+  it('설명을 정하지 않은 scope도 숨기지 않고 이름을 그대로 보인다', () => {
+    expect(consentGrants(['openid', 'calendar.read'])).toEqual([
+      '내 이메일 주소와 이름 보기',
+      'calendar.read'
+    ]);
   });
 });

@@ -66,3 +66,21 @@ export async function submitVerification(
 
   return res.status === 404 ? getFlow(fetcher, 'verification', flow.id) : res;
 }
+
+// 클라이언트 승인 화면에 보일, 계속하면 클라이언트가 할 수 있는 일. 계정의 이메일 주소와 이름은 scope와 상관없이 토큰에 들어간다.
+// openid는 제목이 이미 말하므로 넣지 않고, 설명을 정하지 않은 scope는 이름을 그대로 보인다
+export function consentGrants(scopes: string[]): string[] {
+  const described = new Map([
+    ['openid', ''],
+    ['offline_access', '다시 로그인하지 않아도 로그인 상태 유지하기']
+  ]);
+
+  return [
+    '내 이메일 주소와 이름 보기',
+    ...scopes.flatMap((scope) => {
+      const text = described.get(scope) ?? scope;
+
+      return text ? [text] : [];
+    })
+  ];
+}

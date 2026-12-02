@@ -106,8 +106,8 @@ const errors = new Map<string, string>([
   ['session_inactive', '비밀번호를 바꾸려면 메일로 받은 코드로 본인을 확인해주세요'],
   ['session_refresh_required', '보안을 위해 다시 로그인한 뒤 시도해주세요'],
   ['security_csrf_violation', '화면을 새로 고친 뒤 다시 시도해주세요'],
-  ['consent_forbidden', '다른 계정으로 로그인되어 있습니다. 앱에서 다시 로그인해주세요'],
-  ['invalid_consent_challenge', '요청 시간이 지났습니다.\n앱에서 처음부터 다시 시도해주세요']
+  ['consent_forbidden', '다른 계정으로 로그인되어 있습니다.\n처음부터 다시 시도해주세요'],
+  ['invalid_consent_challenge', '요청 시간이 지났습니다.\n처음부터 다시 시도해주세요']
 ]);
 
 const unknownError = '오류가 발생했습니다. 잠시 후 다시 시도해주세요';
@@ -131,4 +131,11 @@ export function errorNotice(res: AuthResponse): Notice {
   if (res.status >= 500) return { text: unknownError, tone: 'error' };
 
   return { text: errors.get(res.body.error?.id ?? '') ?? unknownError, tone: 'error' };
+}
+
+// 새 비밀번호 확인 칸의 오류. 문구는 앱(lib/features/auth/presentation/widgets/auth_new_password_fields.dart)과 같다
+export function confirmPasswordErrors(password: string, confirm: string): string[] {
+  if (!confirm) return ['비밀번호를 다시 입력해주세요'];
+
+  return confirm === password ? [] : ['비밀번호가 일치하지 않습니다'];
 }
