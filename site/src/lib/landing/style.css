@@ -562,6 +562,28 @@ body.landing-active {
   margin-bottom: 2rem;
 }
 
+/* ===== FAQ ===== */
+.faq-list {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+}
+
+.faq-item {
+  border-radius: var(--radius-md);
+  padding: 1.25rem 1.5rem;
+}
+
+.faq-item dt {
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.faq-item dd {
+  margin: 0;
+  color: var(--ink-light);
+}
+
 /* ===== CTA ===== */
 .cta {
   padding: 6rem 2rem;
