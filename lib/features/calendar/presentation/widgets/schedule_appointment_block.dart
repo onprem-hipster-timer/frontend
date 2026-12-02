@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/shared/ui/ui.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
@@ -73,7 +75,8 @@ class _MoreBlock extends StatelessWidget {
 
 /// 월 보기: 칸이 좁아 제목 한 줄만 보인다
 ///
-/// 칸 폭은 글자 배율을 따르지 않으므로 글자는 [monthChipMaxTextScale]까지만 키운다.
+/// 칸 폭은 글자 배율을 따르지 않으므로 글자는 [monthChipMaxTextScale]까지만 키운다. 여러 날에 걸친 막대도
+/// 하루 칸 기준으로 센 막대 높이에 들어가도록, 막대 높이에 제목 한 줄이 들어가는 배율(1 이상)까지만 키운다.
 class _MonthBlock extends StatelessWidget {
   const _MonthBlock({required this.appointment});
 
@@ -81,11 +84,37 @@ class _MonthBlock extends StatelessWidget {
 
   static const _fontSize = 11.0;
 
+  /// 위아래 바깥 여백 0.5씩과 안쪽 여백 1씩
+  static const _verticalInsets = 3.0;
+
+  /// 높이 [height]인 막대에 제목 한 줄이 들어가는 글자 배율
+  static double _scaleToFit(BuildContext context, double height) {
+    final painter = TextPainter(
+      // 그리는 글자처럼 둘레의 글자 스타일(앱 글꼴)을 이어받아 잰다
+      text: TextSpan(
+        text: '가',
+        style: DefaultTextStyle.of(
+          context,
+        ).style.merge(const TextStyle(fontSize: _fontSize)),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final line = painter.height;
+    painter.dispose();
+    return (height - _verticalInsets) / line;
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) => MediaQuery.withClampedTextScaling(
-        maxScaleFactor: monthChipMaxTextScale(constraints.maxWidth),
+        maxScaleFactor: math.max(
+          1,
+          math.min(
+            monthChipMaxTextScale(constraints.maxWidth),
+            _scaleToFit(context, constraints.maxHeight),
+          ),
+        ),
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 1, vertical: 0.5),
           decoration: BoxDecoration(

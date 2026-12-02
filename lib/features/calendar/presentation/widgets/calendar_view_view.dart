@@ -96,7 +96,6 @@ class _CalendarViewWidgetViewState extends State<CalendarViewWidgetView> {
     final settings = widget.settings;
 
     _syncController(settings);
-
     // 불러오는 동안에는 빈 달력 위에 로딩 표시를 겹친다
     final (loaded, error) = widget.schedules.when(
       data: (dataSource) => (dataSource, null),
@@ -144,6 +143,7 @@ class _CalendarViewWidgetViewState extends State<CalendarViewWidgetView> {
                 alpha: 0.3,
               ),
               todayHighlightColor: colorScheme.primary,
+              todayTextStyle: _todayTextStyle(),
               // 기간 이름과 이동은 화면의 도구 줄이 맡는다
               headerHeight: 0,
               viewHeaderStyle: calendarViewHeaderStyle(colorScheme),
@@ -251,6 +251,12 @@ class _CalendarViewWidgetViewState extends State<CalendarViewWidgetView> {
       pathParameters: {'scheduleId': scheduleId},
     );
   }
+
+  /// 월 보기에서만 날짜 칸에 맞춘 오늘 글자 스타일([calendarMonthTodayTextStyle])을 쓴다
+  TextStyle? _todayTextStyle() =>
+      widget.settings.viewType == CalendarViewType.month
+      ? calendarMonthTodayTextStyle(MediaQuery.textScalerOf(context))
+      : null;
 
   /// 일·주 보기의 공휴일 구역. build에서 부르므로 공휴일을 나중에 불러와도 반영된다
   List<TimeRegion>? _holidayRegions() => switch (widget.holidays) {

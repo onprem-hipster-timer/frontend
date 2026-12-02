@@ -3,6 +3,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncData;
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,7 +12,10 @@ import 'package:momeet/features/calendar/presentation/widgets/calendar_data_sour
 import 'package:momeet/features/calendar/presentation/widgets/calendar_month_cell_view.dart';
 import 'package:momeet/features/calendar/presentation/widgets/calendar_view_view.dart';
 import 'package:momeet/features/calendar/presentation/widgets/marquee_text.dart';
+import 'package:momeet/features/calendar/presentation/widgets/schedule_appointment_block.dart';
 import 'package:momeet/shared/api/rest/export.dart';
+
+import '../../../../helpers/schedule_fixtures.dart';
 
 void main() {
   setUpAll(() async {
@@ -22,10 +26,12 @@ void main() {
   Future<void> pumpMonth(
     WidgetTester tester, {
     int? weeks,
+    Size size = const Size(360, 640),
+    List<ScheduleRead> schedules = const [],
     List<HolidayItem> holidays = const [],
     DateTime? day,
   }) async {
-    tester.view.physicalSize = const Size(360, 640);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     day ??= DateTime(2026, 3, 18);
@@ -47,7 +53,7 @@ void main() {
           body: weeks == null
               ? CalendarViewWidgetView(
                   settings: settings,
-                  schedules: AsyncData(ScheduleCalendarDataSource(const [])),
+                  schedules: AsyncData(ScheduleCalendarDataSource(schedules)),
                   holidays: holidays,
                   onRetry: () {},
                   onDisplayDateChanged: (_) {},
@@ -58,7 +64,7 @@ void main() {
                 )
               : CalendarViewWidgetView(
                   settings: settings,
-                  schedules: AsyncData(ScheduleCalendarDataSource(const [])),
+                  schedules: AsyncData(ScheduleCalendarDataSource(schedules)),
                   holidays: holidays,
                   onRetry: () {},
                   onDisplayDateChanged: (_) {},
@@ -103,6 +109,138 @@ void main() {
     expect(days, hasLength(14));
     expect(days.first, DateTime(2026, 3, 15));
     expect(days.last, DateTime(2026, 3, 28));
+  });
+
+  group('월 보기 일정 막대', () {
+    // 3월 18일 하루에 일정 여덟 개
+    final schedules = [
+      for (var i = 0; i < 8; i++)
+        makeSchedule(
+          id: 'schedule-$i',
+          title: '일정 $i',
+          startTime: DateTime(2026, 3, 18, 8 + i),
+          endTime: DateTime(2026, 3, 18, 9 + i),
+        ),
+    ];
+
+    /// 화면 안에 그린 3월 18일 일정 막대(+N 제외)의 높이
+    List<double> barHeights(WidgetTester tester) {
+      final screen = Offset.zero & tester.view.physicalSize;
+      return [
+        for (final element in find.byType(ScheduleAppointmentBlock).evaluate())
+          if (!(element.widget as ScheduleAppointmentBlock)
+                  .details
+                  .isMoreAppointmentRegion &&
+              screen.contains(tester.getCenter(find.byWidget(element.widget))))
+            tester.getSize(find.byWidget(element.widget)).height,
+      ];
+    }
+
+    // 앱바·도구 줄·하단 바를 뺀 달력 자리의 크기
+    for (final (name, size, atLeast) in [
+      ('360×780 휴대폰', const Size(360, 566), 2),
+      ('390×844 휴대폰', const Size(390, 630), 3),
+      ('820×1180 태블릿', const Size(820, 966), 5),
+      ('1440×900 데스크톱', const Size(1440, 686), 3),
+    ]) {
+      testWidgets('$name 달력에서 한 칸에 일정 막대가 $atLeast개 이상 보이고 막대는 한 줄 높이에 가깝다', (
+        tester,
+      ) async {
+        await pumpMonth(tester, size: size, schedules: schedules);
+
+        final heights = barHeights(tester);
+        expect(heights.length, greaterThanOrEqualTo(atLeast));
+        for (final height in heights) {
+          expect(height, inInclusiveRange(17, 22));
+        }
+      });
+    }
+
+    for (final scale in [1.3, 2.0]) {
+      testWidgets('글자를 $scale배로 키운 휴대폰 달력에서도 날짜 숫자 아래에 일정 막대가 겹치지 않게 놓인다', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpMonth(
+          tester,
+          size: const Size(390, 630),
+          schedules: schedules,
+        );
+
+        final screen = Offset.zero & tester.view.physicalSize;
+        final number = find.descendant(
+          of: find.byWidgetPredicate(
+            (widget) =>
+                widget is CalendarMonthCellView &&
+                widget.date == DateTime(2026, 3, 18),
+          ),
+          matching: find.text('18'),
+        );
+        final shownNumber = number
+            .evaluate()
+            .map((e) => tester.getRect(find.byWidget(e.widget)))
+            .firstWhere((rect) => screen.contains(rect.center));
+        final firstBar = find
+            .byType(ScheduleAppointmentBlock)
+            .evaluate()
+            .map((e) => tester.getRect(find.byWidget(e.widget)))
+            .where((rect) => screen.contains(rect.center))
+            .reduce((a, b) => a.top < b.top ? a : b);
+
+        expect(barHeights(tester), isNotEmpty);
+        expect(firstBar.top, greaterThanOrEqualTo(shownNumber.bottom));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('글자를 두 배로 키운 휴대폰 달력에서도 여러 날에 걸친 막대의 제목이 막대 안에 다 들어간다', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpMonth(
+        tester,
+        size: const Size(360, 586),
+        schedules: [
+          makeSchedule(
+            id: 'trip',
+            title: '출장',
+            startTime: DateTime(2026, 3, 16),
+            endTime: DateTime(2026, 3, 20),
+          ),
+          makeSchedule(
+            id: 'meeting',
+            title: '회의',
+            startTime: DateTime(2026, 3, 17, 9),
+            endTime: DateTime(2026, 3, 17, 10),
+          ),
+        ],
+      );
+
+      final screen = Offset.zero & tester.view.physicalSize;
+      final bar = find
+          .byType(ScheduleAppointmentBlock)
+          .evaluate()
+          .map((e) => tester.getRect(find.byWidget(e.widget)))
+          .firstWhere(
+            (rect) => screen.contains(rect.center) && rect.width > 100,
+          );
+      final title = find
+          .text('출장')
+          .evaluate()
+          .map((e) => e.renderObject! as RenderParagraph)
+          .firstWhere(
+            (paragraph) => bar.contains(
+              paragraph.localToGlobal(paragraph.size.center(Offset.zero)),
+            ),
+          );
+      // 글자 한 줄의 높이가 막대가 글자에 준 높이를 넘지 않는다
+      expect(
+        title.getMinIntrinsicHeight(double.infinity),
+        lessThanOrEqualTo(title.size.height),
+      );
+    });
   });
 
   group('흐르는 이름', () {
