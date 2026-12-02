@@ -49,6 +49,13 @@
 
 <Story name="바꿈" exportName="Done" args={{ done: true }} />
 
+<!-- 이 브라우저의 앱이 로그인되어 있으면 앱으로 돌아가게 한다 -->
+<Story
+  name="앱에 로그인한 채 바꿈"
+  exportName="DoneAppSignedIn"
+  args={{ done: true, appSignedIn: true }}
+/>
+
 <!-- 코드 확인 없이 이 화면을 열었거나 확인한 지 오래되었다 -->
 <Story
   name="본인 확인이 필요함"

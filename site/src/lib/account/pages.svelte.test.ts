@@ -79,6 +79,7 @@ beforeEach(() => {
   originalSearch = location.search;
   sessionStorage.removeItem('momeet.account_login_challenge');
   sessionStorage.removeItem('momeet.oauth_pending');
+  localStorage.removeItem('FlutterSecureStorage.momeet.oauth_tokens');
 });
 
 afterEach(() => {
@@ -1311,7 +1312,7 @@ describe('비밀번호 변경 화면', () => {
       .not.toBeInTheDocument();
   });
 
-  it('비밀번호를 바꾸면 다른 기기의 로그인이 끊겼다고 알리고 로그인 버튼을 보인다', async () => {
+  it('앱에 로그인하지 않은 브라우저에서 비밀번호를 바꾸면 다른 기기의 로그인이 끊겼다고 알리고 로그인 버튼을 보인다', async () => {
     const settings = { ...flow('s1'), identity: { traits: { email: 'haneul@example.com' } } };
 
     auth([
@@ -1330,6 +1331,34 @@ describe('비밀번호 변경 화면', () => {
       .element(screen.getByText('비밀번호를 바꿨습니다. 다른 기기의 로그인은 끊겼습니다.'))
       .toBeVisible();
     await expect.element(screen.getByRole('link', { name: '로그인' })).toBeVisible();
+    await expect
+      .element(screen.getByRole('link', { name: '모모밋으로 돌아가기' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('앱에 로그인한 브라우저에서 비밀번호를 바꾸면 모모밋으로 돌아가는 버튼을 보인다', async () => {
+    const settings = { ...flow('s1'), identity: { traits: { email: 'haneul@example.com' } } };
+
+    localStorage.setItem('FlutterSecureStorage.momeet.oauth_tokens', 'sealed');
+    auth([
+      ['/settings/flows', [{ status: 200, body: settings }]],
+      ['/submit', [{ status: 200, body: { ...settings, state: 'success' } }]]
+    ]);
+
+    openAt('?flow=s1');
+    const screen = await render(SettingsPage);
+
+    await screen.getByLabelText('새 비밀번호', { exact: true }).fill('momeet-2027');
+    await screen.getByLabelText('새 비밀번호 확인').fill('momeet-2027');
+    await screen.getByRole('button', { name: '비밀번호 변경' }).click();
+
+    const back = screen.getByRole('link', { name: '모모밋으로 돌아가기' });
+
+    await expect.element(back).toHaveAttribute('href', '/#/');
+    await expect.element(back).toHaveAttribute('data-sveltekit-reload');
+    await expect
+      .element(screen.getByRole('link', { name: '로그인', exact: true }))
+      .not.toBeInTheDocument();
   });
 });
 

@@ -14,6 +14,8 @@
     disabled?: boolean;
     // 비밀번호를 바꿨다
     done?: boolean;
+    // 이 브라우저의 앱이 로그인되어 있다. 바꾼 뒤 로그인 대신 앱으로 돌아가게 한다
+    appSignedIn?: boolean;
     // 계정 복구로 만든 세션이 없어 바꿀 수 없다
     needsRecovery?: boolean;
     loginHref: string;
@@ -28,6 +30,7 @@
     notice = null,
     disabled = false,
     done = false,
+    appSignedIn = false,
     needsRecovery = false,
     loginHref,
     recoveryHref,
@@ -55,7 +58,11 @@
     : '새 비밀번호를 입력해주세요.'}
   notice={done || notice?.tone !== 'error' ? null : notice}
 >
-  {#if done}
+  {#if done && appSignedIn}
+    <Button href="/#/" data-sveltekit-reload class="h-12 text-base font-semibold">
+      모모밋으로 돌아가기
+    </Button>
+  {:else if done}
     <Button href={loginHref} data-sveltekit-reload class="h-12 text-base font-semibold">
       로그인
     </Button>
