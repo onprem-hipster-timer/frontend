@@ -69,10 +69,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('비밀번호 변경은 같은 사이트의 계정 설정 화면으로 현재 탭을 보낸다', (tester) async {
+  testWidgets('비밀번호 변경은 새 비밀번호 입력 전에 메일 본인 확인 화면으로 현재 탭을 보낸다', (tester) async {
     await pumpSettings(tester, InMemoryAnalyticsConsentBridge());
     await tapText(tester, '비밀번호 변경');
-    expect(opened, [Uri.parse('https://app.example.com/account/settings')]);
+    expect(opened, [Uri.parse('https://app.example.com/account/recovery')]);
   });
 
   group('사용성 분석 허용', () {

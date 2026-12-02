@@ -88,7 +88,7 @@ class _PasswordTile extends ConsumerWidget {
           onTap: () async {
             final url = Uri.parse(
               ref.read(appOriginProvider),
-            ).resolve('/account/settings');
+            ).resolve('/account/recovery');
             try {
               await ref.read(browserRedirectProvider)(url);
             } on Object {

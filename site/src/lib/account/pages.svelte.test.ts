@@ -1036,6 +1036,11 @@ describe('비밀번호 재설정 화면', () => {
 
     await expect.element(screen.getByRole('button', { name: '로그아웃' })).toBeVisible();
     await expect
+      .element(
+        screen.getByText('비밀번호를 변경하려면 먼저 로그아웃한 뒤 메일로 본인을 확인해주세요.')
+      )
+      .toBeVisible();
+    await expect
       .element(screen.getByText(/가입한 이메일 주소를 입력해주세요/))
       .not.toBeInTheDocument();
     await expect.element(screen.getByLabelText('이메일')).not.toBeInTheDocument();

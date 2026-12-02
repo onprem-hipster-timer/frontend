@@ -62,7 +62,9 @@
   // 로그아웃만 할 수 있을 때는 입력을 묻지 않는다
   const lead = $derived(
     signedIn
-      ? undefined
+      ? kind === 'recovery'
+        ? '비밀번호를 변경하려면 먼저 로그아웃한 뒤 메일로 본인을 확인해주세요.'
+        : undefined
       : step === 'passed_challenge'
         ? '이메일이 인증되었습니다. 로그인해주세요.'
         : step === 'sent_email'
