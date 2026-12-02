@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:momeet/core/analytics/analytics_consent.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/core/providers/browser_provider.dart';
@@ -18,29 +17,27 @@ import 'package:momeet/features/meeting/presentation/pages/meeting_page.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_visitor_body.dart';
 import 'package:momeet/features/timer/presentation/providers/timer_providers.dart';
 import 'package:momeet/router.dart';
-import 'package:momeet/shared/api/kratos/kratos_client.dart';
-import 'package:momeet/shared/api/kratos/kratos_models.dart';
+import 'package:momeet/core/auth/oauth/oauth_session.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 import 'package:momeet/shared/widgets/scaffold_with_nav.dart';
 import 'package:timezone/data/latest.dart' as tz;
 
 import '../../helpers/fake_rest_clients.dart';
-import '../../helpers/kratos_mocks.dart';
+import '../../helpers/auth_harness.dart';
 import 'meeting_fixtures.dart';
 
 /// 실제 라우터(routerProvider)로 모임 만들기·만든 뒤·모임 화면의 주소를 연다.
 void main() {
-  late KratosTestHarness harness;
+  late AuthTestHarness harness;
   late FakeMeetingsClient meetings;
 
   setUpAll(() async {
-    registerKratosFallbacks();
     tz.initializeTimeZones();
     await initializeDateFormatting('ko_KR');
   });
 
   setUp(() async {
-    harness = await KratosTestHarness.create();
+    harness = await AuthTestHarness.create();
     meetings = FakeMeetingsClient(meeting: makeMeeting());
   });
 
@@ -108,15 +105,16 @@ void main() {
     addTearDown(
       tester.binding.platformDispatcher.clearDefaultRouteNameTestValue,
     );
-    final whoami = Completer<void>();
-    when(() => harness.kratos.whoami(any())).thenAnswer((_) async {
-      await whoami.future;
-      return KratosSession(user: testUser, accessToken: harness.accessToken);
-    });
+    // 저장된 토큰이 곧 만료되어 앱이 시작할 때 갱신하고, 갱신은 한동안 끝나지 않는다
+    harness = await AuthTestHarness.create(
+      accessTokenExpiresIn: const Duration(seconds: 30),
+    );
+    final refresh = Completer<void>();
+    harness.server.hold = refresh.future;
     final router = await pumpRouter(tester);
     expect(location(router), startsWith(AppRoute.loading.path));
 
-    whoami.complete();
+    refresh.complete();
     await pumpAWhile(tester);
 
     expect(location(router), '/meetings/meeting-1');
@@ -136,8 +134,7 @@ void main() {
   });
 
   testWidgets('로그인하지 않았으면 로그인으로 보내지 않고 공개 모임의 방문자 화면을 연다', (tester) async {
-    harness = await KratosTestHarness.create(authenticated: false);
-    harness.stubCreateFlow(KratosFlowType.login, 'flow-login');
+    harness = await AuthTestHarness.create(authenticated: false);
     final router = await pumpRouter(tester);
 
     router.go('/meetings/meeting-1');
@@ -174,8 +171,7 @@ void main() {
   });
 
   testWidgets('로그인하지 않았으면 모임 설정 화면은 로그인으로 보낸다', (tester) async {
-    harness = await KratosTestHarness.create(authenticated: false);
-    harness.stubCreateFlow(KratosFlowType.login, 'flow-login');
+    harness = await AuthTestHarness.create(authenticated: false);
     final router = await pumpRouter(tester);
 
     router.go('/meetings/meeting-1/edit');
@@ -188,8 +184,7 @@ void main() {
   });
 
   testWidgets('로그인하지 않았으면 모임을 만든 뒤 화면은 로그인으로 보낸다', (tester) async {
-    harness = await KratosTestHarness.create(authenticated: false);
-    harness.stubCreateFlow(KratosFlowType.login, 'flow-login');
+    harness = await AuthTestHarness.create(authenticated: false);
     final router = await pumpRouter(tester);
 
     router.go('/meetings/meeting-1/created');
@@ -208,7 +203,7 @@ void main() {
     expect(find.text('내 시간 선택하기'), findsOneWidget);
     expect(find.byType(MeetingVisitorBody), findsNothing);
 
-    when(() => harness.kratos.whoami(any())).thenAnswer((_) async => null);
+    harness.server.reply = TokenReply.invalidGrant;
     final container = ProviderScope.containerOf(
       tester.element(find.byType(MeetingPage)),
     );
@@ -224,8 +219,7 @@ void main() {
 
   group('계정이 바뀌어 라우터를 새로 만들 때(로그아웃, 게스트 삭제)', () {
     setUp(() async {
-      harness = await KratosTestHarness.create(authenticated: false);
-      harness.stubCreateFlow(KratosFlowType.login, 'flow-login');
+      harness = await AuthTestHarness.create(authenticated: false);
     });
 
     testWidgets('브라우저가 모임 화면에 있었으면 그 모임의 방문자 화면에서 이어 간다', (tester) async {
@@ -255,7 +249,7 @@ void main() {
 
   group('게스트 세션', () {
     setUp(() async {
-      harness.stubGuestSession();
+      await harness.stubGuestSession();
       await harness.prefs.setString(guestMeetingKey, 'guest-uid meeting-1');
     });
 
@@ -300,7 +294,6 @@ void main() {
     });
 
     testWidgets('안내의 회원으로 로그인은 가려던 곳을 붙여 로그인 화면으로 간다', (tester) async {
-      harness.stubCreateFlow(KratosFlowType.login, 'flow-login');
       final router = await pumpRouter(tester);
       router.go(AppRoute.mypage.path);
       await pumpAWhile(tester);
@@ -316,7 +309,6 @@ void main() {
 
     testWidgets('들어온 모임을 모르면 안내에서 게스트 세션을 끝낸다', (tester) async {
       await harness.prefs.remove(guestMeetingKey);
-      when(() => harness.kratos.logout(any())).thenAnswer((_) async {});
       final router = await pumpRouter(tester);
       expect(location(router), AppRoute.guestSession.path);
       expect(find.text('모임으로 돌아가기'), findsNothing);
@@ -324,9 +316,7 @@ void main() {
       await tester.tap(find.text('게스트 세션 끝내기'));
       await pumpAWhile(tester);
 
-      verify(
-        () => harness.kratos.logout(KratosTestHarness.sessionToken),
-      ).called(1);
+      expect(harness.server.revoked, ['rt-guest']);
       expect(location(router), AppRoute.landing.path);
     });
   });
@@ -370,8 +360,7 @@ void main() {
 
   group('로그인하지 않은 사람의 모임 만들기', () {
     setUp(() async {
-      harness = await KratosTestHarness.create(authenticated: false);
-      harness.stubCreateFlow(KratosFlowType.login, 'flow-login');
+      harness = await AuthTestHarness.create(authenticated: false);
     });
 
     testWidgets('/meetings는 로그인으로 보내지 않고 만들기 화면을 연다', (tester) async {
@@ -420,18 +409,13 @@ void main() {
         '${AppRoute.login.path}?redirect=${Uri.encodeComponent(AppRoute.meetings.path)}',
       );
 
-      harness.stubSubmit(
-        KratosFlowType.login,
-        const KratosSubmitResult(sessionToken: KratosTestHarness.sessionToken),
-      );
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(Router<Object>)),
-      );
+      // 로그인 콜백으로 앱이 다시 뜬 것처럼 저장된 토큰으로 인증 상태를 다시 정한다
       await tester.runAsync(
-        () => container
-            .read(authProvider.notifier)
-            .signInWithEmail(email: 'user@example.com', password: 'pw'),
+        () => harness.tokenStore.save(testTokens(testJwt(), 'rt-1')),
       );
+      ProviderScope.containerOf(tester.element(find.byType(Router<Object>)))
+        ..invalidate(oauthSessionProvider)
+        ..invalidate(authProvider);
       await pumpAWhile(tester);
 
       expect(location(router), AppRoute.meetings.path);
@@ -446,8 +430,8 @@ void main() {
     });
 
     testWidgets('게스트는 모임 만들기 화면에 머문다', (tester) async {
-      harness = await KratosTestHarness.create();
-      harness.stubGuestSession();
+      harness = await AuthTestHarness.create();
+      await harness.stubGuestSession();
       await harness.prefs.setString(guestMeetingKey, 'guest-uid meeting-1');
       final router = await pumpRouter(tester);
 

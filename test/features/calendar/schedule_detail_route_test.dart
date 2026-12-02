@@ -22,17 +22,16 @@ import 'package:momeet/router.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 
 import '../../helpers/fake_rest_clients.dart';
-import '../../helpers/kratos_mocks.dart';
+import '../../helpers/auth_harness.dart';
 import '../../helpers/schedule_fixtures.dart';
 import '../../helpers/sheet_host.dart';
 
 /// 실제 라우터(routerProvider)로 달력에서 일정 상세를 열고 닫을 때 브라우저에 알리는 주소를 본다.
 void main() {
-  late KratosTestHarness harness;
+  late AuthTestHarness harness;
   late FakeSchedulesClient schedules;
 
   setUpAll(() async {
-    registerKratosFallbacks();
     await initializeDateFormatting('ko');
   });
 
@@ -46,7 +45,7 @@ void main() {
   const detail = '/schedule/schedule-1';
 
   setUp(() async {
-    harness = await KratosTestHarness.create();
+    harness = await AuthTestHarness.create();
     schedules = FakeSchedulesClient([schedule]);
   });
 

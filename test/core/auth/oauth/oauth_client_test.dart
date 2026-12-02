@@ -381,6 +381,7 @@ void main() {
   test('웹의 redirect_uri는 앱 origin의 /oauth/callback 경로이고 # 조각이 없다', () {
     final container = ProviderContainer(
       overrides: [
+        isWebProvider.overrideWithValue(true),
         appOriginProvider.overrideWithValue('https://app.example.com'),
       ],
     );
@@ -390,5 +391,17 @@ void main() {
 
     expect(uri.toString(), 'https://app.example.com/oauth/callback');
     expect(uri.hasFragment, isFalse);
+  });
+
+  test('웹이 아니면 앱 origin을 읽지 않고 redirect_uri를 만든다', () {
+    final container = ProviderContainer(
+      overrides: [
+        isWebProvider.overrideWithValue(false),
+        appOriginProvider.overrideWith((ref) => throw StateError('origin이 없다')),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    expect(container.read(oauthRedirectUriProvider).path, '/oauth/callback');
   });
 }

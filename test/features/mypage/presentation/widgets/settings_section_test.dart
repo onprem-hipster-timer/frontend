@@ -12,23 +12,22 @@ import 'package:momeet/features/mypage/presentation/widgets/account_deletion_dia
 import 'package:momeet/features/mypage/presentation/widgets/settings_section.dart';
 
 import '../../../../helpers/fake_rest_clients.dart';
-import '../../../../helpers/kratos_mocks.dart';
+import '../../../../helpers/auth_harness.dart';
 import '../../../../helpers/pump_app.dart';
 
 const _analytics = '사용성 분석 허용';
 
 void main() {
-  late KratosTestHarness harness;
+  late AuthTestHarness harness;
   late FakeUsersClient users;
   late List<Uri> opened;
 
   setUpAll(() async {
-    registerKratosFallbacks();
     await initializeDateFormatting('ko');
   });
 
   setUp(() async {
-    harness = await KratosTestHarness.create();
+    harness = await AuthTestHarness.create();
     users = FakeUsersClient(consentRequired: false);
     opened = [];
   });

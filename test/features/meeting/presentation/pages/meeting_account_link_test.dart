@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:momeet/app_route.dart';
 import 'package:momeet/core/providers/retry_policy.dart';
 import 'package:momeet/core/providers/timezone_provider.dart';
@@ -19,7 +18,7 @@ import 'package:momeet/shared/providers/api_providers.dart';
 import 'package:timezone/data/latest.dart' as tz;
 
 import '../../../../helpers/fake_rest_clients.dart';
-import '../../../../helpers/kratos_mocks.dart';
+import '../../../../helpers/auth_harness.dart';
 import '../../meeting_fixtures.dart';
 import '../../meeting_grid_finders.dart';
 
@@ -28,21 +27,19 @@ const link = 'https://app.example.com/meetings/meeting-1';
 
 /// 로그인한 회원(test-uid)이 모임 화면의 계정 줄과 링크 칸을 쓴다
 void main() {
-  late KratosTestHarness harness;
+  late AuthTestHarness harness;
   late FakeMeetingsClient meetings;
   late List<(String, String)> shares;
   late SystemShareResult shareResult;
   late List<String> copied;
 
   setUpAll(() async {
-    registerKratosFallbacks();
     tz.initializeTimeZones();
     await initializeDateFormatting('ko');
   });
 
   setUp(() async {
-    harness = await KratosTestHarness.create();
-    when(() => harness.kratos.logout(any())).thenAnswer((_) async {});
+    harness = await AuthTestHarness.create();
     meetings = FakeMeetingsClient(meeting: makeMeeting())..userId = testUser.id;
     shares = [];
     shareResult = SystemShareResult.unavailable;
@@ -146,9 +143,7 @@ void main() {
 
         await tapText(tester, '로그아웃');
 
-        verify(
-          () => harness.kratos.logout(KratosTestHarness.sessionToken),
-        ).called(1);
+        expect(harness.server.revoked, ['rt-0']);
         expect(find.textContaining('계정으로 진행 중입니다'), findsNothing);
         expect(find.text('로그인하면 내 시간을 칠할 수 있어요'), findsWidgets);
         if (size.width > 800) {
@@ -177,13 +172,11 @@ void main() {
 
       await tester.tap(find.text('로그아웃'));
       await tester.pump();
-      verifyNever(() => harness.kratos.logout(any()));
+      expect(harness.server.revoked, isEmpty);
 
       meetings.putGate!.complete();
       await tester.pumpAndSettle();
-      verify(
-        () => harness.kratos.logout(KratosTestHarness.sessionToken),
-      ).called(1);
+      expect(harness.server.revoked, ['rt-0']);
       semantics.dispose();
     });
 
@@ -197,9 +190,7 @@ void main() {
       await tester.tap(find.text('로그아웃'));
       await tester.pumpAndSettle();
 
-      verify(
-        () => harness.kratos.logout(KratosTestHarness.sessionToken),
-      ).called(1);
+      expect(harness.server.revoked, ['rt-0']);
       expect(find.byType(AlertDialog), findsNothing);
       semantics.dispose();
     });

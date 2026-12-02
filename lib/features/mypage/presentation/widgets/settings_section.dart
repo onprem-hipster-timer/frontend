@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:momeet/core/analytics/analytics_consent.dart';
 import 'package:momeet/core/providers/my_profile_provider.dart';
 import 'package:momeet/shared/ui/ui.dart';
@@ -12,7 +11,6 @@ import 'package:momeet/features/auth/presentation/widgets/consent_notice_dialog.
 import 'package:momeet/core/providers/timezone_provider.dart';
 import 'package:momeet/features/mypage/presentation/widgets/account_deletion_dialog.dart';
 import 'package:momeet/features/settings/settings.dart';
-import 'package:momeet/router.dart';
 
 /// 마이페이지 설정 섹션
 class SettingsSection extends StatelessWidget {
@@ -42,20 +40,6 @@ class SettingsSection extends StatelessWidget {
               const _TimezoneTile(),
               const Divider(height: 1),
               const _AnalyticsTile(),
-              const Divider(height: 1),
-              ListTile(
-                leading: Icon(
-                  Icons.lock_outline,
-                  color: theme.colorScheme.onSurface,
-                ),
-                title: const Text('비밀번호 변경'),
-                trailing: Icon(
-                  Icons.chevron_right,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                // 메일로 받은 코드로만 바꾼다 (비밀번호 재설정 화면을 그대로 쓴다)
-                onTap: () => context.pushNamed(AppRoute.forgotPassword.name),
-              ),
               const Divider(height: 1),
               const _LegalTiles(),
               const Divider(height: 1),

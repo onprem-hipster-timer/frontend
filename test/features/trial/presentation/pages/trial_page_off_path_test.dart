@@ -573,14 +573,14 @@ void main() {
       },
     };
     for (final MapEntry(key: label, value: reach) in steps.entries) {
-      testWidgets('$label에서 건너뛰기를 누르면 회원가입 화면으로 가고 알림이 남지 않는다', (tester) async {
+      testWidgets('$label에서 건너뛰기를 누르면 로그인 화면으로 가고 알림이 남지 않는다', (tester) async {
         await openTrial(tester);
         await reach(tester);
 
         await tester.tap(find.text(trialSkip));
         await tester.pumpAndSettle();
 
-        expect(find.text(signupScreen), findsOneWidget);
+        expect(find.text(loginScreen), findsOneWidget);
         expect(find.byType(SnackBar), findsNothing);
       });
     }
@@ -605,7 +605,7 @@ void main() {
     await tester.tap(find.text(trialSignUp));
     await tester.pumpAndSettle();
 
-    expect(find.text(signupScreen), findsOneWidget);
+    expect(find.text(loginScreen), findsOneWidget);
     expect(created.providers.where((p) => !allowed.contains(p)), isEmpty);
   });
 }

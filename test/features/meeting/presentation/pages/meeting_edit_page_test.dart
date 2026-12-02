@@ -209,7 +209,6 @@ void main() {
         tester,
         guest: const GuestUser(
           id: 'guest-1',
-          handle: 'guest-1@guest.invalid',
           name: '손님',
           meetingId: 'meeting-1',
         ),

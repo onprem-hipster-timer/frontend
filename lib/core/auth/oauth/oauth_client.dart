@@ -18,13 +18,16 @@ final oauthClientProvider = Provider<OAuthClient>(
   ),
 );
 
+/// 웹 redirect_uri의 경로. redirect_uri에는 `#` 조각을 둘 수 없어 해시 라우트가 아닌 경로를 쓴다
+const oauthCallbackPath = '/oauth/callback';
+
 /// 로그인을 마친 브라우저가 돌아올 redirect_uri. 인증 서버에 등록한 주소와 같아야 한다.
 ///
-/// 웹은 앱 origin의 `/oauth/callback`이다. redirect_uri에는 `#` 조각을 둘 수 없어 해시 라우트가 아닌 경로를 쓴다.
-/// 네이티브 앱은 앱 전용 scheme 주소로 덮어쓴다.
+/// 웹은 앱 origin의 [oauthCallbackPath]다. 웹이 아니면 아직 로그인을 시작하지 않으므로 경로만 둔다.
 final oauthRedirectUriProvider = Provider<Uri>(
-  (ref) =>
-      Uri.parse(ref.watch(appOriginProvider)).replace(path: '/oauth/callback'),
+  (ref) => ref.watch(isWebProvider)
+      ? Uri.parse(ref.watch(appOriginProvider)).replace(path: oauthCallbackPath)
+      : Uri(path: oauthCallbackPath),
 );
 
 /// 세션으로 쓸 수 있는 토큰인지. 액세스 토큰과, 갱신할 리프레시 토큰·토큰 엔드포인트가 있어야 한다

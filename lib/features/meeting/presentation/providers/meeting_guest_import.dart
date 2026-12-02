@@ -15,14 +15,14 @@ export 'package:momeet/features/meeting/domain/meeting_guest_import_phase.dart';
 
 part 'meeting_guest_import.g.dart';
 
-/// 회원이 모임 [meetingId]를 열었을 때 그 모임에 따로 둔 게스트 세션([KeptGuestSessionStore])이 있으면 한 번
-/// 저절로 게스트 시간을 회원 계정으로 옮긴다(`guest-import`). 게스트 JWT는 따로 둔 세션으로 새로 받는다.
+/// 회원이 모임 [meetingId]를 열었을 때 그 모임에 따로 둔 게스트 토큰([KeptGuestSessionStore])이 있으면 한 번
+/// 저절로 게스트 시간을 회원 계정으로 옮긴다(`guest-import`). 게스트 액세스 토큰은 따로 둔 토큰으로 받는다.
 ///
 /// - 옮기면 받은 내 참여자로 화면을 바꾸고, 따로 둔 세션을 끝내고 지운다.
-/// - 게스트가 없다(404 `GuestNotFoundError`, 또는 게스트 JWT를 받지 못함)면 가능 시간을 다시 읽어 내 시간이
+/// - 게스트가 없다(404 `GuestNotFoundError`, 또는 게스트 토큰을 갱신하지 못함)면 가능 시간을 다시 읽어 내 시간이
 ///   있으면 옮긴 것으로 본다(앞선 요청이 옮겼는데 응답을 잃은 경우). 없으면 따로 둔 세션을 지우고, 그것이 첫
 ///   시도였을 때만 찾지 못했다고 한다.
-/// - 게스트 JWT가 거절되면(422 `GuestTokenInvalidError`) 한 번 새로 받아 다시 보낸다.
+/// - 게스트 액세스 토큰이 거절되면(422 `GuestTokenInvalidError`) 한 번 갱신해 다시 보낸다.
 /// - 그 밖(연결 문제, 5xx, 겹침 409, 모임을 볼 수 없음 등)이면 따로 둔 세션은 두고 [_retryDelays]만큼 기다리며
 ///   몇 번 더 해 본 뒤 멈춘다([retry]는 누를 때마다 한 번이다). 약관 동의 등으로 떠났다 돌아오면 다시 한다.
 ///
@@ -72,14 +72,17 @@ class MeetingGuestImport extends _$MeetingGuestImport {
     }
   }
 
-  /// 한 번 옮겨 본다(게스트 JWT가 거절되면 한 번 새로 받아). 결과가 정해지면 그 단계, 아니면 null
+  /// 한 번 옮겨 본다(게스트 토큰이 거절되면 한 번 갱신해). 결과가 정해지면 그 단계, 아니면 null
   Future<MeetingGuestImportPhase?> _attempt() async {
     final auth = ref.read(authProvider.notifier);
     try {
       // 받은 내 참여자를 불러온 화면에 넣는다
       await ref.read(meetingBoardProvider(meetingId).future);
       for (var minted = 0; ; minted++) {
-        final token = await auth.keptGuestAccessToken(meetingId);
+        final token = await auth.keptGuestAccessToken(
+          meetingId,
+          renew: minted > 0,
+        );
         if (token == null) return await _gone();
         try {
           final mine = await ref
@@ -153,7 +156,7 @@ class MeetingGuestImport extends _$MeetingGuestImport {
   }
 }
 
-/// 이 기기에 모임 [meetingId]의 게스트 세션을 따로 두었는지('게스트로 계속하기')
+/// 이 기기에 모임 [meetingId]의 게스트 토큰을 따로 두었는지('게스트로 계속하기')
 final keptGuestSessionExistsProvider = FutureProvider.autoDispose
     .family<bool, String>(
       (ref, meetingId) async =>

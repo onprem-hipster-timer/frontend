@@ -9,8 +9,6 @@ void main() {
   group('AppRoute', () {
     test('공개 라우트는 requiresAuth가 false이다', () {
       expect(AppRoute.login.requiresAuth, false);
-      expect(AppRoute.signup.requiresAuth, false);
-      expect(AppRoute.forgotPassword.requiresAuth, false);
       expect(AppRoute.landing.requiresAuth, false);
       expect(AppRoute.loading.requiresAuth, false);
       expect(AppRoute.securityWarning.requiresAuth, false);
@@ -26,8 +24,6 @@ void main() {
 
     test('publicPaths에 공개 라우트만 포함된다', () {
       expect(AppRoute.publicPaths, contains(AppRoute.login.path));
-      expect(AppRoute.publicPaths, contains(AppRoute.signup.path));
-      expect(AppRoute.publicPaths, contains(AppRoute.forgotPassword.path));
       expect(AppRoute.publicPaths, contains(AppRoute.landing.path));
       expect(AppRoute.publicPaths, contains(AppRoute.loading.path));
       expect(AppRoute.publicPaths, contains(AppRoute.securityWarning.path));
@@ -289,7 +285,6 @@ void main() {
             '/meetings/meeting-1',
             AppRoute.todo.path,
             '/schedule/schedule-1',
-            '${AppRoute.verification.path}?flow=f&code=123456',
             AppRoute.login.path,
           ]) {
             expect(
@@ -454,52 +449,6 @@ void main() {
         );
         expect(result, isNull);
       });
-
-      test('미인증 사용자가 /signup에 있으면 리다이렉트하지 않는다', () {
-        final result = authRedirect(
-          isAuthenticated: false,
-          isAuthLoading: false,
-          matchedLocation: AppRoute.signup.path,
-        );
-        expect(result, isNull);
-      });
-
-      test('미인증 사용자가 /forgot-password에 있으면 리다이렉트하지 않는다', () {
-        final result = authRedirect(
-          isAuthenticated: false,
-          isAuthLoading: false,
-          matchedLocation: AppRoute.forgotPassword.path,
-        );
-        expect(result, isNull);
-      });
-    });
-
-    // ----------------------------------------------------------
-    // 로그인 여부와 상관없이 머무는 페이지
-    // ----------------------------------------------------------
-    group('인증 화면 (authNeutral)', () {
-      test('인증 화면과 인증 오류 화면은 공개이면서 neutral이다', () {
-        for (final route in [AppRoute.verification, AppRoute.authError]) {
-          expect(route.requiresAuth, isFalse);
-          expect(route.authNeutral, isTrue);
-          expect(AppRoute.neutralPaths, contains(route.path));
-        }
-        expect(AppRoute.neutralPaths, isNot(contains(AppRoute.login.path)));
-      });
-
-      for (final isAuthenticated in [false, true]) {
-        for (final route in [AppRoute.verification, AppRoute.authError]) {
-          test('${isAuthenticated ? '인증' : '미인증'} 사용자가 ${route.path}에 있으면 '
-              '리다이렉트하지 않는다', () {
-            final result = authRedirect(
-              isAuthenticated: isAuthenticated,
-              isAuthLoading: false,
-              matchedLocation: route.path,
-            );
-            expect(result, isNull);
-          });
-        }
-      }
     });
 
     // ----------------------------------------------------------
@@ -660,24 +609,6 @@ void main() {
           matchedLocation: AppRoute.login.path,
         );
         expect(result, AppRoute.calendar.path);
-      });
-
-      test('인증된 사용자가 /signup에 있으면 /로 리다이렉트한다', () {
-        final result = authRedirect(
-          isAuthenticated: true,
-          isAuthLoading: false,
-          matchedLocation: AppRoute.signup.path,
-        );
-        expect(result, AppRoute.calendar.path);
-      });
-
-      test('인증된 사용자도 /forgot-password에 머문다 (메일 코드로 비밀번호 변경)', () {
-        final result = authRedirect(
-          isAuthenticated: true,
-          isAuthLoading: false,
-          matchedLocation: AppRoute.forgotPassword.path,
-        );
-        expect(result, isNull);
       });
 
       test('인증된 사용자가 /에 있으면 리다이렉트하지 않는다', () {
@@ -975,12 +906,12 @@ void main() {
         expect(result, AppRoute.calendar.path);
       });
 
-      test('공개 경로(/signup)는 악의적이지 않으므로 /로 리다이렉트한다', () {
+      test('공개 경로(/landing)는 악의적이지 않으므로 /로 리다이렉트한다', () {
         final result = authRedirect(
           isAuthenticated: true,
           isAuthLoading: false,
           matchedLocation: AppRoute.login.path,
-          redirectAfterLogin: AppRoute.signup.path,
+          redirectAfterLogin: AppRoute.landing.path,
         );
         expect(result, AppRoute.calendar.path);
       });
@@ -1057,206 +988,6 @@ void main() {
             );
           }
         }
-      });
-    });
-
-    // ----------------------------------------------------------
-    // Kratos가 보내는 링크 (메일 인증) 위조 검사
-    // ----------------------------------------------------------
-    group('인증 링크 검사', () {
-      const flowId = '3f1e2d4c-5b6a-4789-9abc-def012345678';
-
-      String blocked(String path, Map<String, String> params) =>
-          '${AppRoute.securityWarning.path}?blocked='
-          '${Uri.encodeComponent(Uri(path: path, queryParameters: params).toString())}';
-
-      test('Kratos 플로우 ID(UUID)가 담긴 인증 링크는 그대로 연다', () {
-        for (final isAuthenticated in [false, true]) {
-          final result = authRedirect(
-            isAuthenticated: isAuthenticated,
-            isAuthLoading: false,
-            matchedLocation: AppRoute.verification.path,
-            queryParameters: {'flow': flowId},
-          );
-          expect(result, isNull);
-        }
-      });
-
-      test('flow 없이 연 인증 화면은 그대로 연다', () {
-        final result = authRedirect(
-          isAuthenticated: false,
-          isAuthLoading: false,
-          matchedLocation: AppRoute.verification.path,
-        );
-        expect(result, isNull);
-      });
-
-      test('flow가 플로우 ID 모양이 아니면 보안 경고로 보낸다', () {
-        for (final flow in [
-          'abc',
-          '../../self-service/settings',
-          '<script>alert(1)</script>',
-          '$flowId/extra',
-          'https://evil.example',
-        ]) {
-          final params = {'flow': flow};
-          final result = authRedirect(
-            isAuthenticated: false,
-            isAuthLoading: false,
-            matchedLocation: AppRoute.verification.path,
-            queryParameters: params,
-          );
-          expect(
-            result,
-            blocked(AppRoute.verification.path, params),
-            reason: flow,
-          );
-        }
-      });
-
-      test('인증 메일 링크(flow와 6자리 code)는 그대로 연다', () {
-        for (final isAuthenticated in [false, true]) {
-          final result = authRedirect(
-            isAuthenticated: isAuthenticated,
-            isAuthLoading: false,
-            matchedLocation: AppRoute.verification.path,
-            queryParameters: {'flow': flowId, 'code': '012345'},
-          );
-          expect(result, isNull);
-        }
-      });
-
-      test('인증 화면의 code가 6자리 숫자가 아니면 보안 경고로 보낸다', () {
-        for (final code in [
-          '',
-          '12345',
-          '1234567',
-          '12345a',
-          ' 123456',
-          '１２３４５６',
-          '<script>x</script>',
-        ]) {
-          final params = {'flow': flowId, 'code': code};
-          final result = authRedirect(
-            isAuthenticated: false,
-            isAuthLoading: false,
-            matchedLocation: AppRoute.verification.path,
-            queryParameters: params,
-          );
-          expect(
-            result,
-            blocked(AppRoute.verification.path, params),
-            reason: code,
-          );
-        }
-      });
-
-      test('인증 화면에 flow 없이 code만 오면 보안 경고로 보낸다', () {
-        final params = {'code': '123456'};
-        final result = authRedirect(
-          isAuthenticated: false,
-          isAuthLoading: false,
-          matchedLocation: AppRoute.verification.path,
-          queryParameters: params,
-        );
-        expect(result, blocked(AppRoute.verification.path, params));
-      });
-
-      test('로그인한 사용자도 위조된 인증 링크면 보안 경고로 보낸다', () {
-        final params = {'flow': 'not-a-flow'};
-        final result = authRedirect(
-          isAuthenticated: true,
-          isAuthLoading: false,
-          matchedLocation: AppRoute.verification.path,
-          queryParameters: params,
-        );
-        expect(result, blocked(AppRoute.verification.path, params));
-      });
-
-      const googleCode = 'Zx81QwErTyUiOp0987654321AsDfGhJkLmNbVcXz';
-
-      test('Google 로그인에서 돌아온 code는 그대로 로그인 화면을 연다', () {
-        final result = authRedirect(
-          isAuthenticated: false,
-          isAuthLoading: false,
-          matchedLocation: AppRoute.login.path,
-          queryParameters: {'code': googleCode},
-        );
-        expect(result, isNull);
-      });
-
-      test('code가 Kratos 코드 모양이 아니면 보안 경고로 보낸다', () {
-        for (final code in [
-          'short',
-          'has space in it 12345',
-          '<script>x</script>',
-        ]) {
-          final params = {'code': code};
-          final result = authRedirect(
-            isAuthenticated: false,
-            isAuthLoading: false,
-            matchedLocation: AppRoute.login.path,
-            queryParameters: params,
-          );
-          expect(result, blocked(AppRoute.login.path, params), reason: code);
-        }
-      });
-
-      test('Google 로그인을 마치면 redirect 검사를 거쳐 원래 화면으로 간다', () {
-        final result = authRedirect(
-          isAuthenticated: true,
-          isAuthLoading: false,
-          matchedLocation: AppRoute.login.path,
-          redirectAfterLogin: '/todo',
-          queryParameters: {'redirect': '/todo', 'code': googleCode},
-        );
-        expect(result, '/todo');
-      });
-
-      test('Google 로그인 뒤 redirect가 외부 주소면 보안 경고로 보낸다', () {
-        final result = authRedirect(
-          isAuthenticated: true,
-          isAuthLoading: false,
-          matchedLocation: AppRoute.login.path,
-          redirectAfterLogin: '//evil.example',
-          queryParameters: {'redirect': '//evil.example', 'code': googleCode},
-        );
-        expect(
-          result,
-          '${AppRoute.securityWarning.path}?blocked=${Uri.encodeComponent('//evil.example')}',
-        );
-      });
-
-      test('기존 계정 연결 링크(/login?flow=)는 플로우 ID 모양일 때만 연다', () {
-        expect(
-          authRedirect(
-            isAuthenticated: false,
-            isAuthLoading: false,
-            matchedLocation: AppRoute.login.path,
-            queryParameters: {'flow': flowId, 'no_org_ui': 'true'},
-          ),
-          isNull,
-        );
-        final params = {'flow': '../settings'};
-        expect(
-          authRedirect(
-            isAuthenticated: false,
-            isAuthLoading: false,
-            matchedLocation: AppRoute.login.path,
-            queryParameters: params,
-          ),
-          blocked(AppRoute.login.path, params),
-        );
-      });
-
-      test('다른 화면의 flow 값은 검사하지 않는다', () {
-        final result = authRedirect(
-          isAuthenticated: false,
-          isAuthLoading: false,
-          matchedLocation: AppRoute.signup.path,
-          queryParameters: {'flow': 'anything'},
-        );
-        expect(result, isNull);
       });
     });
 
@@ -1492,13 +1223,9 @@ void main() {
         expect(guest(AppRoute.calendar.path), AppRoute.guestSession.path);
       });
 
-      test('게스트도 회원으로 로그인하는 화면과 인증 화면에는 머문다', () {
+      test('게스트도 회원으로 로그인하는 화면과 보안 경고에는 머문다', () {
         for (final route in [
           AppRoute.login,
-          AppRoute.signup,
-          AppRoute.forgotPassword,
-          AppRoute.verification,
-          AppRoute.authError,
           AppRoute.securityWarning,
           AppRoute.guestSession,
         ]) {
@@ -1540,15 +1267,6 @@ void main() {
         );
         expect(resumed, AppRoute.todo.path);
         expect(guest(resumed!), notice(AppRoute.todo.path));
-      });
-
-      test('위조된 인증 링크는 게스트도 보안 경고로 보낸다', () {
-        final params = {'flow': 'not-a-flow'};
-        expect(
-          guest(AppRoute.verification.path, query: params),
-          '${AppRoute.securityWarning.path}?blocked='
-          '${Uri.encodeComponent(Uri(path: AppRoute.verification.path, queryParameters: params).toString())}',
-        );
       });
 
       test('게스트가 회원으로 로그인하면 안내가 기억한 곳으로 간다', () {

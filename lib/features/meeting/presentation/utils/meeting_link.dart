@@ -62,14 +62,18 @@ void openMeetingEdit(BuildContext context, String meetingId) =>
       pathParameters: {'meetingId': meetingId},
     );
 
-/// 로그인 화면으로 간다. 로그인하면 모임 [meetingId] 화면으로 돌아온다
-void goToLoginForMeeting(BuildContext context, String meetingId) =>
-    context.goNamed(
-      AppRoute.login.name,
-      queryParameters: {
-        'redirect': context.namedLocation(
-          AppRoute.meeting.name,
-          pathParameters: {'meetingId': meetingId},
-        ),
-      },
-    );
+/// 로그인으로 간다. 로그인하면 모임 [meetingId] 화면으로 돌아온다. [guest]면 그 모임의 게스트로 들어가는 로그인이다
+void goToLoginForMeeting(
+  BuildContext context,
+  String meetingId, {
+  bool guest = false,
+}) => context.goNamed(
+  AppRoute.login.name,
+  queryParameters: {
+    'redirect': context.namedLocation(
+      AppRoute.meeting.name,
+      pathParameters: {'meetingId': meetingId},
+    ),
+    if (guest) 'guest_meeting': meetingId,
+  },
+);

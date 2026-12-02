@@ -27,7 +27,7 @@ final trialTestNow = DateTime(2026, 11, 25, 10);
 final trialTestExamDay = DateTime(2026, 12, 2);
 final trialTestDinnerDay = DateTime(2026, 12, 5);
 
-const signupScreen = '회원가입 화면';
+const loginScreen = '로그인 화면';
 const meetingsScreen = '모임 만들기 화면';
 
 /// 앱이 쓰는 휴대폰 크기와 넓은 크기
@@ -59,9 +59,9 @@ Widget trialApp({
           builder: (context, state) => TrialPage(now: () => trialTestNow),
         ),
         GoRoute(
-          path: AppRoute.signup.path,
-          name: AppRoute.signup.name,
-          builder: (context, state) => const Text(signupScreen),
+          path: AppRoute.login.path,
+          name: AppRoute.login.name,
+          builder: (context, state) => const Text(loginScreen),
         ),
         GoRoute(
           path: AppRoute.meetings.path,

@@ -35,14 +35,14 @@ void main() {
     expect(titles.last, trialDocumentTitle);
   });
 
-  testWidgets('체험하기에서 건너뛰기를 눌러 회원가입으로 가면 탭 제목이 앱 이름으로 돌아온다', (tester) async {
+  testWidgets('체험하기에서 건너뛰기를 눌러 로그인으로 가면 탭 제목이 앱 이름으로 돌아온다', (tester) async {
     final titles = recordTitles(tester);
     await openTrial(tester);
 
     await tester.tap(find.text(trialSkip));
     await tester.pumpAndSettle();
 
-    expect(find.text(signupScreen), findsOneWidget);
+    expect(find.text(loginScreen), findsOneWidget);
     expect(titles.last, AppConfig.appName);
   });
 

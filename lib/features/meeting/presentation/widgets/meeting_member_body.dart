@@ -1,7 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:momeet/app_route.dart';
 import 'package:momeet/core/auth/guest_user.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/core/turnstile/turnstile.dart';
@@ -35,7 +33,7 @@ import 'package:momeet/shared/ui/ui.dart';
 /// 없는 모임은 없는 모임과 같다.
 ///
 /// [guest]면 게스트 이름과 로그아웃을 보이고, 달력이 없어 카드에 '내 달력에 넣기'가 없다. '편집'은
-/// 게스트의 이름 바꾸기와 게스트 계정 지우기([showMeetingGuestSheet])다. 불러오지
+/// 게스트 계정 지우기([showMeetingGuestSheet])다. 불러오지
 /// 못하면 [MeetingGuestProblem]이 까닭(약관 동의, 게스트를 받지 않음, 지워진 게스트)에 맞게 보인다.
 ///
 /// 추천 시간 카드에 마우스를 올리거나 누르면 격자의 그 칸을 강조한다([MeetingRunHighlight]).
@@ -122,7 +120,7 @@ class _MeetingMemberBodyState extends ConsumerState<MeetingMemberBody> {
   }
 }
 
-/// '일정 참여자'. 회원은 이 모임의 이름을, 게스트는 확인 위젯이 있을 때 게스트 이름을 바꾼다
+/// '일정 참여자'. 회원은 이 모임의 이름을 바꾸고, 게스트는 확인 위젯이 있을 때 게스트 계정을 지운다
 class _Participants extends ConsumerWidget {
   const _Participants({
     required this.board,
@@ -139,16 +137,11 @@ class _Participants extends ConsumerWidget {
     final guest = this.guest;
     return MeetingParticipantsPanel(
       board: board,
-      // 게스트의 이름 바꾸기·지우기는 확인 위젯이 있어야 한다
+      // 게스트 계정 지우기는 확인 위젯이 있어야 한다
       onRename: guest != null
           ? ref.watch(turnstileFactoryProvider) == null
                 ? null
-                : () => showMeetingGuestSheet(
-                    context,
-                    ref,
-                    meetingId: meetingId,
-                    guest: guest,
-                  )
+                : () => showMeetingGuestSheet(context, ref)
           : () => showMeetingNameSheet(
               context,
               meetingId: meetingId,
@@ -223,11 +216,8 @@ class _Account extends ConsumerWidget {
     }
   }
 
-  /// '안전한 정규 유저로 바꾸기': 무엇이 바뀌는지 묻고, 고르면 이 모임으로 돌아오는 로그인으로 간 뒤 게스트 세션을
-  /// 끝내지 않고 따로 둔다(돌아오면 게스트 시간을 옮긴다).
-  ///
-  /// 게스트에서 벗어나면 계정이 바뀌어 라우터를 새로 만들고, 새 라우터는 브라우저 주소에서 시작한다. 그래서
-  /// 로그인 화면으로 먼저 가 주소에 남긴 뒤에 따로 둔다
+  /// '안전한 정규 유저로 바꾸기': 무엇이 바뀌는지 묻고, 고르면 게스트 토큰을 폐기하지 않고 따로 둔 뒤 이 모임으로
+  /// 돌아오는 로그인으로 간다(돌아오면 게스트 시간을 옮긴다)
   Future<void> _upgrade(
     BuildContext context,
     WidgetRef ref,
@@ -236,16 +226,10 @@ class _Account extends ConsumerWidget {
     final meetingId = guest.meetingId;
     if (meetingId == null) return;
     final wide = !MeetingLayout.narrow(MediaQuery.sizeOf(context).width);
-    final router = GoRouter.of(context);
     final auth = ref.read(authProvider.notifier);
-    final back = router.namedLocation(
-      AppRoute.meeting.name,
-      pathParameters: {'meetingId': meetingId},
-    );
     if (!await askGuestUpgrade(context, wide: wide)) return;
-    router.goNamed(AppRoute.login.name, queryParameters: {'redirect': back});
-    await WidgetsBinding.instance.endOfFrame;
-    await auth.keepGuestForImport();
+    if (!await auth.keepGuestForImport() || !context.mounted) return;
+    goToLoginForMeeting(context, meetingId);
   }
 
   @override

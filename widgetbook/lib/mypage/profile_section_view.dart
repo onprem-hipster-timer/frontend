@@ -26,9 +26,7 @@ Widget profileSectionView(BuildContext context) {
     initialValue: 'haneul.kim@example.com',
   );
   final AsyncValue<UserProfile?> profile = switch (load) {
-    _Load.done => AsyncData(
-      UserProfile(email: email, createdAt: DateTime(2025, 3, 2)),
-    ),
+    _Load.done => AsyncData(UserProfile(email: email)),
     _Load.signedOut => const AsyncData(null),
     _Load.loading => const AsyncLoading(),
     _Load.failed => AsyncError(Exception('불러오기 실패'), StackTrace.empty),

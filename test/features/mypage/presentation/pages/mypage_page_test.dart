@@ -1,33 +1,26 @@
-import 'package:dio/dio.dart';
 import 'package:momeet/core/providers/retry_policy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:momeet/app_route.dart';
 import 'package:momeet/features/mypage/mypage.dart';
 import 'package:momeet/shared/widgets/error_banner.dart';
 
-import '../../../../helpers/kratos_mocks.dart';
+import '../../../../helpers/auth_harness.dart';
 
 // ============================================================
 // 테스트 헬퍼
 // ============================================================
 
-Widget buildMyPage(KratosTestHarness harness) {
+Widget buildMyPage(AuthTestHarness harness) {
   return ProviderScope(
     retry: appRetry,
     overrides: harness.overrides,
     child: const MaterialApp(home: MyPage()),
   );
 }
-
-final _networkError = DioException(
-  requestOptions: RequestOptions(path: '/self-service/logout/api'),
-  type: DioExceptionType.connectionError,
-);
 
 Future<void> scrollToLogoutButton(WidgetTester tester) async {
   await tester.scrollUntilVisible(
@@ -49,15 +42,14 @@ Future<void> scrollToTop(WidgetTester tester) async {
 }
 
 void main() {
-  late KratosTestHarness harness;
+  late AuthTestHarness harness;
 
   setUpAll(() async {
-    registerKratosFallbacks();
     await initializeDateFormatting('ko');
   });
 
   setUp(() async {
-    harness = await KratosTestHarness.create();
+    harness = await AuthTestHarness.create();
   });
 
   // ============================================================
@@ -85,15 +77,8 @@ void main() {
       expect(find.byIcon(Icons.person), findsOneWidget);
     });
 
-    testWidgets('가입일이 표시된다', (tester) async {
-      await tester.pumpWidget(buildMyPage(harness));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('가입일:'), findsOneWidget);
-    });
-
     testWidgets('세션이 없으면 사용자 정보 없음이 표시된다', (tester) async {
-      harness = await KratosTestHarness.create(authenticated: false);
+      harness = await AuthTestHarness.create(authenticated: false);
 
       await tester.pumpWidget(buildMyPage(harness));
       await tester.pumpAndSettle();
@@ -147,20 +132,6 @@ void main() {
       expect(find.byIcon(Icons.language), findsOneWidget);
     });
 
-    testWidgets('비밀번호 변경 항목이 표시된다', (tester) async {
-      await tester.pumpWidget(buildMyPage(harness));
-      await tester.pumpAndSettle();
-
-      await tester.scrollUntilVisible(
-        find.text('비밀번호 변경'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-
-      expect(find.text('비밀번호 변경'), findsOneWidget);
-      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
-    });
-
     testWidgets('로그아웃 항목이 표시된다', (tester) async {
       await tester.pumpWidget(buildMyPage(harness));
       await tester.pumpAndSettle();
@@ -197,7 +168,7 @@ void main() {
       await tester.tap(find.text('취소'));
       await tester.pumpAndSettle();
 
-      verifyNever(() => harness.kratos.logout(any()));
+      expect(harness.server.revoked, isEmpty);
     });
 
     testWidgets('확인 다이얼로그 바깥을 탭하면 로그아웃되지 않는다', (tester) async {
@@ -214,12 +185,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('정말 로그아웃하시겠습니까?'), findsNothing);
-      verifyNever(() => harness.kratos.logout(any()));
+      expect(harness.server.revoked, isEmpty);
     });
 
     testWidgets('확인 다이얼로그에서 확인하면 signOut이 호출된다', (tester) async {
-      when(() => harness.kratos.logout(any())).thenAnswer((_) async {});
-
       await tester.pumpWidget(buildMyPage(harness));
       await tester.pumpAndSettle();
       await scrollToLogoutButton(tester);
@@ -230,14 +199,10 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, '로그아웃').last);
       await tester.pumpAndSettle();
 
-      verify(
-        () => harness.kratos.logout(KratosTestHarness.sessionToken),
-      ).called(1);
+      expect(harness.server.revoked, ['rt-0']);
     });
 
     testWidgets('signOut 성공 시 미인증 상태로 전환된다', (tester) async {
-      when(() => harness.kratos.logout(any())).thenAnswer((_) async {});
-
       await tester.pumpWidget(buildMyPage(harness));
       await tester.pumpAndSettle();
 
@@ -251,83 +216,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('user@example.com'), findsNothing);
-    });
-
-    testWidgets('signOut 실패 시 에러 배너가 표시된다', (tester) async {
-      when(() => harness.kratos.logout(any())).thenThrow(_networkError);
-
-      await tester.pumpWidget(buildMyPage(harness));
-      await tester.pumpAndSettle();
-      await scrollToLogoutButton(tester);
-
-      await tester.tap(find.text('로그아웃'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.widgetWithText(FilledButton, '로그아웃').last);
-      await tester.pumpAndSettle();
-
-      await scrollToTop(tester);
-
-      expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
-    });
-
-    testWidgets('에러 배너의 X 버튼을 누르면 에러가 사라진다', (tester) async {
-      when(() => harness.kratos.logout(any())).thenThrow(_networkError);
-
-      await tester.pumpWidget(buildMyPage(harness));
-      await tester.pumpAndSettle();
-      await scrollToLogoutButton(tester);
-
-      await tester.tap(find.text('로그아웃'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.widgetWithText(FilledButton, '로그아웃').last);
-      await tester.pumpAndSettle();
-
-      await scrollToTop(tester);
-
-      expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
-
-      final closeButton = find.descendant(
-        of: find.byType(ErrorBanner),
-        matching: find.byIcon(Icons.close_rounded),
-      );
-      expect(closeButton, findsOneWidget);
-
-      final banner = tester.widget<ErrorBanner>(find.byType(ErrorBanner));
-      banner.onDismiss?.call();
-      await tester.pumpAndSettle();
-
-      expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
-    });
-
-    testWidgets('signOut 실패 후 재시도하면 signOut이 다시 호출된다', (tester) async {
-      var callCount = 0;
-      when(() => harness.kratos.logout(any())).thenAnswer((_) async {
-        callCount++;
-        if (callCount == 1) throw _networkError;
-      });
-
-      await tester.pumpWidget(buildMyPage(harness));
-      await tester.pumpAndSettle();
-      await scrollToLogoutButton(tester);
-
-      await tester.tap(find.text('로그아웃'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, '로그아웃').last);
-      await tester.pumpAndSettle();
-
-      await scrollToTop(tester);
-
-      expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
-
-      await scrollToLogoutButton(tester);
-      await tester.tap(find.text('로그아웃'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, '로그아웃').last);
-      await tester.pumpAndSettle();
-
-      verify(() => harness.kratos.logout(any())).called(2);
     });
   });
 

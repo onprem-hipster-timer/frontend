@@ -113,12 +113,10 @@ void main() {
   // UserProfile
   // ============================================================
   group('UserProfile', () {
-    test('email과 createdAt을 올바르게 저장한다', () {
-      final date = DateTime(2024, 1, 15);
-      final profile = UserProfile(email: 'test@test.com', createdAt: date);
+    test('email을 올바르게 저장한다', () {
+      const profile = UserProfile(email: 'test@test.com');
 
       expect(profile.email, 'test@test.com');
-      expect(profile.createdAt, date);
     });
   });
 }

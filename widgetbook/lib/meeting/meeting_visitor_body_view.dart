@@ -12,9 +12,8 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 import '../sample_provider_scope.dart';
 import 'samples_grid.dart';
-import 'samples_guest_form.dart';
+import 'samples_login.dart';
 import 'samples_meeting_a.dart';
-import 'samples_turnstile.dart';
 
 /// 화면 폭 노브의 선택지. null은 미리보기 기기 폭 그대로다
 const _widths = <String, double?>{'기기 폭 그대로': null, '1024 (넓은 배치)': 1024};
@@ -59,11 +58,8 @@ Widget meetingVisitorBodyView(BuildContext context) {
   final guests = knobs.boolean(
     label: '게스트 받기',
     initialValue: true,
-    description: "게스트를 받는 모임이면 '로그인' 옆에 'Guest'를 두고, 누르면 그 자리에서 게스트 폼을 연다",
-  );
-  final turnstile = turnstileKnob(
-    context,
-    description: '게스트 폼의 사람 확인 상자(Cloudflare Turnstile) 상태',
+    description:
+        "게스트를 받는 모임이면 '로그인' 옆에 'Guest'를 두고, 누르면 그 모임의 게스트로 들어가는 로그인 화면(웹 페이지)으로 간다",
   );
   final kept = knobs.boolean(
     label: '따로 둔 게스트',
@@ -81,8 +77,7 @@ Widget meetingVisitorBodyView(BuildContext context) {
   };
   // 칠하려 하면 넓은 화면은 로그인 상자가 떨고, 좁은 화면은 '내 시간 입력하기' 시트가 올라온다
   return SampleProviderScope(
-    key: ValueKey((guests, turnstile)),
-    overrides: guestEntryOverrides,
+    overrides: meetingLoginOverrides,
     child: Scaffold(
       body: MeetingWidthFrame(
         width: _widths[width],
@@ -93,7 +88,6 @@ Widget meetingVisitorBodyView(BuildContext context) {
             keptGuestNotice: kept
                 ? MeetingKeptGuestNoticeView(busy: false, onContinue: () {})
                 : const SizedBox.shrink(),
-            guestForm: SampleGuestForm(turnstile: turnstile),
             link: (title) => MeetingLinkPanelView(
               meetingId: meeting.id,
               owner: false,
@@ -101,6 +95,7 @@ Widget meetingVisitorBodyView(BuildContext context) {
               onShare: () {},
             ),
             onLogin: () {},
+            onGuest: () {},
             onNudged: () {},
             onRequest: () => _showRequest(context, guests: guests),
             onRetry: () {},
@@ -137,29 +132,10 @@ MeetingHeadcount _headcount(MeetingRead meeting, GridAnswers answers) {
 
 /// 좁은 화면에서 칠하려 하면 올라오는 '내 시간 입력하기' 시트
 void _showRequest(BuildContext context, {required bool guests}) =>
-    showAppSheet<void>(context, builder: (context) => _Request(guests: guests));
-
-/// 'Guest'로 폼을 열고 '뒤로'로 돌아가도록 펼침 상태를 여기서 가진다
-class _Request extends StatefulWidget {
-  const _Request({required this.guests});
-
-  final bool guests;
-
-  @override
-  State<_Request> createState() => _RequestState();
-}
-
-class _RequestState extends State<_Request> {
-  var _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final guests = widget.guests;
-    return MeetingLoginRequestView(
-      guestForm: guests && _open ? const SampleGuestForm() : null,
-      onBack: () => setState(() => _open = false),
-      onLogin: () => Navigator.of(context).pop(),
-      onGuest: guests ? () => setState(() => _open = true) : null,
+    showAppSheet<void>(
+      context,
+      builder: (context) => MeetingLoginRequestView(
+        onLogin: () => Navigator.of(context).pop(),
+        onGuest: guests ? () => Navigator.of(context).pop() : null,
+      ),
     );
-  }
-}
