@@ -558,6 +558,25 @@ const testConsentVersion = '2026-11-01';
 /// 탈퇴 테스트에서 신청한 시각. 파기는 3일 뒤다.
 final testDeletionRequestedAt = DateTime.utc(2026, 11, 11, 3);
 
+/// 예고한 다음 약관. 시행 시각은 한국 시간 6월 1일 0시이고, 아직 확인하지 않았다.
+ConsentNoticeRead makeConsentNotice({
+  String version = '2099-06-01',
+  DateTime? effectiveAt,
+  String? url = 'https://mo.momeet.date/terms-next',
+  bool requiresReconsent = false,
+  String? message,
+  bool inEffect = false,
+  DateTime? seenAt,
+}) => ConsentNoticeRead(
+  version: version,
+  effectiveAt: effectiveAt ?? DateTime(2099, 6, 1).toUtc(),
+  url: url,
+  requiresReconsent: requiresReconsent,
+  message: message,
+  inEffect: inEffect,
+  seenAt: seenAt,
+);
+
 /// 메모리에 내 프로필을 들고 있는 [UsersClient]. 받은 동의·탈퇴 요청을 기록한다.
 ///
 /// 동의하면 [profile]의 `consentRequired`가 false가 된다. 탈퇴를 신청하면
@@ -597,6 +616,12 @@ class FakeUsersClient extends Fake implements UsersClient {
 
   /// 설정하면 동의 요청이 이것이 끝날 때까지 기다린다.
   Future<void>? consentGate;
+
+  /// 약관 예고를 확인했다고 보낸 버전들
+  final noticeSeen = <String>[];
+
+  /// 설정하면 약관 예고 확인이 이 오류로 실패한다.
+  Object? noticeError;
 
   /// 탈퇴 신청(POST) 횟수
   int deletionRequests = 0;
@@ -644,6 +669,20 @@ class FakeUsersClient extends Fake implements UsersClient {
       analyticsConsent: analytics,
     );
     return profile;
+  }
+
+  @override
+  Future<void> putMyConsentNoticeV1UsersMeConsentNoticePut({
+    required ConsentNoticeSeenCreate body,
+    RequestOptions? options,
+  }) async {
+    noticeSeen.add(body.version);
+    if (noticeError != null) throw noticeError!;
+    profile = profile.copyWith(
+      consentNotice: profile.consentNotice?.copyWith(
+        seenAt: DateTime.utc(2099, 1, 1),
+      ),
+    );
   }
 
   @override
