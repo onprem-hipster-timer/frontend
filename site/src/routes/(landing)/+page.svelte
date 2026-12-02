@@ -1,6 +1,8 @@
 <script lang="ts">
   import { jsonLdScript } from '#lib/landing/json-ld.js';
+  import CardSection from '#lib/components/CardSection.svelte';
   import ConsentBanner from '#lib/components/ConsentBanner.svelte';
+  import FeatureCard from '#lib/components/FeatureCard.svelte';
   import HowItWorks from '#lib/components/HowItWorks.svelte';
   import LoadingScreen from '#lib/components/LoadingScreen.svelte';
   import PageHero from '#lib/components/PageHero.svelte';
@@ -116,16 +118,18 @@
     {/snippet}
   </PageHero>
 
-  <section class="bento" id="features">
-    <p class="bento-label">Features</p>
-    <h2 class="bento-title">각각 따로 쓰던 도구,<br />이제 하나로.</h2>
+  <CardSection label="Features" id="features">
+    {#snippet title()}각각 따로 쓰던 도구,<br />이제 하나로.{/snippet}
     <div class="bento-grid">
-      <div class="bento-card">
-        <div class="bento-card-icon cal">
-          <img src="/landing/svg/icon-calendar.svg" alt="" width="24" height="24" />
-        </div>
-        <h3>캘린더</h3>
-        <p>월간, 주간 뷰를 자유롭게. 일정 추가는 탭 한 번이면 충분합니다.</p>
+      <FeatureCard
+        title="캘린더"
+        text="월간, 주간 뷰를 자유롭게. 일정 추가는 탭 한 번이면 충분합니다."
+      >
+        {#snippet media()}
+          <div class="bento-card-icon cal">
+            <img src="/landing/svg/icon-calendar.svg" alt="" width="24" height="24" />
+          </div>
+        {/snippet}
         <figure class="bento-preview">
           <picture>
             <source
@@ -148,13 +152,13 @@
           <figcaption>시험과 약속이 한 달력에 있어 겹치는 날을 미리 압니다.</figcaption>
         </figure>
         <p><a href="/demo">체험하기 →</a></p>
-      </div>
-      <div class="bento-card">
-        <div class="bento-card-icon todo">
-          <img src="/landing/svg/icon-todo.svg" alt="" width="24" height="24" />
-        </div>
-        <h3>투두리스트</h3>
-        <p>태그로 분류해서 놓치는 일 없이.</p>
+      </FeatureCard>
+      <FeatureCard title="투두리스트" text="태그로 분류해서 놓치는 일 없이.">
+        {#snippet media()}
+          <div class="bento-card-icon todo">
+            <img src="/landing/svg/icon-todo.svg" alt="" width="24" height="24" />
+          </div>
+        {/snippet}
         <figure class="bento-preview">
           <picture>
             <source
@@ -177,18 +181,17 @@
           <figcaption>얼마나 준비했는지 세지 않아도 압니다.</figcaption>
         </figure>
         <p><a href="/demo">체험하기 →</a></p>
-      </div>
-      <div class="bento-card wide">
-        <div class="bento-card-text">
+      </FeatureCard>
+      <FeatureCard
+        title="집중 타이머"
+        text="할 일 옆 재생 버튼으로 바로 시작하고, 얼마나 했는지 기록으로 남깁니다. 다른 기기에서도 실시간으로 같이 흐르고, 곧 친구에게도 보여 줄 수 있습니다."
+        wide
+      >
+        {#snippet media()}
           <div class="bento-card-icon tmr">
             <img src="/landing/svg/icon-timer.svg" alt="" width="24" height="24" />
           </div>
-          <h3>집중 타이머</h3>
-          <p>
-            할 일 옆 재생 버튼으로 바로 시작하고, 얼마나 했는지 기록으로 남깁니다. 다른 기기에서도
-            실시간으로 같이 흐르고, 곧 친구에게도 보여 줄 수 있습니다.
-          </p>
-        </div>
+        {/snippet}
         <figure class="bento-preview">
           <picture>
             <source
@@ -214,9 +217,9 @@
           <p><a href="/timer">타이머 알아보기 →</a></p>
           <p><a href="/demo">체험하기 →</a></p>
         </div>
-      </div>
+      </FeatureCard>
     </div>
-  </section>
+  </CardSection>
 
   <HowItWorks
     title="3분이면 오늘 하루가 정리됩니다"

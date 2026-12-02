@@ -34,12 +34,6 @@ body.meet-page {
   word-break: keep-all;
 }
 
-.meet-modes {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1rem;
-}
-
 .meet-mode-art {
   display: block;
   margin-bottom: 1.25rem;
@@ -84,10 +78,4 @@ body.meet-page {
 .faq-item dd {
   margin: 0;
   color: var(--ink-light);
-}
-
-@media (max-width: 640px) {
-  .meet-modes {
-    grid-template-columns: 1fr;
-  }
 }

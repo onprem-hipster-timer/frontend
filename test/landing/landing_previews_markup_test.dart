@@ -75,12 +75,12 @@ void main() {
   });
 
   test('기능 소개의 카드마다 체험하기 링크가 있다', () {
-    final start = html.indexOf('<section class="bento"');
-    final section = html.substring(start, html.indexOf('</section>', start));
-    final cards = section
-        .split(RegExp(r'<div class="bento-card(?: wide)?">'))
-        .skip(1)
-        .toList();
+    final start = html.indexOf('<CardSection label="Features"');
+    final section = html.substring(
+      start,
+      html.indexOf('</CardSection>', start),
+    );
+    final cards = section.split(RegExp(r'<FeatureCard\b')).skip(1).toList();
     expect(cards, hasLength(3));
     for (final card in cards) {
       expect(card, contains('href="/demo"'));

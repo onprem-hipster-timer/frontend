@@ -1,6 +1,8 @@
 <script lang="ts">
   import { jsonLdScript } from '#lib/landing/json-ld.js';
+  import CardSection from '#lib/components/CardSection.svelte';
   import ConsentBanner from '#lib/components/ConsentBanner.svelte';
+  import FeatureCard from '#lib/components/FeatureCard.svelte';
   import HowItWorks from '#lib/components/HowItWorks.svelte';
   import PageHero from '#lib/components/PageHero.svelte';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
@@ -182,88 +184,105 @@
     ]}
   />
 
-  <section class="bento">
-    <p class="bento-label">Modes</p>
-    <h2 class="bento-title">모임에 맞게 세 가지로 받습니다</h2>
-    <div class="meet-modes">
-      <article class="bento-card visible">
-        <svg class="meet-mode-art" viewBox="0 0 120 64" width="120" height="64" aria-hidden="true">
-          <g fill="#2563eb">
-            <rect x="4" y="4" width="34" height="10" rx="2" opacity="0.15" />
-            <rect x="4" y="16" width="34" height="10" rx="2" />
-            <rect x="4" y="28" width="34" height="10" rx="2" />
-            <rect x="4" y="40" width="34" height="10" rx="2" opacity="0.15" />
-            <rect x="4" y="52" width="34" height="10" rx="2" opacity="0.15" />
-            <rect x="43" y="4" width="34" height="10" rx="2" opacity="0.15" />
-            <rect x="43" y="16" width="34" height="10" rx="2" opacity="0.55" />
-            <rect x="43" y="28" width="34" height="10" rx="2" />
-            <rect x="43" y="40" width="34" height="10" rx="2" />
-            <rect x="43" y="52" width="34" height="10" rx="2" opacity="0.15" />
-            <rect x="82" y="4" width="34" height="10" rx="2" opacity="0.55" />
-            <rect x="82" y="16" width="34" height="10" rx="2" opacity="0.15" />
-            <rect x="82" y="28" width="34" height="10" rx="2" />
-            <rect x="82" y="40" width="34" height="10" rx="2" opacity="0.55" />
-            <rect x="82" y="52" width="34" height="10" rx="2" opacity="0.15" />
-          </g>
-        </svg>
-        <h3>시간별</h3>
-        <p>5일 이내의 날짜에서 몇 시에 되는지 맞춥니다.</p>
-      </article>
-      <article class="bento-card visible">
-        <svg class="meet-mode-art" viewBox="0 0 120 64" width="120" height="64" aria-hidden="true">
-          <g fill="#2563eb">
-            <rect x="2" y="4" width="14" height="14" rx="3" opacity="0.15" />
-            <rect x="19" y="4" width="14" height="14" rx="3" />
-            <rect x="36" y="4" width="14" height="14" rx="3" opacity="0.15" />
-            <rect x="53" y="4" width="14" height="14" rx="3" opacity="0.55" />
-            <rect x="70" y="4" width="14" height="14" rx="3" opacity="0.15" />
-            <rect x="87" y="4" width="14" height="14" rx="3" />
-            <rect x="104" y="4" width="14" height="14" rx="3" />
-            <rect x="2" y="25" width="14" height="14" rx="3" />
-            <rect x="19" y="25" width="14" height="14" rx="3" opacity="0.15" />
-            <rect x="36" y="25" width="14" height="14" rx="3" opacity="0.55" />
-            <rect x="53" y="25" width="14" height="14" rx="3" opacity="0.15" />
-            <rect x="70" y="25" width="14" height="14" rx="3" opacity="0.15" />
-            <rect x="87" y="25" width="14" height="14" rx="3" opacity="0.55" />
-            <rect x="104" y="25" width="14" height="14" rx="3" />
-            <rect x="2" y="46" width="14" height="14" rx="3" opacity="0.55" />
-            <rect x="19" y="46" width="14" height="14" rx="3" opacity="0.15" />
-            <rect x="36" y="46" width="14" height="14" rx="3" opacity="0.15" />
-            <rect x="53" y="46" width="14" height="14" rx="3" />
-            <rect x="70" y="46" width="14" height="14" rx="3" opacity="0.15" />
-            <rect x="87" y="46" width="14" height="14" rx="3" opacity="0.15" />
-            <rect x="104" y="46" width="14" height="14" rx="3" opacity="0.55" />
-          </g>
-        </svg>
-        <h3>날짜별</h3>
-        <p>시간은 빼고 어느 날이 되는지만 맞춥니다.</p>
-      </article>
-      <article class="bento-card visible">
-        <svg class="meet-mode-art" viewBox="0 0 120 64" width="120" height="64" aria-hidden="true">
-          <g fill="#2563eb">
-            <rect x="2" y="22" width="14" height="22" rx="3" opacity="0.15" />
-            <rect x="19" y="22" width="14" height="22" rx="3" opacity="0.55" />
-            <rect x="36" y="22" width="14" height="22" rx="3" />
-            <rect x="53" y="22" width="14" height="22" rx="3" opacity="0.15" />
-            <rect x="70" y="22" width="14" height="22" rx="3" />
-            <rect x="87" y="22" width="14" height="22" rx="3" opacity="0.55" />
-            <rect x="104" y="22" width="14" height="22" rx="3" opacity="0.15" />
-          </g>
-          <g fill="#777" font-size="11" font-family="inherit" text-anchor="middle">
-            <text x="9" y="15">월</text>
-            <text x="26" y="15">화</text>
-            <text x="43" y="15">수</text>
-            <text x="60" y="15">목</text>
-            <text x="77" y="15">금</text>
-            <text x="94" y="15">토</text>
-            <text x="111" y="15">일</text>
-          </g>
-        </svg>
-        <h3>요일별</h3>
-        <p>매주 모일 때, 한 주 중 어느 요일이 되는지 맞춥니다.</p>
-      </article>
+  <CardSection label="Modes">
+    {#snippet title()}모임에 맞게 세 가지로 받습니다{/snippet}
+    <div class="bento-row">
+      <FeatureCard title="시간별" text="5일 이내의 날짜에서 몇 시에 되는지 맞춥니다.">
+        {#snippet media()}
+          <svg
+            class="meet-mode-art"
+            viewBox="0 0 120 64"
+            width="120"
+            height="64"
+            aria-hidden="true"
+          >
+            <g fill="#2563eb">
+              <rect x="4" y="4" width="34" height="10" rx="2" opacity="0.15" />
+              <rect x="4" y="16" width="34" height="10" rx="2" />
+              <rect x="4" y="28" width="34" height="10" rx="2" />
+              <rect x="4" y="40" width="34" height="10" rx="2" opacity="0.15" />
+              <rect x="4" y="52" width="34" height="10" rx="2" opacity="0.15" />
+              <rect x="43" y="4" width="34" height="10" rx="2" opacity="0.15" />
+              <rect x="43" y="16" width="34" height="10" rx="2" opacity="0.55" />
+              <rect x="43" y="28" width="34" height="10" rx="2" />
+              <rect x="43" y="40" width="34" height="10" rx="2" />
+              <rect x="43" y="52" width="34" height="10" rx="2" opacity="0.15" />
+              <rect x="82" y="4" width="34" height="10" rx="2" opacity="0.55" />
+              <rect x="82" y="16" width="34" height="10" rx="2" opacity="0.15" />
+              <rect x="82" y="28" width="34" height="10" rx="2" />
+              <rect x="82" y="40" width="34" height="10" rx="2" opacity="0.55" />
+              <rect x="82" y="52" width="34" height="10" rx="2" opacity="0.15" />
+            </g>
+          </svg>
+        {/snippet}
+      </FeatureCard>
+      <FeatureCard title="날짜별" text="시간은 빼고 어느 날이 되는지만 맞춥니다.">
+        {#snippet media()}
+          <svg
+            class="meet-mode-art"
+            viewBox="0 0 120 64"
+            width="120"
+            height="64"
+            aria-hidden="true"
+          >
+            <g fill="#2563eb">
+              <rect x="2" y="4" width="14" height="14" rx="3" opacity="0.15" />
+              <rect x="19" y="4" width="14" height="14" rx="3" />
+              <rect x="36" y="4" width="14" height="14" rx="3" opacity="0.15" />
+              <rect x="53" y="4" width="14" height="14" rx="3" opacity="0.55" />
+              <rect x="70" y="4" width="14" height="14" rx="3" opacity="0.15" />
+              <rect x="87" y="4" width="14" height="14" rx="3" />
+              <rect x="104" y="4" width="14" height="14" rx="3" />
+              <rect x="2" y="25" width="14" height="14" rx="3" />
+              <rect x="19" y="25" width="14" height="14" rx="3" opacity="0.15" />
+              <rect x="36" y="25" width="14" height="14" rx="3" opacity="0.55" />
+              <rect x="53" y="25" width="14" height="14" rx="3" opacity="0.15" />
+              <rect x="70" y="25" width="14" height="14" rx="3" opacity="0.15" />
+              <rect x="87" y="25" width="14" height="14" rx="3" opacity="0.55" />
+              <rect x="104" y="25" width="14" height="14" rx="3" />
+              <rect x="2" y="46" width="14" height="14" rx="3" opacity="0.55" />
+              <rect x="19" y="46" width="14" height="14" rx="3" opacity="0.15" />
+              <rect x="36" y="46" width="14" height="14" rx="3" opacity="0.15" />
+              <rect x="53" y="46" width="14" height="14" rx="3" />
+              <rect x="70" y="46" width="14" height="14" rx="3" opacity="0.15" />
+              <rect x="87" y="46" width="14" height="14" rx="3" opacity="0.15" />
+              <rect x="104" y="46" width="14" height="14" rx="3" opacity="0.55" />
+            </g>
+          </svg>
+        {/snippet}
+      </FeatureCard>
+      <FeatureCard title="요일별" text="매주 모일 때, 한 주 중 어느 요일이 되는지 맞춥니다.">
+        {#snippet media()}
+          <svg
+            class="meet-mode-art"
+            viewBox="0 0 120 64"
+            width="120"
+            height="64"
+            aria-hidden="true"
+          >
+            <g fill="#2563eb">
+              <rect x="2" y="22" width="14" height="22" rx="3" opacity="0.15" />
+              <rect x="19" y="22" width="14" height="22" rx="3" opacity="0.55" />
+              <rect x="36" y="22" width="14" height="22" rx="3" />
+              <rect x="53" y="22" width="14" height="22" rx="3" opacity="0.15" />
+              <rect x="70" y="22" width="14" height="22" rx="3" />
+              <rect x="87" y="22" width="14" height="22" rx="3" opacity="0.55" />
+              <rect x="104" y="22" width="14" height="22" rx="3" opacity="0.15" />
+            </g>
+            <g fill="#777" font-size="11" font-family="inherit" text-anchor="middle">
+              <text x="9" y="15">월</text>
+              <text x="26" y="15">화</text>
+              <text x="43" y="15">수</text>
+              <text x="60" y="15">목</text>
+              <text x="77" y="15">금</text>
+              <text x="94" y="15">토</text>
+              <text x="111" y="15">일</text>
+            </g>
+          </svg>
+        {/snippet}
+      </FeatureCard>
     </div>
-  </section>
+  </CardSection>
 
   <section class="meet meet-guest">
     <div class="meet-inner">

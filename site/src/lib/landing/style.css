@@ -277,10 +277,17 @@ body.landing-active {
   gap: 1rem;
 }
 
+/* 카드를 한 줄에 셋씩 */
+.bento-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
 /* 유리 카드를 모은 칸(랜딩의 기능 카드, 모임·타이머 소개의 카드·질문·안내).
    뒤에 카드 아이콘의 세 색을 옅게 위·오른쪽·아래에 둬 카드가 쌓여도 저마다 색이 비친다 */
 .bento-grid,
-.meet-modes,
+.bento-row,
 .faq-list,
 .meet-guest .meet-inner {
   position: relative;
@@ -288,7 +295,7 @@ body.landing-active {
 }
 
 .bento-grid::before,
-.meet-modes::before,
+.bento-row::before,
 .faq-list::before,
 .meet-guest .meet-inner::before {
   content: '';
@@ -316,16 +323,15 @@ body.landing-active {
 .bento-card {
   border-radius: var(--radius-md);
   padding: 2rem;
-  opacity: 0;
-  transform: translateY(16px);
   transition:
     opacity 0.5s ease,
     transform 0.5s ease;
 }
 
-.bento-card.visible {
-  opacity: 1;
-  transform: translateY(0);
+/* 스크롤하면 하나씩 보이게 하는 static/landing/script.js는 랜딩(#landing)에서만 돈다. 다른 페이지에서는 처음부터 보인다 */
+#landing .bento-card:not(.visible) {
+  opacity: 0;
+  transform: translateY(16px);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -942,7 +948,8 @@ body.landing-active #flutter-host {
     padding: 3rem 1.5rem 4rem;
   }
 
-  .bento-grid {
+  .bento-grid,
+  .bento-row {
     grid-template-columns: 1fr;
   }
 

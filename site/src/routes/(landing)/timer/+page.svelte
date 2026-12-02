@@ -1,6 +1,8 @@
 <script lang="ts">
   import { jsonLdScript } from '#lib/landing/json-ld.js';
+  import CardSection from '#lib/components/CardSection.svelte';
   import ConsentBanner from '#lib/components/ConsentBanner.svelte';
+  import FeatureCard from '#lib/components/FeatureCard.svelte';
   import HowItWorks from '#lib/components/HowItWorks.svelte';
   import PageHero from '#lib/components/PageHero.svelte';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
@@ -144,24 +146,20 @@
     ]}
   />
 
-  <section class="bento">
-    <p class="bento-label">Features</p>
-    <h2 class="bento-title">타이머로 할 수 있는 것</h2>
-    <div class="meet-modes">
-      <article class="bento-card visible">
-        <h3>어디서나 같은 타이머</h3>
-        <p>컴퓨터에서 시작한 타이머가 휴대폰에서도 실시간으로 같이 흐릅니다.</p>
-      </article>
-      <article class="bento-card visible">
-        <h3>휴식</h3>
-        <p>집중이 끝나면 5분 쉬고 다시 시작합니다.</p>
-      </article>
-      <article class="bento-card visible">
-        <h3>친구와 함께 (준비 중)</h3>
-        <p>곧 친구에게 내 타이머를 보여 줄 수 있습니다.</p>
-      </article>
+  <CardSection label="Features">
+    {#snippet title()}타이머로 할 수 있는 것{/snippet}
+    <div class="bento-row">
+      <FeatureCard
+        title="어디서나 같은 타이머"
+        text="컴퓨터에서 시작한 타이머가 휴대폰에서도 실시간으로 같이 흐릅니다."
+      />
+      <FeatureCard title="휴식" text="집중이 끝나면 5분 쉬고 다시 시작합니다." />
+      <FeatureCard
+        title="친구와 함께 (준비 중)"
+        text="곧 친구에게 내 타이머를 보여 줄 수 있습니다."
+      />
     </div>
-  </section>
+  </CardSection>
 
   <section class="bento">
     <p class="bento-label">FAQ</p>
