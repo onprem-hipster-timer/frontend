@@ -188,6 +188,9 @@ export function accountHref(
   flow: string | null | undefined,
   loginChallenge: string | null
 ): string {
+  // 인가 요청이 없으면 앱이 PKCE 로그인을 먼저 시작해야 토큰을 받을 수 있다.
+  if (screen === 'login' && !flow && !loginChallenge) return '/#/login';
+
   return `/account/${screen}${query({ flow: flow ?? null, login_challenge: loginChallenge })}`;
 }
 
@@ -218,4 +221,31 @@ function query(params: Record<string, string | null>): string {
   ).toString();
 
   return search ? `?${search}` : '';
+}
+
+// 메일의 인증·복구 링크에는 flow만 있다. 같은 탭에서 앱의 OAuth 요청이 진행 중일 때만 그 요청을 잇는다.
+// 앱이 콜백을 처리하면 momeet.oauth_pending을 지우므로 끝난 요청은 복원하지 않는다.
+export function accountLoginChallenge(
+  fromUrl: string | null,
+  storage?: Pick<Storage, 'getItem' | 'setItem'>
+): string | null {
+  const key = 'momeet.account_login_challenge';
+
+  try {
+    storage ??= sessionStorage;
+
+    if (fromUrl) {
+      storage.setItem(key, fromUrl);
+      storage.setItem(`${key}.at`, String(Date.now()));
+    } else if (storage.getItem('momeet.oauth_pending')) {
+      const saved = storage.getItem(key);
+      const age = Date.now() - Number(storage.getItem(`${key}.at`));
+
+      if (saved && age >= 0 && age < 10 * 60 * 1000) return saved;
+    }
+  } catch {
+    // 저장소를 쓸 수 없어도 주소의 challenge로 계속한다. 없으면 로그인 링크가 앱에서 다시 시작한다.
+  }
+
+  return fromUrl;
 }

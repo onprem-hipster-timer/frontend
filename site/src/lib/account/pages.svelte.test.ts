@@ -12,7 +12,7 @@ import SettingsPage from '../../routes/account/settings/+page.svelte';
 import VerificationPage from '../../routes/account/verification/+page.svelte';
 import ClientApprovalScreen from '#lib/components/ClientApprovalScreen.svelte';
 import LoginScreen from '#lib/components/LoginScreen.svelte';
-import type { AuthBody, Flow } from './auth';
+import { accountLoginChallenge, type AuthBody, type Flow } from './auth';
 import type { GuestResponse } from './guest';
 import '../../routes/layout.css';
 
@@ -74,6 +74,8 @@ let originalSearch = '';
 
 beforeEach(() => {
   originalSearch = location.search;
+  sessionStorage.removeItem('momeet.account_login_challenge');
+  sessionStorage.removeItem('momeet.oauth_pending');
 });
 
 afterEach(() => {
@@ -235,7 +237,7 @@ describe('로그인 화면', () => {
     await expect.element(screen.getByLabelText('이메일')).toHaveValue('haneul@example.com');
   });
 
-  it('login_challenge 없이 연 화면에서 로그인하면 로그인했다고만 알린다', async () => {
+  it('인가 요청 없이 로그인해도 앱에서 계속할 수 있는 링크를 보인다', async () => {
     auth([
       ['/login/browser', [{ status: 200, body: flow('l1') }]],
       ['/submit', [{ status: 200, body: { session: { id: 's1' } } }]]
@@ -247,7 +249,13 @@ describe('로그인 화면', () => {
     await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
     await screen.getByRole('button', { name: '로그인' }).click();
 
-    await expect.element(screen.getByText('로그인했습니다')).toBeVisible();
+    await expect.element(screen.getByRole('heading', { name: '모두모두 모여라!' })).toBeVisible();
+    await expect
+      .element(screen.getByRole('link', { name: '모모밋 이용하러 가기 →' }))
+      .toHaveAttribute('href', '/#/login');
+    await expect
+      .element(screen.getByRole('link', { name: '모모밋 이용하러 가기 →' }))
+      .toHaveAttribute('data-sveltekit-reload');
     await expect.element(screen.getByLabelText('이메일')).not.toBeInTheDocument();
   });
 
@@ -1329,5 +1337,30 @@ describe('좁은 화면', () => {
 
     await expect.element(screen.getByRole('button', { name: '로그인' })).toBeVisible();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+  });
+});
+
+describe('메일 링크로 인증한 뒤 앱 로그인', () => {
+  it('같은 탭의 앱 요청이 있으면 flow만 있는 메일 링크에서도 원래 인가 요청을 잇는다', async () => {
+    sessionStorage.setItem('momeet.oauth_pending', 'pending');
+    accountLoginChallenge('ch-mail');
+    openAt('?flow=v-mail');
+    auth([
+      ['/verification/flows', [{ status: 200, body: flow('v-mail', [], 'passed_challenge') }]]
+    ]);
+    const screen = await render(VerificationPage);
+    await expect
+      .element(screen.getByRole('link', { name: '로그인', exact: true }))
+      .toHaveAttribute('href', '/account/login?login_challenge=ch-mail');
+  });
+  it('다른 탭에서 인증했으면 앱의 OAuth 시작점으로 가는 로그인 링크를 보인다', async () => {
+    openAt('?flow=v-mail');
+    auth([
+      ['/verification/flows', [{ status: 200, body: flow('v-mail', [], 'passed_challenge') }]]
+    ]);
+    const screen = await render(VerificationPage);
+    await expect
+      .element(screen.getByRole('link', { name: '로그인', exact: true }))
+      .toHaveAttribute('href', '/#/login');
   });
 });

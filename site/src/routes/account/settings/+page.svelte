@@ -1,7 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import NewPasswordScreen from '#lib/components/NewPasswordScreen.svelte';
-  import { accountHref, loadFlow, submitFlow, type AuthResponse } from '#lib/account/auth.js';
+  import {
+    accountHref,
+    accountLoginChallenge,
+    loadFlow,
+    submitFlow,
+    type AuthResponse
+  } from '#lib/account/auth.js';
   import { FlowScreen } from '#lib/account/flow-screen.svelte.js';
   import { afterSettings } from '#lib/account/steps.js';
 
@@ -43,7 +49,7 @@
   onMount(() => {
     const params = new URLSearchParams(location.search);
 
-    challenge = params.get('login_challenge');
+    challenge = accountLoginChallenge(params.get('login_challenge'));
     screen.run(() => start(params.get('flow')));
   });
 </script>

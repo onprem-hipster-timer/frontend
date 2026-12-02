@@ -1,7 +1,13 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import CodeScreen from '#lib/components/CodeScreen.svelte';
-  import { accountHref, loadFlow, nodeValue, type SubmitValues } from '#lib/account/auth.js';
+  import {
+    accountHref,
+    accountLoginChallenge,
+    loadFlow,
+    nodeValue,
+    type SubmitValues
+  } from '#lib/account/auth.js';
   import { FlowScreen, focusFirstField } from '#lib/account/flow-screen.svelte.js';
   import { settle } from '#lib/account/outcome.js';
   import { submitVerification } from '#lib/account/steps.js';
@@ -47,7 +53,7 @@
   onMount(() => {
     const params = new URLSearchParams(location.search);
 
-    challenge = params.get('login_challenge');
+    challenge = accountLoginChallenge(params.get('login_challenge'));
     screen.run(() => start(params.get('flow')));
   });
 </script>

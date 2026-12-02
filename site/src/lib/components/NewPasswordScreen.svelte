@@ -56,7 +56,9 @@
   notice={done || notice?.tone !== 'error' ? null : notice}
 >
   {#if done}
-    <Button href={loginHref} class="h-12 text-base font-semibold">로그인</Button>
+    <Button href={loginHref} data-sveltekit-reload class="h-12 text-base font-semibold">
+      로그인
+    </Button>
   {:else if needsRecovery}
     <Button href={recoveryHref} class="h-12 text-base font-semibold">비밀번호 재설정</Button>
   {:else}
@@ -87,7 +89,11 @@
 
   {#snippet footer()}
     {#if !done}
-      <a href={loginHref} class="font-medium text-primary underline-offset-4 hover:underline">
+      <a
+        href={loginHref}
+        data-sveltekit-reload
+        class="font-medium text-primary underline-offset-4 hover:underline"
+      >
         로그인 화면으로
       </a>
       {#if !needsRecovery}

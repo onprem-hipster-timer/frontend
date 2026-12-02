@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AUTH_PUBLIC_URL } from '$app/env/public';
 import {
   accountHref,
+  accountLoginChallenge,
   accountLinkEmail,
   call,
   loadFlow,
@@ -163,8 +164,8 @@ describe('accountHref', () => {
     );
   });
 
-  it('넘길 값이 없으면 쿼리 없이 화면 주소만 만든다', () => {
-    expect(accountHref('login', null, null)).toBe('/account/login');
+  it('인가 요청 없이 로그인 링크를 만들면 앱에서 OAuth 로그인을 시작한다', () => {
+    expect(accountHref('login', null, null)).toBe('/#/login');
   });
 });
 
@@ -248,5 +249,50 @@ describe('accountLinkEmail', () => {
 
   it('연결 요청 메시지가 없으면 이메일 칸에 값이 있어도 null이다', () => {
     expect(accountLinkEmail(linking([{ id: 4000006, text: '', type: 'error' }]))).toBeNull();
+  });
+});
+
+describe('메일 링크의 인가 요청 복원', () => {
+  function tab() {
+    const values = new Map<string, string>();
+
+    return {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        values.set(key, value);
+      }
+    };
+  }
+
+  it('같은 탭에 진행 중인 앱 요청이 있으면 주소에서 빠진 challenge를 복원한다', () => {
+    const storage = tab();
+    storage.setItem('momeet.oauth_pending', 'pending');
+    accountLoginChallenge('original', storage);
+    expect(accountLoginChallenge(null, storage)).toBe('original');
+  });
+  it('다른 탭이거나 앱 콜백이 끝났으면 이전 challenge를 쓰지 않는다', () => {
+    const storage = tab();
+    accountLoginChallenge('finished', storage);
+    expect(accountLoginChallenge(null, storage)).toBeNull();
+  });
+  it('새 인가 요청이 오면 이전 요청 대신 새 challenge를 잇는다', () => {
+    const storage = tab();
+    storage.setItem('momeet.oauth_pending', 'pending');
+    accountLoginChallenge('old', storage);
+    accountLoginChallenge('new', storage);
+    expect(accountLoginChallenge(null, storage)).toBe('new');
+  });
+  it('저장소를 쓸 수 없어도 주소의 challenge를 잃지 않는다', () => {
+    const storage = {
+      getItem: () => {
+        throw new Error('disabled');
+      },
+      setItem: () => {
+        throw new Error('disabled');
+      }
+    };
+
+    expect(accountLoginChallenge('from-url', storage)).toBe('from-url');
+    expect(accountLoginChallenge(null, storage)).toBeNull();
   });
 });

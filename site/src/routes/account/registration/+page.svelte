@@ -1,7 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import RegistrationScreen from '#lib/components/RegistrationScreen.svelte';
-  import { accountHref, loadFlow, logout, submitFlow } from '#lib/account/auth.js';
+  import {
+    accountHref,
+    accountLoginChallenge,
+    loadFlow,
+    logout,
+    submitFlow
+  } from '#lib/account/auth.js';
   import { FlowScreen } from '#lib/account/flow-screen.svelte.js';
   import { flowMessages, settle, unknownNotice } from '#lib/account/outcome.js';
   import { afterRegistration } from '#lib/account/steps.js';
@@ -19,7 +25,7 @@
   const screen = new FlowScreen(['traits.email', 'password'], () => start(null));
 
   // Google에서 돌아온 플로우는 주소에 flow만 있고 login_challenge는 플로우에 있다
-  const challenge = $derived(urlChallenge ?? screen.flow?.oauth2_login_challenge ?? null);
+  const challenge = $derived(screen.flow?.oauth2_login_challenge ?? urlChallenge ?? null);
 
   async function start(id: string | null) {
     const res = await loadFlow(fetch, 'registration', id);
@@ -82,7 +88,7 @@
   onMount(() => {
     const params = new URLSearchParams(location.search);
 
-    urlChallenge = params.get('login_challenge');
+    urlChallenge = accountLoginChallenge(params.get('login_challenge'));
     screen.run(() => start(params.get('flow')));
   });
 </script>

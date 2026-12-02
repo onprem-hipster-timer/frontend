@@ -4,7 +4,13 @@
   import GuestLoginScreen from '#lib/components/GuestLoginScreen.svelte';
   import LoginScreen from '#lib/components/LoginScreen.svelte';
   import TurnstileBox from '#lib/components/TurnstileBox.svelte';
-  import { accountHref, accountLinkEmail, loadFlow, submitFlow } from '#lib/account/auth.js';
+  import {
+    accountHref,
+    accountLoginChallenge,
+    accountLinkEmail,
+    loadFlow,
+    submitFlow
+  } from '#lib/account/auth.js';
   import { FlowScreen } from '#lib/account/flow-screen.svelte.js';
   import { guestMeeting } from '#lib/account/guest.js';
   import { GuestStrand } from '#lib/account/guest-strand.svelte.js';
@@ -24,7 +30,7 @@
 
   const screen = new FlowScreen(['identifier', 'password'], () => start(null));
 
-  const challenge = $derived(urlChallenge ?? screen.flow?.oauth2_login_challenge ?? null);
+  const challenge = $derived(screen.flow?.oauth2_login_challenge ?? urlChallenge ?? null);
 
   const linkEmail = $derived(screen.flow && accountLinkEmail(screen.flow));
 
@@ -109,7 +115,7 @@
   onMount(() => {
     const params = new URLSearchParams(location.search);
 
-    urlChallenge = params.get('login_challenge');
+    urlChallenge = accountLoginChallenge(params.get('login_challenge'));
     screen.run(() => start(params.get('flow')));
   });
 </script>

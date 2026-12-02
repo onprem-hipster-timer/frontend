@@ -46,11 +46,15 @@
 </script>
 
 <AccountFrame
-  title="로그인"
-  lead={signedIn ? '로그인했습니다' : '일상을 계획하고 기록하세요'}
+  title={signedIn ? '모두모두 모여라!' : '로그인'}
+  lead={signedIn ? undefined : '일상을 계획하고 기록하세요'}
   notice={signedIn ? null : notice}
 >
-  {#if !signedIn}
+  {#if signedIn}
+    <Button href="/#/login" data-sveltekit-reload class="h-12 text-base font-semibold">
+      모모밋 이용하러 가기 →
+    </Button>
+  {:else}
     <form
       class="flex flex-col gap-4"
       novalidate

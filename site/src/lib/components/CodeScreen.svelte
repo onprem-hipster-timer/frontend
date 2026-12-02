@@ -83,7 +83,9 @@
   {#if signedIn}
     <Button class="h-12 text-base font-semibold" {disabled} onclick={onlogout}>로그아웃</Button>
   {:else if step === 'passed_challenge'}
-    <Button href={loginHref} class="h-12 text-base font-semibold">로그인</Button>
+    <Button href={loginHref} data-sveltekit-reload class="h-12 text-base font-semibold">
+      로그인
+    </Button>
   {:else if step === 'sent_email'}
     <form class="flex flex-col gap-4" novalidate onsubmit={(event) => submit(event, onsubmitcode)}>
       <AccountField
@@ -120,7 +122,11 @@
 
   {#snippet footer()}
     {#if step !== 'passed_challenge'}
-      <a href={loginHref} class="font-medium text-primary underline-offset-4 hover:underline">
+      <a
+        href={loginHref}
+        data-sveltekit-reload
+        class="font-medium text-primary underline-offset-4 hover:underline"
+      >
         로그인 화면으로
       </a>
     {/if}

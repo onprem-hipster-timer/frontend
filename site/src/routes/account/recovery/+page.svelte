@@ -3,6 +3,7 @@
   import CodeScreen from '#lib/components/CodeScreen.svelte';
   import {
     accountHref,
+    accountLoginChallenge,
     loadFlow,
     logout,
     nodeValue,
@@ -61,7 +62,7 @@
   onMount(() => {
     const params = new URLSearchParams(location.search);
 
-    challenge = params.get('login_challenge');
+    challenge = accountLoginChallenge(params.get('login_challenge'));
     screen.run(() => start(params.get('flow')));
   });
 </script>

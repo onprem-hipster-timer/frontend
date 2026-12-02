@@ -95,7 +95,11 @@
   {#snippet footer()}
     <p class="text-muted-foreground">
       이미 계정이 있으신가요?
-      <a href={loginHref} class="ml-1 font-medium text-primary underline-offset-4 hover:underline">
+      <a
+        href={loginHref}
+        data-sveltekit-reload
+        class="ml-1 font-medium text-primary underline-offset-4 hover:underline"
+      >
         로그인
       </a>
     </p>
