@@ -22,7 +22,11 @@
 <Story name="처음 열었을 때" exportName="Empty" />
 
 <!-- auth가 Google 로그인을 켜면 회원가입 버튼 아래에 Google 버튼이 생긴다 -->
-<Story name="Google 로그인 제공" exportName="WithGoogle" args={{ ongoogle: fn() }} />
+<Story
+  name="Google 로그인 제공"
+  exportName="WithGoogle"
+  args={{ google: 'idle', ongoogle: fn() }}
+/>
 
 <Story
   name="입력함"

@@ -93,6 +93,22 @@ describe('계정 화면', () => {
   }
 });
 
+describe('계정 화면의 스타일', () => {
+  it('계정 화면이 싣는 CSS는 data: 주소로 글꼴이나 그림을 넣지 않는다', () => {
+    const sheets = new Set(
+      accountPages.flatMap((page) =>
+        [...read(`account/${page}`).matchAll(/href="(\/_app\/[^"]+\.css)"/g)].map(
+          ([, href]) => href
+        )
+      )
+    );
+
+    assert.ok(sheets.size > 0);
+
+    for (const sheet of sheets) assert.doesNotMatch(read(sheet), /url\(\s*["']?data:/);
+  });
+});
+
 describe('계정 화면이 아닌 페이지', () => {
   it('랜딩과 약관 페이지를 찾는다', () => {
     assert.ok(otherPages.includes('index.html') && otherPages.includes('privacy.html'));

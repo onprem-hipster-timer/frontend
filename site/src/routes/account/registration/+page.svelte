@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import RegistrationScreen from '#lib/components/RegistrationScreen.svelte';
-  import { accountHref, loadFlow, logout, offersGoogle, submitFlow } from '#lib/account/auth.js';
+  import { accountHref, loadFlow, logout, submitFlow } from '#lib/account/auth.js';
   import { FlowScreen } from '#lib/account/flow-screen.svelte.js';
   import { flowMessages, settle, unknownNotice } from '#lib/account/outcome.js';
   import { afterRegistration } from '#lib/account/steps.js';
@@ -48,7 +48,7 @@
   // Google은 로그인 화면처럼 login_challenge로 만든 로그인 플로우로 시작한다. 처음 쓰는 Google 계정이면 Kratos가 가입으로 이어 간다.
   // Kratos가 422로 Google 주소를 준다
   function google() {
-    screen.run(async () => {
+    screen.startGoogle(async () => {
       const started = settle(
         await loadFlow(fetch, 'login', null, { refresh: 'true', login_challenge: challenge })
       );
@@ -99,7 +99,8 @@
   disabled={signedIn ? screen.busy : screen.disabled}
   {signedIn}
   loginHref={accountHref('login', null, challenge)}
-  ongoogle={!signedIn && screen.flow && offersGoogle(screen.flow) ? google : undefined}
+  google={screen.google}
+  ongoogle={google}
   onsubmit={submit}
   onlogout={signOut}
 />

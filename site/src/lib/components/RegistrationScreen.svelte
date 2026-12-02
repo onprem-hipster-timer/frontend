@@ -3,6 +3,7 @@
   import AccountFrame from '#lib/components/AccountFrame.svelte';
   import GoogleSignInButton from '#lib/components/GoogleSignInButton.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { FieldSeparator } from '#lib/components/ui/field/index.js';
   import { confirmPasswordErrors, type FieldErrors, type Notice } from '#lib/account/outcome.js';
 
   type Props = {
@@ -14,7 +15,8 @@
     // 브라우저에 세션이 있어 가입할 수 없다. 로그아웃을 먼저 하게 한다
     signedIn?: boolean;
     loginHref: string;
-    // auth가 Google 로그인을 켰으면 그 버튼을 누를 때 부른다. 없으면 버튼을 두지 않는다
+    // Google 버튼의 상태(GoogleSignInButton). null이면 auth가 Google 로그인을 켜지 않아 버튼을 두지 않는다
+    google?: 'idle' | 'waiting' | 'starting' | null;
     ongoogle?: () => void;
     onsubmit: () => void;
     onlogout: () => void;
@@ -28,6 +30,7 @@
     disabled = false,
     signedIn = false,
     loginHref,
+    google = null,
     ongoogle,
     onsubmit,
     onlogout
@@ -79,8 +82,13 @@
       />
       <Button type="submit" class="mt-2 h-12 text-base font-semibold" {disabled}>회원가입</Button>
     </form>
-    {#if ongoogle}
-      <GoogleSignInButton {disabled} onclick={ongoogle} />
+    {#if google && !signedIn}
+      <div class="flex flex-col gap-4">
+        <FieldSeparator class="md:*:data-[slot=field-separator-content]:bg-card">
+          또는
+        </FieldSeparator>
+        <GoogleSignInButton state={google} {disabled} onclick={ongoogle} />
+      </div>
     {/if}
   {/if}
 

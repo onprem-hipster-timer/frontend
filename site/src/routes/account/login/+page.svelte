@@ -1,13 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import LoginScreen from '#lib/components/LoginScreen.svelte';
-  import {
-    accountHref,
-    accountLinkEmail,
-    loadFlow,
-    offersGoogle,
-    submitFlow
-  } from '#lib/account/auth.js';
+  import { accountHref, accountLinkEmail, loadFlow, submitFlow } from '#lib/account/auth.js';
   import { FlowScreen } from '#lib/account/flow-screen.svelte.js';
   import { settle } from '#lib/account/outcome.js';
   import { afterLogin } from '#lib/account/steps.js';
@@ -63,7 +57,7 @@
 
     if (!flow) return;
 
-    screen.run(async () => {
+    screen.startGoogle(async () => {
       await screen.apply(
         settle(await submitFlow(fetch, flow, { method: 'oidc', provider: 'google' }))
       );
@@ -92,6 +86,7 @@
   {linkEmail}
   registrationHref={accountHref('registration', null, challenge)}
   recoveryHref={accountHref('recovery', null, challenge)}
-  ongoogle={screen.flow && offersGoogle(screen.flow) ? google : undefined}
+  google={screen.google}
+  ongoogle={google}
   onsubmit={submit}
 />

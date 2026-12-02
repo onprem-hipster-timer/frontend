@@ -23,13 +23,52 @@
 <Story name="처음 열었을 때" exportName="Empty" />
 
 <!-- auth가 Google 로그인을 켜면 로그인 버튼 아래에 Google 버튼이 생긴다 -->
-<Story name="Google 로그인 제공" exportName="WithGoogle" args={{ ongoogle: fn() }} />
+<Story
+  name="Google 로그인 제공"
+  exportName="WithGoogle"
+  args={{ google: 'idle', ongoogle: fn() }}
+/>
+
+<Story
+  name="Google 로그인 제공, 어두운 화면"
+  exportName="WithGoogleDark"
+  globals={{ theme: 'dark' }}
+  args={{ google: 'idle', ongoogle: fn() }}
+/>
+
+<!-- auth가 Google 로그인을 켰는지 묻는 동안. 같은 자리·크기의 막힌 버튼을 두어 화면이 움직이지 않게 한다 -->
+<Story
+  name="Google 로그인을 켰는지 묻는 중"
+  exportName="GoogleWaiting"
+  args={{ disabled: true, google: 'waiting', ongoogle: fn() }}
+/>
+
+<Story
+  name="Google 로그인을 켰는지 묻는 중, 어두운 화면"
+  exportName="GoogleWaitingDark"
+  globals={{ theme: 'dark' }}
+  args={{ disabled: true, google: 'waiting', ongoogle: fn() }}
+/>
+
+<!-- Google 버튼을 누른 뒤 Google로 넘어가는 중 -->
+<Story
+  name="Google로 넘어가는 중"
+  exportName="GoogleStarting"
+  args={{ disabled: true, google: 'starting', ongoogle: fn() }}
+/>
+
+<Story
+  name="Google로 넘어가는 중, 어두운 화면"
+  exportName="GoogleStartingDark"
+  globals={{ theme: 'dark' }}
+  args={{ disabled: true, google: 'starting', ongoogle: fn() }}
+/>
 
 <!-- Google의 이메일로 이미 가입한 계정이 있을 때. 그 계정의 비밀번호로 로그인하면 Google이 연결된다 -->
 <Story
   name="Google 계정 연결"
   exportName="AccountLink"
-  args={{ linkEmail: 'haneul@example.com', ongoogle: fn() }}
+  args={{ linkEmail: 'haneul@example.com', google: 'idle', ongoogle: fn() }}
 />
 
 <Story
@@ -47,6 +86,7 @@
   name="다른 방법으로 가입한 이메일"
   exportName="OtherMethod"
   args={{
+    google: 'idle',
     ongoogle: fn(),
     notice: {
       text: '이미 가입된 이메일입니다.\n처음 가입한 방법으로 로그인해주세요',

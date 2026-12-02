@@ -46,6 +46,10 @@ export default defineConfig({
       extensions: ['.svelte', '.svx', '.md']
     })
   ],
+  // Google 로그인 버튼의 글꼴은 작아도 파일로 낸다. 계정 화면의 Content-Security-Policy가 data: 글꼴을 받지 않는다
+  build: {
+    assetsInlineLimit: (file) => (file.endsWith('GoogleSans-Medium.ttf') ? false : undefined)
+  },
   // layout.css가 앱의 글꼴 파일(../assets/fonts)을, Google 로그인 버튼이 앱의 로고를 쓴다
   server: {
     fs: {

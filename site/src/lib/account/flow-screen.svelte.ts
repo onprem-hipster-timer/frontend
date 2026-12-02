@@ -1,5 +1,5 @@
 // Kratos 플로우를 쓰는 화면(로그인, 회원가입, 이메일 인증, 계정 복구, 설정 변경)의 상태
-import { safeTarget, type Flow } from './auth';
+import { offersGoogle, safeTarget, type Flow } from './auth';
 import {
   expiredNotice,
   flowMessages,
@@ -14,6 +14,8 @@ export class FlowScreen {
   fieldErrors = $state<FieldErrors>({});
   // 요청을 보내는 중이거나 다른 주소로 가는 중
   busy = $state(false);
+
+  #startingGoogle = $state(false);
 
   #fields: string[];
   #restart: () => Promise<void>;
@@ -42,6 +44,28 @@ export class FlowScreen {
       // 다른 주소로 가는 동안에는 다시 누를 수 없게 둔다
       this.busy = this.#leaving;
     }
+  }
+
+  // Google 버튼의 상태. 플로우를 받는 동안은 켜졌는지 몰라 waiting, 플로우가 Google을 제공하지 않으면 null이다
+  get google(): 'idle' | 'waiting' | 'starting' | null {
+    if (this.#startingGoogle) return 'starting';
+
+    if (this.flow) return offersGoogle(this.flow) ? 'idle' : null;
+
+    return this.busy ? 'waiting' : null;
+  }
+
+  // Google로 넘어가는 요청을 보낸다. Google로 가는 동안 버튼은 진행 표시다
+  startGoogle(task: () => Promise<void>): Promise<void> {
+    return this.run(async () => {
+      this.#startingGoogle = true;
+
+      try {
+        await task();
+      } finally {
+        this.#startingGoogle = this.#leaving;
+      }
+    });
   }
 
   async apply(outcome: Outcome): Promise<void> {

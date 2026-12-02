@@ -359,6 +359,27 @@ describe('Google 로그인', () => {
       .not.toBeInTheDocument();
   });
 
+  it('플로우를 받는 동안은 같은 자리에 막힌 Google 버튼을 두고, Google이 없으면 받은 뒤 버튼을 뺀다', async () => {
+    let finish: (answer: { status: number; body: AuthBody }) => void = () => {};
+
+    const pending = new Promise<{ status: number; body: AuthBody }>(
+      (resolve) => (finish = resolve)
+    );
+
+    auth([['/login/browser', [pending]]]);
+
+    const screen = await render(LoginPage);
+
+    await expect
+      .element(screen.getByRole('button', { name: '잠시만 기다려 주세요' }))
+      .toBeDisabled();
+    finish({ status: 200, body: flow('l1') });
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    await expect
+      .element(screen.getByRole('button', { name: '잠시만 기다려 주세요' }))
+      .not.toBeInTheDocument();
+  });
+
   it('Google이 아닌 소셜 로그인만 있으면 Google 버튼을 두지 않는다', async () => {
     auth([
       [
@@ -416,12 +437,18 @@ describe('Google 로그인', () => {
     const screen = await render(LoginPage);
     const google = screen.getByRole('button', { name: 'Google 계정으로 계속하기' });
 
+    await expect.element(google).toBeEnabled();
+
+    const button = google.element();
+
     await google.click();
-    google.element().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     finish(googleRedirect());
 
     await vi.waitFor(() => expect(location.hash).toBe('#accounts.google.com'));
-    await expect.element(google).toBeDisabled();
+    await expect
+      .element(screen.getByRole('button', { name: 'Google로 넘어가는 중' }))
+      .toBeDisabled();
     await expect.element(screen.getByRole('button', { name: '로그인' })).toBeDisabled();
     expect(sent.filter((s) => s.method === 'POST')).toHaveLength(1);
   });

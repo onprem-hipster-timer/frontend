@@ -45,6 +45,14 @@
   src: url('../../../assets/fonts/Pretendard-Bold.subset.woff2') format('woff2');
 }
 
+/* Google 로그인 버튼 전용(GoogleSignInButton). 앱과 같은 Medium 서브셋이고 그 밖의 글자는 사이트 글꼴로 그린다(라이선스: ../assets/fonts/OFL.txt) */
+@font-face {
+  font-family: 'Google Sans';
+  font-weight: 500;
+  font-display: swap;
+  src: url('../../../assets/fonts/GoogleSans-Medium.ttf') format('truetype');
+}
+
 :root {
   /* 랜딩(src/lib/landing/style.css)·약관(src/lib/legal/legal.css)의 색과 앱 테마(lib/shared/ui/theme)의 오류 색, 모서리 */
   color-scheme: light dark;
@@ -158,6 +166,7 @@
   --font-sans:
     Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Noto Sans KR', sans-serif;
   --font-heading: var(--font-sans);
+  --font-google: 'Google Sans', var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-code-comment: var(--code-comment);
   --color-code-keyword: var(--code-keyword);

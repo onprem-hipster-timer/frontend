@@ -3,6 +3,7 @@
   import AccountFrame from '#lib/components/AccountFrame.svelte';
   import GoogleSignInButton from '#lib/components/GoogleSignInButton.svelte';
   import { Alert, AlertDescription } from '#lib/components/ui/alert/index.js';
+  import { FieldSeparator } from '#lib/components/ui/field/index.js';
   import { Button } from '#lib/components/ui/button/index.js';
   import type { FieldErrors, Notice } from '#lib/account/outcome.js';
 
@@ -17,7 +18,8 @@
     signedIn?: boolean;
     registrationHref: string;
     recoveryHref: string;
-    // auth가 Google 로그인을 켰으면 그 버튼을 누를 때 부른다. 없으면 버튼을 두지 않는다
+    // Google 버튼의 상태(GoogleSignInButton). null이면 auth가 Google 로그인을 켜지 않아 버튼을 두지 않는다
+    google?: 'idle' | 'waiting' | 'starting' | null;
     ongoogle?: () => void;
     // Google 계정을 연결할 기존 계정의 이메일. 있으면 이메일 칸 대신 연결 안내를 두고 비밀번호만 받는다
     linkEmail?: string | null;
@@ -33,6 +35,7 @@
     signedIn = false,
     registrationHref,
     recoveryHref,
+    google = null,
     ongoogle,
     linkEmail = null,
     onsubmit
@@ -88,8 +91,13 @@
         {linkEmail ? '로그인하고 Google 연결' : '로그인'}
       </Button>
     </form>
-    {#if ongoogle && !linkEmail}
-      <GoogleSignInButton {disabled} onclick={ongoogle} />
+    {#if !linkEmail && google}
+      <div class="flex flex-col gap-4">
+        <FieldSeparator class="md:*:data-[slot=field-separator-content]:bg-card">
+          또는
+        </FieldSeparator>
+        <GoogleSignInButton state={google} {disabled} onclick={ongoogle} />
+      </div>
     {/if}
   {/if}
 
