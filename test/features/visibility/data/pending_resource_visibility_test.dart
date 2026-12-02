@@ -44,20 +44,22 @@ void main() {
     expect(await pending.load(), isNull);
   });
 
-  test('보내기는 고른 설정을 그 종류와 id로 PUT하고 true를 돌려준다', () async {
+  test('보내기는 고른 설정을 그 종류와 id로 PUT한다', () async {
     const update = VisibilityUpdate(
       level: VisibilityLevel.selected,
       allowedUserIds: ['friend-1'],
     );
     await pending.save(update);
 
-    expect(await pending.send(client, 'todo-new-1'), isTrue);
+    await pending.send(client, 'todo-new-1');
+
     expect(client.calls, ['put:todo/todo-new-1']);
     expect(client.saved, [update]);
   });
 
-  test('나만 보기면 보내지 않고 false를 돌려준다', () async {
-    expect(await pending.send(client, 'todo-new-1'), isFalse);
+  test('나만 보기면 보내지 않는다', () async {
+    await pending.send(client, 'todo-new-1');
+
     expect(client.calls, isEmpty);
   });
 

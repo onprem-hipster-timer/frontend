@@ -41,12 +41,11 @@ class PendingResourceVisibility implements ResourceVisibility {
   @override
   Future<void> clear() async => _update = null;
 
-  /// 만든 리소스 [id]에 고른 설정을 `PUT`으로 보낸다. 나만 보기면 보내지 않고 false를 돌려준다
-  Future<bool> send(VisibilityClient client, String id) async {
-    final update = _update;
-    if (update == null) return false;
-    await RestResourceVisibility(client, _type, id).save(update);
-    return true;
+  /// 만든 리소스 [id]에 고른 설정을 `PUT`으로 보낸다. 나만 보기면 보내지 않는다
+  Future<void> send(VisibilityClient client, String id) async {
+    if (_update case final update?) {
+      await RestResourceVisibility(client, _type, id).save(update);
+    }
   }
 }
 

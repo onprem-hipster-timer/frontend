@@ -143,7 +143,6 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
 
         // 시트를 닫은 뒤에도 알림에서 이동할 수 있게 라우터를 잡아 둔다
         final router = GoRouter.of(context);
-        final visibilityApi = ref.read(visibilityApiProvider);
         final container = ProviderScope.containerOf(context, listen: false);
         setState(() => _submitting = true);
         final ScheduleRead created;
@@ -156,16 +155,20 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
                 .createSchedule(scheduleCreate),
           );
           // 공유 설정을 보내지 못해도 만든 일정은 둔다(나만 보기)
-          try {
-            if (await _visibility.send(visibilityApi, created.id)) {
+          if (_visibility.level != VisibilityLevel.private) {
+            try {
+              await _visibility.send(
+                container.read(visibilityApiProvider),
+                created.id,
+              );
               container.invalidate(
                 scheduleDetailProvider(ScheduleAddress(created.id)),
               );
               container.invalidate(currentSchedulesProvider);
+            } catch (error) {
+              debugPrint('일정 공유 설정 저장 에러: $error');
+              shared = false;
             }
-          } catch (error) {
-            debugPrint('일정 공유 설정 저장 에러: $error');
-            shared = false;
           }
         } finally {
           if (mounted) setState(() => _submitting = false);
