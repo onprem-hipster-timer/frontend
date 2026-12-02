@@ -21,8 +21,9 @@ class SecurityWarningPage extends StatelessWidget {
 
   /// blocked 파라미터를 안전하게 표시할 수 있는 형태로 정제
   ///
-  /// - 길이 제한 (DoS 방지)
+  /// - 길이 제한 (DoS 방지). 글자 단위로 자른다
   /// - URL/경로 패턴이 아닌 값은 차단 (소셜 엔지니어링 방지)
+  /// - 제어 문자와 글자 방향을 바꾸는 문자는 `%0A`처럼 퍼센트 인코딩해 보인다
   @visibleForTesting
   static String? sanitizeBlockedUrl(String? raw) {
     if (raw == null || raw.isEmpty) return null;
@@ -32,11 +33,21 @@ class SecurityWarningPage extends StatelessWidget {
 
     if (!hasScheme && !looksLikePath) return null;
 
-    if (raw.length > maxDisplayLength) {
-      return '${raw.substring(0, maxDisplayLength)}...';
+    final visible = raw.replaceAllMapped(
+      _invisible,
+      (m) => Uri.encodeComponent(m[0]!),
+    );
+    final runes = visible.runes;
+    if (runes.length > maxDisplayLength) {
+      return '${String.fromCharCodes(runes.take(maxDisplayLength))}...';
     }
-    return raw;
+    return visible;
   }
+
+  /// 제어 문자(C0·DEL·C1)와 글자 방향을 바꾸는 문자
+  static final _invisible = RegExp(
+    r'[\x00-\x1F\x7F-\x9F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]',
+  );
 
   void _copyToClipboard(BuildContext context, String text) {
     Clipboard.setData(ClipboardData(text: text));
