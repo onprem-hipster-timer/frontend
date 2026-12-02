@@ -59,23 +59,33 @@ jobs:
         with:
           version: 12
 
-      # 계정 화면이 요청하는 auth 주소는 저장소 변수로 받는다. 소스(site/src/env.ts, vercel.json)에는 기본 주소(https://auth.momeet.date)만 둔다.
-      # 다른 값이면 vercel.json의 Content-Security-Policy를 바꾸고 사이트 빌드에 넘긴다
+      # 계정 화면이 요청하는 auth와 backend 주소는 저장소 변수로 받는다. 소스(site/src/env.ts, vercel.json)에는 기본 주소
+      # (https://auth.momeet.date, https://api.momeet.date)만 둔다. 다른 값이면 vercel.json의 Content-Security-Policy를 바꾸고 사이트 빌드에 넘긴다.
+      # 게스트 참여의 Turnstile 사이트 키는 앱과 같은 변수이고, 비어 있으면 게스트 참여를 두지 않는다
       - name: Apply account page settings
         env:
           AUTH_PUBLIC_URL: ${{ vars.AUTH_PUBLIC_URL }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: |
           set -euo pipefail
-          default_url='https://auth.momeet.date'
-          if [ -n "${AUTH_PUBLIC_URL}" ] && [ "${AUTH_PUBLIC_URL}" != "${default_url}" ]; then
-            if [[ ! "${AUTH_PUBLIC_URL}" =~ ^https?://[^/[:space:]\;\']+$ ]]; then
-              echo "AUTH_PUBLIC_URL은 끝에 /가 없는 주소여야 합니다(예: https://auth.example.com): ${AUTH_PUBLIC_URL}" >&2
+          apply() {
+            local name="$1" value="$2" default_url="$3"
+            if [ -z "${value}" ] || [ "${value}" = "${default_url}" ]; then
+              return
+            fi
+            if [[ ! "${value}" =~ ^https?://[^/[:space:]\;\']+$ ]]; then
+              echo "${name}은 끝에 /가 없는 주소여야 합니다(예: https://example.com): ${value}" >&2
               exit 1
             fi
-            url_escaped="$(printf '%s' "${AUTH_PUBLIC_URL}" | sed 's/[&#\\]/\\&/g')"
-            sed -i "s#https://auth\.momeet\.date#${url_escaped}#g" vercel.json
-            echo "AUTH_PUBLIC_URL=${AUTH_PUBLIC_URL}" >> "${GITHUB_ENV}"
-          fi
+            local escaped
+            escaped="$(printf '%s' "${value}" | sed 's/[&#\\]/\\&/g')"
+            sed -i "s#${default_url//./\\.}#${escaped}#g" vercel.json
+            echo "${name}=${value}" >> "${GITHUB_ENV}"
+          }
+          apply AUTH_PUBLIC_URL "${AUTH_PUBLIC_URL}" 'https://auth.momeet.date'
+          apply API_BASE_URL "${API_BASE_URL}" 'https://api.momeet.date'
+          echo "TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY}" >> "${GITHUB_ENV}"
 
       # 앱(Flutter) 빌드에 웹 페이지(site/) 빌드를 덮어써 build/web 하나로 합친다
       - name: Build web

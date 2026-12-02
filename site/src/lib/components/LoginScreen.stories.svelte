@@ -64,6 +64,15 @@
   args={{ disabled: true, google: 'starting', ongoogle: fn() }}
 />
 
+<!-- 게스트를 받는 모임에서 시작한 로그인. 회원 로그인이 먼저이고, 게스트 참여는 Google 아래에 둔다 -->
+<Story
+  name="게스트를 받는 모임에서 시작함"
+  exportName="WithGuest"
+  args={{ google: 'idle', ongoogle: fn(), onguest: fn() }}
+/>
+
+<Story name="게스트를 받는 모임, Google 없음" exportName="WithGuestOnly" args={{ onguest: fn() }} />
+
 <!-- Google의 이메일로 이미 가입한 계정이 있을 때. 그 계정의 비밀번호로 로그인하면 Google이 연결된다 -->
 <Story
   name="Google 계정 연결"

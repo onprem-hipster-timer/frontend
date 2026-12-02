@@ -23,6 +23,8 @@
     ongoogle?: () => void;
     // Google 계정을 연결할 기존 계정의 이메일. 있으면 이메일 칸 대신 연결 안내를 두고 비밀번호만 받는다
     linkEmail?: string | null;
+    // 게스트를 받는 모임에서 시작한 로그인이면 게스트로 참여하는 폼을 연다. 없으면 버튼을 두지 않는다
+    onguest?: () => void;
     onsubmit: () => void;
   };
 
@@ -38,6 +40,7 @@
     google = null,
     ongoogle,
     linkEmail = null,
+    onguest,
     onsubmit
   }: Props = $props();
 </script>
@@ -91,12 +94,25 @@
         {linkEmail ? '로그인하고 Google 연결' : '로그인'}
       </Button>
     </form>
-    {#if !linkEmail && google}
+    {#if !linkEmail && (google || onguest)}
       <div class="flex flex-col gap-4">
         <FieldSeparator class="md:*:data-[slot=field-separator-content]:bg-card">
           또는
         </FieldSeparator>
-        <GoogleSignInButton state={google} {disabled} onclick={ongoogle} />
+        {#if google}
+          <GoogleSignInButton state={google} {disabled} onclick={ongoogle} />
+        {/if}
+        {#if onguest}
+          <div class="flex flex-col gap-2">
+            <Button variant="outline" class="h-12 text-base" {disabled} onclick={onguest}>
+              게스트로 참여
+            </Button>
+            <p class="text-sm break-keep text-muted-foreground">
+              게스트는 가입 없이 닉네임과 비밀번호만 있으면 돼요, 하지만 로그인만큼 강력한 보안을
+              보장하지 못해요!
+            </p>
+          </div>
+        {/if}
       </div>
     {/if}
   {/if}

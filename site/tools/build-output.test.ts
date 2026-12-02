@@ -22,6 +22,9 @@ const noindex = '<meta name="robots" content="noindex"';
 const announcerStyle =
   'position: absolute; left: 0; top: 0; clip: rect(0 0 0 0); clip-path: inset(50%); overflow: hidden; white-space: nowrap; width: 1px; height: 1px';
 
+// Turnstile 위젯의 스크립트와 프레임(Cloudflare 문서의 Content-Security-Policy)
+const turnstile = 'https://challenges.cloudflare.com';
+
 type Route = { src?: string; headers?: Record<string, string> };
 
 const routes: Route[] = JSON.parse(
@@ -145,10 +148,14 @@ describe('계정 화면의 Content-Security-Policy 헤더(vercel.json)', () => {
     }
   });
 
-  it('스크립트는 이 사이트의 파일만 허용한다', () => {
+  it('스크립트는 이 사이트의 파일과 Turnstile 위젯만 허용한다', () => {
     assert.deepEqual(directive('default-src'), ["'none'"]);
-    assert.deepEqual(directive('script-src'), ["'self'"]);
+    assert.deepEqual(directive('script-src'), ["'self'", turnstile]);
     assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/);
+  });
+
+  it('프레임은 Turnstile 위젯만 허용한다', () => {
+    assert.deepEqual(directive('frame-src'), [turnstile]);
   });
 
   it('인라인 style 속성은 계정 화면에 있는 것과 SvelteKit의 알림 영역 것만 해시로 허용한다', () => {
@@ -165,8 +172,11 @@ describe('계정 화면의 Content-Security-Policy 헤더(vercel.json)', () => {
     assert.deepEqual(directive('style-src'), ["'self'", "'unsafe-hashes'", ...styles]);
   });
 
-  it('요청은 빌드한 계정 화면이 쓰는 auth 주소로만 보낸다', async () => {
-    assert.deepEqual(directive('connect-src'), [await configured('AUTH_PUBLIC_URL')]);
+  it('요청은 빌드한 계정 화면이 쓰는 auth 주소와 backend 주소로만 보낸다', async () => {
+    assert.deepEqual(directive('connect-src'), [
+      await configured('AUTH_PUBLIC_URL'),
+      await configured('API_BASE_URL')
+    ]);
   });
 
   it('다른 사이트의 프레임 안에 표시되지 않는다', () => {

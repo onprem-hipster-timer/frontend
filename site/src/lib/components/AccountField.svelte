@@ -20,6 +20,7 @@
     errors?: string[];
     inputmode?: 'numeric' | 'email';
     ref?: HTMLInputElement | null;
+    onblur?: () => void;
   };
 
   let {
@@ -31,7 +32,8 @@
     hint,
     errors = [],
     inputmode,
-    ref = $bindable(null)
+    ref = $bindable(null),
+    onblur
   }: Props = $props();
 
   let shown = $state(false);
@@ -59,6 +61,7 @@
       spellcheck="false"
       aria-invalid={invalid}
       aria-describedby={describedBy}
+      {onblur}
       class={['h-12 text-base', type === 'password' && 'pr-12']}
     />
     {#if type === 'password'}

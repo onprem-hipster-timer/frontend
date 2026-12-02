@@ -1,10 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { TURNSTILE_SITE_KEY } from '$app/env/public';
+  import GuestLoginScreen from '#lib/components/GuestLoginScreen.svelte';
   import LoginScreen from '#lib/components/LoginScreen.svelte';
+  import TurnstileBox from '#lib/components/TurnstileBox.svelte';
   import { accountHref, accountLinkEmail, loadFlow, submitFlow } from '#lib/account/auth.js';
   import { FlowScreen } from '#lib/account/flow-screen.svelte.js';
+  import { guestMeeting } from '#lib/account/guest.js';
+  import { GuestStrand } from '#lib/account/guest-strand.svelte.js';
   import { settle } from '#lib/account/outcome.js';
   import { afterLogin } from '#lib/account/steps.js';
+  import { Turnstile } from '#lib/account/turnstile.svelte.js';
 
   // 로그인 화면(KRATOS_LOGIN_UI_URL). Hydra가 login_challenge를 붙여 보낸다.
   // Google 계정 연결을 요청할 때는 Kratos가 주소에 flow만 붙여 보내고, login_challenge는 플로우에 있다
@@ -21,6 +27,14 @@
   const challenge = $derived(urlChallenge ?? screen.flow?.oauth2_login_challenge ?? null);
 
   const linkEmail = $derived(screen.flow && accountLinkEmail(screen.flow));
+
+  // 게스트를 받는 모임에서 시작한 로그인이면 그 모임
+  const meeting = $derived(screen.flow && guestMeeting(screen.flow, TURNSTILE_SITE_KEY));
+
+  // 게스트로 참여하는 폼. 처음 열 때 만들고, 회원 로그인으로 돌아갔다 와도 입력은 그대로다
+  let guest = $state<{ strand: GuestStrand; turnstile: Turnstile } | null>(null);
+
+  let guestOpen = $state(false);
 
   // refresh=true를 붙이면 세션 쿠키가 남은 브라우저에서도 로그인 플로우가 만들어진다
   async function start(id: string | null) {
@@ -64,6 +78,34 @@
     });
   }
 
+  function openGuest() {
+    if (!meeting) return;
+
+    if (guest?.strand.meeting !== meeting) {
+      const turnstile = new Turnstile(TURNSTILE_SITE_KEY);
+
+      guest = { strand: new GuestStrand(meeting, turnstile, fetch), turnstile };
+    }
+
+    guestOpen = true;
+  }
+
+  function enterGuest() {
+    const flow = screen.flow;
+
+    const strand = guest?.strand;
+
+    if (!flow || !strand) return;
+
+    screen.run(async () => {
+      const outcome = await strand.enter(flow);
+
+      // 거절된 제출의 응답은 새 csrf_token을 가진 같은 플로우다. 안내는 게스트 폼이 맡는다
+      if (outcome?.kind === 'flow') screen.flow = outcome.flow;
+      else if (outcome) await screen.apply(outcome);
+    });
+  }
+
   onMount(() => {
     const params = new URLSearchParams(location.search);
 
@@ -76,17 +118,39 @@
   <title>로그인 | momeet</title>
 </svelte:head>
 
-<LoginScreen
-  bind:email
-  bind:password
-  fieldErrors={screen.fieldErrors}
-  notice={screen.notice}
-  disabled={screen.disabled}
-  {signedIn}
-  {linkEmail}
-  registrationHref={accountHref('registration', null, challenge)}
-  recoveryHref={accountHref('recovery', null, challenge)}
-  google={screen.google}
-  ongoogle={google}
-  onsubmit={submit}
-/>
+{#if guest && guestOpen && meeting}
+  {@const { strand, turnstile } = guest}
+  <GuestLoginScreen
+    bind:name={strand.name}
+    bind:password={strand.password}
+    kind={strand.kind}
+    nameErrors={strand.nameErrors}
+    passwordErrors={strand.passwordErrors}
+    message={strand.message}
+    notice={screen.notice}
+    disabled={screen.disabled}
+    onnameblur={() => strand.find()}
+    onsubmit={enterGuest}
+    onlogin={() => (guestOpen = false)}
+  >
+    {#snippet turnstileBox()}
+      <TurnstileBox {turnstile} />
+    {/snippet}
+  </GuestLoginScreen>
+{:else}
+  <LoginScreen
+    bind:email
+    bind:password
+    fieldErrors={screen.fieldErrors}
+    notice={screen.notice}
+    disabled={screen.disabled}
+    {signedIn}
+    {linkEmail}
+    registrationHref={accountHref('registration', null, challenge)}
+    recoveryHref={accountHref('recovery', null, challenge)}
+    google={screen.google}
+    ongoogle={google}
+    onguest={meeting && !linkEmail ? openGuest : undefined}
+    onsubmit={submit}
+  />
+{/if}

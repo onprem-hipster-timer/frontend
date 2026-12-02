@@ -15,6 +15,8 @@ export type UiNode = {
 
 export type Flow = {
   id: string;
+  // Hydra의 인가 요청. 로그인 플로우를 login_challenge로 만들었을 때만 있다
+  oauth2_login_request?: { request_url?: string };
   state?: string;
   ui: { action: string; messages?: UiText[]; nodes: UiNode[] };
   identity?: { traits?: { email?: string } };
@@ -61,11 +63,17 @@ export type FlowName = 'login' | 'registration' | 'recovery' | 'verification' | 
 
 export type Screen = FlowName | 'consent' | 'error';
 
+// 게스트 단계의 요청(backend의 이름 찾기·생성, 게스트 로그인 제출)에 Cloudflare Turnstile 토큰을 싣는 헤더. 토큰은 한 번만 쓸 수 있다
+export function turnstileHeader(token: string) {
+  return { 'X-Turnstile-Token': token };
+}
+
 // auth에 JSON으로 요청한다. 연결하지 못하면 status 0을 돌려준다
 export async function call(
   fetcher: typeof fetch,
   url: string,
-  body?: SubmitValues | { consent_challenge: string; accept: boolean }
+  body?: SubmitValues | { consent_challenge: string; accept: boolean },
+  turnstileToken?: string
 ): Promise<AuthResponse> {
   let response: Response;
 
@@ -73,9 +81,11 @@ export async function call(
     response = await fetcher(url, {
       method: body ? 'POST' : 'GET',
       credentials: 'include',
-      headers: body
-        ? { Accept: 'application/json', 'Content-Type': 'application/json' }
-        : { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        ...(body && { 'Content-Type': 'application/json' }),
+        ...(turnstileToken && turnstileHeader(turnstileToken))
+      },
       body: body && JSON.stringify(body)
     });
   } catch {
@@ -108,15 +118,16 @@ export function getFlow(fetcher: typeof fetch, name: FlowName, id: string): Prom
   return call(fetcher, `${selfService}/${name}/flows?id=${encodeURIComponent(id)}`);
 }
 
-// 플로우의 ui.action에 값과 그 플로우의 csrf_token을 보낸다
+// 플로우의 ui.action에 값과 그 플로우의 csrf_token을 보낸다. 게스트 로그인 제출만 turnstileToken을 싣는다
 export function submitFlow(
   fetcher: typeof fetch,
   flow: Flow,
-  values: SubmitValues
+  values: SubmitValues,
+  turnstileToken?: string
 ): Promise<AuthResponse> {
   const csrf = nodeValue(flow, 'csrf_token');
 
-  return call(fetcher, flow.ui.action, { ...values, csrf_token: csrf });
+  return call(fetcher, flow.ui.action, { ...values, csrf_token: csrf }, turnstileToken);
 }
 
 // 플로우가 Google 로그인을 제공하는지. auth의 Kratos가 Google을 켰을 때만 oidc 버튼 node가 있다
