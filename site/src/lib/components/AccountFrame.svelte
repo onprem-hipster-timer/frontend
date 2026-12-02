@@ -28,8 +28,8 @@
     class="flex w-full max-w-sm min-w-0 flex-col gap-6 md:rounded-xl md:border md:bg-card md:p-8 md:shadow-sm"
   >
     <!-- 랜딩의 메뉴(SiteNav)처럼 배지와 mo.momeet, 그 아래 한글 이름 -->
-    <a href="/" class="mx-auto flex w-fit flex-col items-center gap-1 rounded-sm">
-      <span class="flex items-center gap-2 text-2xl font-bold tracking-tight">
+    <a href="/" class="mx-auto flex w-fit max-w-full flex-col items-center gap-1 rounded-sm">
+      <span class="flex max-w-full items-center gap-2 text-2xl font-bold tracking-tight">
         <img
           src="/landing/img/momo-badge-64.webp"
           srcset="/landing/img/momo-badge-64.webp 64w, /landing/img/momo-badge-128.webp 128w"
@@ -38,7 +38,7 @@
           height="32"
           alt=""
           class="size-8"
-        />mo.momeet
+        /><span class="min-w-0 wrap-anywhere">mo.momeet</span>
       </span>
       <span class="text-sm text-muted-foreground">모모밋</span>
     </a>
