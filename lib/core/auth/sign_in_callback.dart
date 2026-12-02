@@ -13,24 +13,25 @@ import 'package:momeet/core/auth/oauth/oauth_session.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 브라우저 주소 [page]가 로그인 콜백(경로나 해시 뒤의 앱 경로)이면 [session]으로 로그인을 마치고, 이어서 열 앱 경로를
-/// 돌려준다. 콜백이 아니면 null.
+/// 브라우저 주소 [page]가 로그인 콜백(경로나 해시 뒤의 앱 경로)이면 [session]이 주는 세션으로 로그인을 마치고, 이어서
+/// 열 앱 경로를 돌려준다. 콜백이 아니면 세션을 만들지 않고 null이다.
 ///
 /// - 로그인했으면 남긴 돌아갈 위치다. 라우터가 로그인 뒤 `redirect`를 검사하는 것과 같이 검사한다.
 ///   게스트로 로그인했고 돌아갈 위치가 모임 화면이면 그 모임을 게스트의 모임으로 적어 둔다.
 /// - 실패했으면 로그인 화면이 그 까닭을 보이고 다시 로그인하게 한다(`failed`).
 Future<String?> completeSignInCallback(
   Uri page,
-  OAuthSession session,
+  OAuthSession Function() session,
   SharedPreferences prefs,
 ) async {
   final callback = page.path == oauthCallbackPath
       ? page
       : Uri.tryParse(page.fragment);
   if (callback == null || callback.path != oauthCallbackPath) return null;
-  switch (await session.completeSignIn(callback)) {
+  final signIn = session();
+  switch (await signIn.completeSignIn(callback)) {
     case OAuthSignedIn(:final returnTo):
-      final claims = AccessTokenClaims.tryParse(session.accessToken ?? '');
+      final claims = AccessTokenClaims.tryParse(signIn.accessToken ?? '');
       final meetingId = _meetingOf(returnTo);
       if (claims != null &&
           claims.schemaId == guestSchemaId &&

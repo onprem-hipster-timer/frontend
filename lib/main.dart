@@ -54,7 +54,7 @@ void main() async {
     );
     final next = await completeSignInCallback(
       Uri.base,
-      callback.read(oauthSessionProvider),
+      () => callback.read(oauthSessionProvider),
       prefs,
     );
     callback.dispose();

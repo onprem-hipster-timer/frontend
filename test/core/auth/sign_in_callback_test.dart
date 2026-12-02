@@ -41,7 +41,7 @@ void main() {
     await reload();
     return completeSignInCallback(
       Uri.parse('https://app.example.com/#$route'),
-      session(),
+      session,
       harness.prefs,
     );
   }
@@ -58,12 +58,24 @@ void main() {
       Uri.parse(
         'https://app.example.com/oauth/callback?code=code-1&state=$state',
       ),
-      session(),
+      session,
       harness.prefs,
     );
 
     expect(next, '/meetings/abc');
     expect(await harness.storedTokens(), isNotNull);
+  });
+
+  test('콜백이 아닌 주소로 열리면 로그인 세션을 만들지 않는다', () async {
+    await setUpHarness();
+
+    final next = await completeSignInCallback(
+      Uri.parse('https://app.example.com/#/meetings/abc'),
+      () => fail('세션을 만들었다'),
+      harness.prefs,
+    );
+
+    expect(next, isNull);
   });
 
   test('콜백이 아닌 주소로 열리면 아무것도 하지 않는다', () async {
