@@ -8,7 +8,7 @@ const double kDraggingOpacity = 0.5;
 
 /// 고칠 수 있는 할 일 트리 한 줄. 펼친 하위 줄 [children]을 그 아래에 이어 둔다.
 ///
-/// 하위가 있으면([onToggleExpand]) 펼침 버튼을 두고, [status]·[meta]·타이머 시작([timerButton])·수정·삭제를 둔다.
+/// 하위가 있으면([onToggleExpand]) 펼침 버튼을 두고, [status]·[meta]·타이머 시작([timerButton])·공유 설정([visibilityButton])·수정·삭제를 둔다.
 /// 버튼을 옆에 두면 제목 칸이 너무 좁아지는 폭이면 버튼을 제목 아래로 내린다.
 /// 길게 눌러 끌 수 있고, 다른 줄을 끌어 이 줄 위에 올리면 놓을 수 있는지([canAccept])에 따라
 /// 주색·오류색 테두리를 두른다.
@@ -22,6 +22,7 @@ class EditableTodoTreeTileView extends StatelessWidget {
     required this.status,
     this.meta = const [],
     this.timerButton,
+    this.visibilityButton,
     required this.onEdit,
     required this.onDelete,
     this.selected = false,
@@ -49,6 +50,9 @@ class EditableTodoTreeTileView extends StatelessWidget {
   /// 수정·삭제 앞의 타이머 시작 버튼. 타이머를 연결할 수 없는 할 일이면 null
   final Widget? timerButton;
 
+  /// 수정·삭제 앞의 공유 설정 버튼. null이면 두지 않는다
+  final Widget? visibilityButton;
+
   /// null이면 누를 수 없는 모양이다. 체험하기가 길 밖의 수정·삭제를 보이기만 하려고 쓴다
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -73,6 +77,7 @@ class EditableTodoTreeTileView extends StatelessWidget {
     final onToggleExpand = this.onToggleExpand;
     final actions = _TileActions(
       timerButton: timerButton,
+      visibilityButton: visibilityButton,
       onEdit: onEdit,
       onDelete: onDelete,
     );
@@ -106,6 +111,7 @@ class EditableTodoTreeTileView extends StatelessWidget {
                 _TileActions.crowds(
                   context,
                   timerButton != null,
+                  visibilityButton != null,
                   constraints.maxWidth - depth * kIndentWidth,
                 ),
               ),
@@ -221,24 +227,34 @@ class _ExpandButton extends StatelessWidget {
   }
 }
 
-/// 타이머 시작·수정·삭제 버튼
+/// 타이머 시작·공유 설정·수정·삭제 버튼
 class _TileActions extends StatelessWidget {
   const _TileActions({
     required this.timerButton,
+    required this.visibilityButton,
     required this.onEdit,
     required this.onDelete,
   });
 
   final Widget? timerButton;
+  final Widget? visibilityButton;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
   /// [width] 폭의 줄에 버튼을 옆에 두면 제목 칸이 글자 배율을 반영한 최소 폭(140)보다 좁아지는지
   ///
-  /// 타이머 버튼([timerButton])은 40, 왼쪽 펼침·상태 칸과 여백은 64, 제목과 버튼 사이는 8이다.
-  static bool crowds(BuildContext context, bool timerButton, double width) {
+  /// 타이머 버튼([timerButton])·공유 설정 버튼([visibilityButton])은 40씩, 왼쪽 펼침·상태 칸과 여백은 64, 제목과 버튼 사이는 8이다.
+  static bool crowds(
+    BuildContext context,
+    bool timerButton,
+    bool visibilityButton,
+    double width,
+  ) {
     final buttons =
-        (timerButton ? 40 : 0) + AppEditDeleteButtons.widthOf(context) + 8;
+        (timerButton ? 40 : 0) +
+        (visibilityButton ? 40 : 0) +
+        AppEditDeleteButtons.widthOf(context) +
+        8;
     return width - 64 - buttons < MediaQuery.textScalerOf(context).scale(140);
   }
 
@@ -249,6 +265,7 @@ class _TileActions extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         ?timerButton,
+        ?visibilityButton,
         AppEditDeleteButtons(onEdit: onEdit, onDelete: onDelete),
       ],
     );

@@ -8,19 +8,24 @@ import 'package:material_ui/material_ui.dart';
 import 'package:momeet/features/tag/presentation/pages/tag_management_page.dart';
 import 'package:momeet/features/tag/presentation/widgets/tag_form_sheet.dart';
 import 'package:momeet/features/tag/presentation/widgets/tag_group_form_sheet.dart';
+import 'package:momeet/features/todo/presentation/pages/shared_todos_page.dart';
 import 'package:momeet/features/todo/presentation/pages/todo_dashboard_page.dart';
 import 'package:momeet/features/todo/presentation/pages/todo_group_detail_page.dart';
 import 'package:momeet/features/todo/presentation/pages/todo_picker_page.dart';
 import 'package:momeet/features/todo/presentation/providers/timer_providers.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_group_field_view.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_form_sheet.dart';
+import 'package:momeet/features/todo/presentation/utils/todo_tree_builder.dart';
+import 'package:momeet/features/todo/presentation/utils/todo_visibility_sheet.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_group_form_sheet.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
+import 'package:momeet/shared/providers/friend_providers.dart';
 
 import '../helpers/fake_rest_clients.dart';
 import '../helpers/layout_audit_app.dart';
 import '../helpers/schedule_fixtures.dart';
+import '../helpers/timer_fixtures.dart';
 
 /// 할 일·태그 화면과 폼 시트를 화면 크기 × 글자 배율 × 긴 문구로 점검한다.
 ///
@@ -47,13 +52,14 @@ void main() {
     ],
   );
 
-  List<Override> overrides(String text) => [
+  List<Override> overrides(String text, {List<TodoRead> shared = const []}) => [
     todosApiProvider.overrideWithValue(
       FakeTodosClient(
         [
           todo('todo-1', text),
           todo('todo-2', text, parentId: 'todo-1'),
           todo('todo-3', '짧은 할 일'),
+          ...shared,
         ],
         [
           makeTodoGroup(id: 'group-work', name: text, description: text),
@@ -82,6 +88,42 @@ void main() {
     subject: '그룹·할 일 제목',
     build: (text) =>
         app(text, const TodoGroupDetailPage(groupId: 'group-work')),
+  );
+
+  // 친구(이름도 [text])가 공유한 할 일 둘(상위·하위)과 친구 목록에 없는 사람이 공유한 할 일 하나
+  Widget withShared(String text, Widget child) {
+    TodoRead shared(String id, String owner, {String? parentId}) => todo(
+      id,
+      text,
+      parentId: parentId,
+    ).copyWith(isShared: true, ownerId: owner, todoGroupId: '$owner-group');
+    return wrapWithApp(
+      overrides: [
+        ...overrides(
+          text,
+          shared: [
+            shared('shared-1', 'friend-1'),
+            shared('shared-2', 'friend-1', parentId: 'shared-1'),
+            shared('shared-3', 'stranger'),
+          ],
+        ),
+        friendsProvider.overrideWith(
+          (ref) async => [makeFriend('friend-1', displayName: text)],
+        ),
+      ],
+    )(child);
+  }
+
+  testLayoutAudit(
+    'todo_dashboard_page_shared',
+    subject: '그룹 이름·공유받은 할 일',
+    build: (text) => withShared(text.value, const TodoDashboardPage()),
+  );
+
+  testLayoutAudit(
+    'shared_todos_page',
+    subject: '공유한 친구 이름·할 일 제목',
+    build: (text) => withShared(text.value, const SharedTodosPage()),
   );
 
   testLayoutAudit(
@@ -156,6 +198,44 @@ void main() {
         ),
       ),
     ),
+  );
+
+  // 마감과 하위 할 일이 있는 할 일의 공유 설정 시트. 친구 이름에 [text]를 넣는다
+  testLayoutAudit(
+    'todo_visibility_sheet',
+    subject: '친구 이름',
+    build: (text) {
+      final visibility = FakeResourceVisibilityClient()
+        ..put(
+          ResourceType.todo,
+          'todo-1',
+          const VisibilityUpdate(
+            level: VisibilityLevel.selected,
+            allowedUserIds: ['friend-1'],
+          ),
+        );
+      final tree = buildTodoTree([
+        todo('todo-1', text.value).copyWith(deadline: DateTime.utc(2026, 5, 1)),
+        todo('todo-2', '짧은 할 일', parentId: 'todo-1'),
+      ]);
+      return wrapWithApp(
+        overrides: [
+          ...overrides(text.value),
+          visibilityApiProvider.overrideWithValue(visibility),
+          friendsProvider.overrideWith(
+            (ref) async => [
+              makeFriend('friend-1', displayName: text.value),
+              makeFriend('friend-2', displayName: '민수'),
+            ],
+          ),
+        ],
+      )(
+        OpenOnStart(
+          open: (context) =>
+              showTodoVisibilitySheet(context, tree.getNode('todo-1')!),
+        ),
+      );
+    },
   );
 
   testLayoutAudit(

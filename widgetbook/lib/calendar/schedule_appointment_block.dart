@@ -49,6 +49,10 @@ Widget scheduleAppointmentBlock(BuildContext context) {
     options: planTags,
     labelBuilder: (tag) => tag.name,
   );
+  final shared = knobs.boolean(
+    label: '공유받은 일정',
+    description: '친구가 공유한 일정은 옅은 바탕에 테두리를 두르고 제목 앞에 공유 표시를 둔다',
+  );
   final more = knobs.boolean(
     label: '+N 자리',
     description: '월간 칸에 다 들어가지 않은 일정들 대신 숨긴 수를 보이는 자리. 누르면 그날 일정 목록이 열린다',
@@ -77,6 +81,7 @@ Widget scheduleAppointmentBlock(BuildContext context) {
         size: size,
         child: ScheduleAppointmentBlock(
           viewType: view,
+          shared: shared,
           details: CalendarAppointmentDetails(
             start,
             more ? List.filled(3, appointment) : [appointment],

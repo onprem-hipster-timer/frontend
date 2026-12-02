@@ -14,7 +14,7 @@ Widget timerShareButton(BuildContext context) {
         label: '공유 범위',
         description: '누르면 공유 설정 시트가 열린다. 선택한 친구는 모모·토끼를 고른 채로 열린다',
         options: const <(String, VisibilityLevel?)>[
-          ('비공개', null),
+          ('나만 보기', null),
           ('친구 공개', VisibilityLevel.friends),
           ('선택한 친구', VisibilityLevel.selected),
           ('이메일 지정', VisibilityLevel.allowedEmails),
