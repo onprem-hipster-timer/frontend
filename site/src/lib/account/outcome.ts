@@ -1,0 +1,134 @@
+// auth 응답을 화면이 할 일로 바꾸고, Kratos 메시지와 오류를 한국어 문구로 바꾼다.
+// 문구는 앱(lib/features/auth/domain/auth_error_type.dart)과 같은 것을 쓴다
+import type { AuthResponse, Flow, UiText } from './auth';
+
+export type Notice = { text: string; tone: 'info' | 'error' };
+
+export type Outcome =
+  // 브라우저를 이 주소로 보낸다
+  | { kind: 'go'; url: string }
+  // 이 플로우로 계속한다
+  | { kind: 'flow'; flow: Flow }
+  // 플로우가 만료되어 새로 만들어야 한다
+  | { kind: 'expired' }
+  | { kind: 'failed'; notice: Notice };
+
+export const expiredNotice: Notice = {
+  text: '요청 시간이 지났습니다.\n처음부터 다시 시도해주세요',
+  tone: 'error'
+};
+
+// 어느 화면의 응답에서나 같은 것을 처리한다
+export function settle(res: AuthResponse): Outcome {
+  const { body } = res;
+
+  if (
+    res.status === 422 &&
+    body.error?.id === 'browser_location_change_required' &&
+    body.redirect_browser_to
+  ) {
+    return { kind: 'go', url: body.redirect_browser_to };
+  }
+
+  if (res.status === 410 || body.error?.id === 'self_service_flow_expired') {
+    return { kind: 'expired' };
+  }
+
+  if (body.id && body.ui) return { kind: 'flow', flow: { ...body, id: body.id, ui: body.ui } };
+
+  return { kind: 'failed', notice: errorNotice(res) };
+}
+
+// Kratos 메시지 id별 문구. 목록에 없는 id는 Kratos의 문구(영어)를 그대로 보인다
+const messages = new Map<number, string>([
+  [1010003, '계속하려면 다시 로그인해주세요'],
+  [1060001, '본인 확인을 마쳤습니다. 새 비밀번호를 입력해주세요.'],
+  [1060003, '메일로 받은 6자리 코드를 입력해주세요.'],
+  [1080002, '이메일이 인증되었습니다. 로그인해주세요.'],
+  [1080003, '메일로 받은 6자리 코드를 입력해주세요.'],
+  [4000002, '필수 항목을 입력해주세요'],
+  [4000005, '사용할 수 없는 비밀번호입니다.\n다른 비밀번호를 입력해주세요'],
+  [4000006, '이메일 또는 비밀번호가 올바르지 않습니다'],
+  [4000007, '이미 가입된 이메일입니다'],
+  [4000031, '이메일과 비슷한 비밀번호는 쓸 수 없습니다'],
+  [4000032, '비밀번호는 8자 이상이어야 합니다'],
+  [4000033, '비밀번호는 72자 이하여야 합니다'],
+  [4000034, '유출된 적이 있는 비밀번호입니다.\n다른 비밀번호를 사용해주세요'],
+  [4000039, '이전과 다른 비밀번호를 입력해주세요'],
+  [4060006, '코드가 올바르지 않거나 이미 사용되었습니다'],
+  [4070006, '코드가 올바르지 않거나 이미 사용되었습니다']
+]);
+
+export function messageText(message: UiText): string {
+  return messages.get(message.id) ?? message.text;
+}
+
+// 칸 이름(Kratos node의 name)별 오류 문구
+export type FieldErrors = Partial<Record<string, string[]>>;
+
+export type FlowMessages = { notice: Notice | null; fieldErrors: FieldErrors };
+
+// 플로우의 메시지를 칸별 오류와 알림으로 나눈다. fields에 없는 칸(숨은 칸 등)의 메시지는 알림에 넣는다
+
+export function flowMessages(flow: Flow, fields: string[]): FlowMessages {
+  const general = [...(flow.ui.messages ?? [])];
+  const fieldErrors: FieldErrors = {};
+
+  for (const node of flow.ui.nodes) {
+    const name = node.attributes.name ?? '';
+
+    if (node.messages.length === 0) continue;
+
+    if (fields.includes(name)) {
+      fieldErrors[name] = node.messages.map(messageText);
+    } else {
+      general.push(...node.messages);
+    }
+  }
+
+  if (general.length === 0) return { notice: null, fieldErrors };
+
+  return {
+    notice: {
+      text: general.map(messageText).join('\n'),
+      tone: general.some((message) => message.type === 'error') ? 'error' : 'info'
+    },
+    fieldErrors
+  };
+}
+
+// auth의 오류 id별 문구
+const errors = new Map<string, string>([
+  ['invalid_identifier', '이메일은 영문, 숫자, 기호로만 입력해주세요'],
+  ['address_not_accepted', '이 주소로는 메일을 보낼 수 없습니다. 다른 주소를 입력해주세요'],
+  ['settings_require_email_recovery', '비밀번호를 바꾸려면 메일로 받은 코드로 본인을 확인해주세요'],
+  ['session_already_available', '이미 로그인되어 있습니다'],
+  ['session_inactive', '비밀번호를 바꾸려면 메일로 받은 코드로 본인을 확인해주세요'],
+  ['session_refresh_required', '보안을 위해 다시 로그인한 뒤 시도해주세요'],
+  ['security_csrf_violation', '화면을 새로 고친 뒤 다시 시도해주세요'],
+  ['consent_forbidden', '다른 계정으로 로그인되어 있습니다. 앱에서 다시 로그인해주세요'],
+  ['invalid_consent_challenge', '요청 시간이 지났습니다.\n앱에서 처음부터 다시 시도해주세요']
+]);
+
+const unknownError = '오류가 발생했습니다. 잠시 후 다시 시도해주세요';
+
+// 플로우 본문이 아닌 응답(요청 제한, 거부, 연결 실패)의 알림
+export function errorNotice(res: AuthResponse): Notice {
+  if (res.status === 429) {
+    const seconds = Number(res.retryAfter);
+
+    return {
+      text:
+        seconds > 0
+          ? `요청이 너무 많습니다.\n${seconds}초 뒤에 다시 시도해주세요`
+          : '요청이 너무 많습니다.\n잠시 후 다시 시도해주세요',
+      tone: 'error'
+    };
+  }
+
+  if (res.status === 0) return { text: '네트워크 연결을 확인해주세요', tone: 'error' };
+
+  if (res.status >= 500) return { text: unknownError, tone: 'error' };
+
+  return { text: errors.get(res.body.error?.id ?? '') ?? unknownError, tone: 'error' };
+}

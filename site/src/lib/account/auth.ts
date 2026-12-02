@@ -1,0 +1,185 @@
+// 계정 화면이 auth(Kratos, 클라이언트 승인 서비스)와 주고받는 요청. 쿠키를 함께 보내고, 토큰은 다루지 않는다.
+// 요구 사항은 auth 저장소의 docs/integrate/screens/common.md에 있다
+import { AUTH_PUBLIC_URL } from '$app/env/public';
+
+const selfService = `${AUTH_PUBLIC_URL}/identity/self-service`;
+
+export type UiText = { id: number; text: string; type: string };
+
+export type UiNode = { attributes: { name?: string; value?: string }; messages: UiText[] };
+
+export type Flow = {
+  id: string;
+  state?: string;
+  ui: { action: string; messages?: UiText[]; nodes: UiNode[] };
+  identity?: { traits?: { email?: string } };
+};
+
+type ContinueWith = { action: string; flow?: { id: string } };
+
+// auth가 돌려주는 JSON 중 화면이 읽는 필드. 응답마다 일부만 온다
+export type AuthBody = Partial<Flow> & {
+  error?: {
+    id?: string;
+    code?: number;
+    message?: string;
+    reason?: string;
+    details?: { continue_with?: ContinueWith[] };
+  };
+  redirect_browser_to?: string;
+  redirect_to?: string;
+  logout_url?: string;
+  session?: { id: string };
+  continue_with?: ContinueWith[];
+  client_id?: string;
+  client_name?: string;
+  requested_scope?: string[];
+};
+
+// status 0은 연결하지 못한 것이다
+export type AuthResponse = { status: number; body: AuthBody; retryAfter: string | null };
+
+export type SubmitValues = {
+  method: 'password' | 'code';
+  identifier?: string;
+  password?: string;
+  traits?: { email: string };
+  email?: string;
+  code?: string;
+  csrf_token?: string;
+};
+
+export type FlowName = 'login' | 'registration' | 'recovery' | 'verification' | 'settings';
+
+export type Screen = FlowName | 'consent' | 'error';
+
+// auth에 JSON으로 요청한다. 연결하지 못하면 status 0을 돌려준다
+export async function call(
+  fetcher: typeof fetch,
+  url: string,
+  body?: SubmitValues | { consent_challenge: string; accept: boolean }
+): Promise<AuthResponse> {
+  let response: Response;
+
+  try {
+    response = await fetcher(url, {
+      method: body ? 'POST' : 'GET',
+      credentials: 'include',
+      headers: body
+        ? { Accept: 'application/json', 'Content-Type': 'application/json' }
+        : { Accept: 'application/json' },
+      body: body && JSON.stringify(body)
+    });
+  } catch {
+    return { status: 0, body: {}, retryAfter: null };
+  }
+
+  // SAFETY: auth의 JSON 응답이다. 화면은 필드마다 있는지 확인하고 읽는다
+  const json = (await response.json().catch(() => ({}))) as AuthBody;
+
+  return { status: response.status, body: json, retryAfter: response.headers.get('Retry-After') };
+}
+
+// id가 있으면 그 플로우를 읽고, 없거나 읽지 못하면 params로 새로 만든다
+export async function loadFlow(
+  fetcher: typeof fetch,
+  name: FlowName,
+  id: string | null,
+  params: Record<string, string | null> = {}
+): Promise<AuthResponse> {
+  if (id) {
+    const res = await getFlow(fetcher, name, id);
+
+    if (res.status === 200) return res;
+  }
+
+  return call(fetcher, `${selfService}/${name}/browser${query(params)}`);
+}
+
+export function getFlow(fetcher: typeof fetch, name: FlowName, id: string): Promise<AuthResponse> {
+  return call(fetcher, `${selfService}/${name}/flows?id=${encodeURIComponent(id)}`);
+}
+
+// 플로우의 ui.action에 값과 그 플로우의 csrf_token을 보낸다
+export function submitFlow(
+  fetcher: typeof fetch,
+  flow: Flow,
+  values: SubmitValues
+): Promise<AuthResponse> {
+  const csrf = nodeValue(flow, 'csrf_token');
+
+  return call(fetcher, flow.ui.action, { ...values, csrf_token: csrf });
+}
+
+export function nodeValue(flow: Flow, name: string): string {
+  return flow.ui.nodes.find((node) => node.attributes.name === name)?.attributes.value ?? '';
+}
+
+// 브라우저의 Kratos 세션을 끝낸다
+export async function logout(fetcher: typeof fetch): Promise<AuthResponse> {
+  const res = await call(fetcher, `${selfService}/logout/browser`);
+
+  if (res.status !== 200 || !res.body.logout_url) return res;
+
+  return call(fetcher, res.body.logout_url);
+}
+
+export function readConsentRequest(
+  fetcher: typeof fetch,
+  challenge: string
+): Promise<AuthResponse> {
+  return call(
+    fetcher,
+    `${AUTH_PUBLIC_URL}/consent/request?consent_challenge=${encodeURIComponent(challenge)}`
+  );
+}
+
+export function decideConsent(
+  fetcher: typeof fetch,
+  challenge: string,
+  accept: boolean
+): Promise<AuthResponse> {
+  return call(fetcher, `${AUTH_PUBLIC_URL}/consent`, { consent_challenge: challenge, accept });
+}
+
+export function readFlowError(fetcher: typeof fetch, id: string): Promise<AuthResponse> {
+  return call(fetcher, `${selfService}/errors?id=${encodeURIComponent(id)}`);
+}
+
+// 화면 사이에 주소로 넘기는 값은 flow와 login_challenge뿐이다
+export function accountHref(
+  screen: Screen,
+  flow: string | null | undefined,
+  loginChallenge: string | null
+): string {
+  return `/account/${screen}${query({ flow: flow ?? null, login_challenge: loginChallenge })}`;
+}
+
+// auth가 준 주소 중 http, https만 따른다. 상대 주소(이 사이트의 화면)는 현재 주소를 기준으로 푼다
+export function safeTarget(url: string, base: string): string | null {
+  let target: URL;
+
+  try {
+    target = new URL(url, base);
+  } catch {
+    return null;
+  }
+
+  return target.protocol === 'https:' || target.protocol === 'http:' ? target.href : null;
+}
+
+export function continueFlowId(
+  items: ContinueWith[] | undefined,
+  action: 'show_verification_ui' | 'show_settings_ui'
+): string | null {
+  return items?.find((item) => item.action === action)?.flow?.id ?? null;
+}
+
+// 값이 없는 매개변수를 뺀 쿼리 문자열. 하나도 없으면 빈 문자열
+function query(params: Record<string, string | null>): string {
+  const search = new URLSearchParams(
+    Object.entries(params).flatMap(([key, value]) => (value ? [[key, value]] : []))
+  ).toString();
+
+  return search ? `?${search}` : '';
+}

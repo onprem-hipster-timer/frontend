@@ -1,0 +1,68 @@
+// 화면마다 다른 응답 처리. 공통 처리는 settle(outcome.ts)이 맡는다
+import {
+  accountHref,
+  continueFlowId,
+  getFlow,
+  submitFlow,
+  type AuthResponse,
+  type Flow,
+  type SubmitValues
+} from './auth';
+import { errorNotice, settle, type Notice, type Outcome } from './outcome';
+
+// 로그인 제출 뒤. login_challenge 없이 연 화면은 이어 갈 인가 요청이 없어 로그인했다는 것만 알린다
+export function afterLogin(
+  res: AuthResponse,
+  loginChallenge: string | null
+): Outcome | { kind: 'signed-in' } {
+  if (res.body.error?.id === 'session_verified_address_required') {
+    // 이메일 인증 전 계정. Kratos가 인증 코드를 다시 보내고 그 인증 플로우를 알려 준다
+    const flow = continueFlowId(res.body.error.details?.continue_with, 'show_verification_ui');
+
+    return { kind: 'go', url: accountHref('verification', flow, loginChallenge) };
+  }
+
+  if (res.status === 200 && res.body.session) return { kind: 'signed-in' };
+
+  return settle(res);
+}
+
+// 회원 가입 제출 뒤. 가입하면 로그인되지 않고 이메일 인증으로 간다
+export function afterRegistration(res: AuthResponse, loginChallenge: string | null): Outcome {
+  const flow = res.status === 200 && continueFlowId(res.body.continue_with, 'show_verification_ui');
+
+  if (flow) return { kind: 'go', url: accountHref('verification', flow, loginChallenge) };
+
+  return settle(res);
+}
+
+// 계정 복구 제출 뒤. 코드를 확인하면 비밀번호를 바꿀 설정 플로우로 간다
+export function afterRecovery(res: AuthResponse, loginChallenge: string | null): Outcome {
+  const flow = res.status === 200 && continueFlowId(res.body.continue_with, 'show_settings_ui');
+
+  if (flow) return { kind: 'go', url: accountHref('settings', flow, loginChallenge) };
+
+  return settle(res);
+}
+
+// 설정 플로우를 읽거나 제출한 뒤. 계정 복구로 만든 세션이 없으면 계정 복구로 가게 한다
+export function afterSettings(res: AuthResponse): Outcome | { kind: 'recover'; notice: Notice } {
+  const id = res.body.error?.id;
+
+  if (id === 'session_inactive' || id === 'settings_require_email_recovery') {
+    return { kind: 'recover', notice: errorNotice(res) };
+  }
+
+  return settle(res);
+}
+
+// 이메일 인증 제출. 이메일 인증 전 로그인에서 연 플로우는 코드가 맞아도 404가 오므로 플로우를 다시 읽는다
+export async function submitVerification(
+  fetcher: typeof fetch,
+  flow: Flow,
+  values: SubmitValues
+): Promise<AuthResponse> {
+  const res = await submitFlow(fetcher, flow, values);
+
+  return res.status === 404 ? getFlow(fetcher, 'verification', flow.id) : res;
+}

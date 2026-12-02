@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import type { AuthBody, AuthResponse, Flow } from './auth';
+import {
+  afterLogin,
+  afterRecovery,
+  afterRegistration,
+  afterSettings,
+  submitVerification
+} from './steps';
+
+function res(status: number, body: AuthBody): AuthResponse {
+  return { status, body, retryAfter: null };
+}
+
+const flow: Flow = {
+  id: 'v1',
+  state: 'sent_email',
+  ui: {
+    action: 'http://localhost:8080/identity/self-service/verification?flow=v1',
+    nodes: [{ attributes: { name: 'csrf_token', value: 'c' }, messages: [] }]
+  }
+};
+
+describe('afterLogin', () => {
+  it('이메일 인증 전 계정이면 받은 인증 플로우로 이메일 인증 화면에 간다', () => {
+    const outcome = afterLogin(
+      res(403, {
+        error: {
+          id: 'session_verified_address_required',
+          details: {
+            continue_with: [
+              { action: 'redirect_browser_to' },
+              { action: 'show_verification_ui', flow: { id: 'v9' } }
+            ]
+          }
+        }
+      }),
+      'ch1'
+    );
+
+    expect(outcome).toEqual({
+      kind: 'go',
+      url: '/account/verification?flow=v9&login_challenge=ch1'
+    });
+  });
+
+  it('login_challenge 없이 로그인하면 세션만 받고 로그인했다고 본다', () => {
+    expect(afterLogin(res(200, { session: { id: 's' } }), null)).toEqual({ kind: 'signed-in' });
+  });
+
+  it('로그인하면 Hydra가 준 주소로 가게 한다', () => {
+    const outcome = afterLogin(
+      res(422, {
+        error: { id: 'browser_location_change_required' },
+        redirect_browser_to: 'http://localhost:8080/oauth2/auth?login_verifier=x'
+      }),
+      'ch1'
+    );
+
+    expect(outcome).toEqual({
+      kind: 'go',
+      url: 'http://localhost:8080/oauth2/auth?login_verifier=x'
+    });
+  });
+});
+
+describe('afterRegistration', () => {
+  it('가입하면 continue_with에서 인증 플로우를 찾아 이메일 인증 화면에 간다', () => {
+    const outcome = afterRegistration(
+      res(200, {
+        continue_with: [
+          { action: 'set_ory_session_token' },
+          { action: 'show_verification_ui', flow: { id: 'v2' } }
+        ]
+      }),
+      null
+    );
+
+    expect(outcome).toEqual({ kind: 'go', url: '/account/verification?flow=v2' });
+  });
+
+  it('이미 가입된 이메일이면 플로우로 돌아와 메시지를 보인다', () => {
+    expect(afterRegistration(res(400, flow), null)).toEqual({ kind: 'flow', flow });
+  });
+});
+
+describe('afterRecovery', () => {
+  it('코드를 확인하면 설정 플로우와 login_challenge를 넘겨 설정 변경 화면에 간다', () => {
+    const outcome = afterRecovery(
+      res(200, { ...flow, continue_with: [{ action: 'show_settings_ui', flow: { id: 's1' } }] }),
+      'ch2'
+    );
+
+    expect(outcome).toEqual({ kind: 'go', url: '/account/settings?flow=s1&login_challenge=ch2' });
+  });
+
+  it('코드를 보낸 뒤에는 같은 플로우로 계속한다', () => {
+    expect(afterRecovery(res(200, flow), null)).toEqual({ kind: 'flow', flow });
+  });
+});
+
+describe('afterSettings', () => {
+  it('세션이 없으면 계정 복구로 가게 한다', () => {
+    const outcome = afterSettings(res(401, { error: { id: 'session_inactive' } }));
+
+    expect(outcome.kind).toBe('recover');
+  });
+
+  it('계정 복구로 만든 세션이 아니면 계정 복구로 가게 한다', () => {
+    const outcome = afterSettings(res(403, { error: { id: 'settings_require_email_recovery' } }));
+
+    expect(outcome).toEqual({
+      kind: 'recover',
+      notice: {
+        text: '비밀번호를 바꾸려면 메일로 받은 코드로 본인을 확인해주세요',
+        tone: 'error'
+      }
+    });
+  });
+
+  it('비밀번호를 바꾸면 success 상태의 플로우로 계속한다', () => {
+    const done = { ...flow, state: 'success' };
+
+    expect(afterSettings(res(200, done))).toEqual({ kind: 'flow', flow: done });
+  });
+});
+
+describe('submitVerification', () => {
+  it('맞는 코드에 404가 오면 플로우를 다시 읽어 인증 결과를 받는다', async () => {
+    const urls: string[] = [];
+
+    const fetcher: typeof fetch = async (input) => {
+      urls.push(String(input));
+
+      return urls.length === 1
+        ? new Response('{}', { status: 404 })
+        : new Response(JSON.stringify({ ...flow, state: 'passed_challenge' }), { status: 200 });
+    };
+
+    const result = await submitVerification(fetcher, flow, { method: 'code', code: '123456' });
+
+    expect(result.body.state).toBe('passed_challenge');
+    expect(urls[1]).toBe('http://localhost:8080/identity/self-service/verification/flows?id=v1');
+  });
+
+  it('404가 아니면 제출 응답을 그대로 돌려준다', async () => {
+    const fetcher: typeof fetch = async () => new Response(JSON.stringify(flow), { status: 200 });
+
+    const result = await submitVerification(fetcher, flow, { method: 'code', code: '000000' });
+
+    expect(result.body.id).toBe('v1');
+  });
+});

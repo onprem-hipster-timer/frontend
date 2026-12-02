@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import type { AuthResponse, Flow } from './auth';
+import { errorNotice, flowMessages, settle } from './outcome';
+
+function res(status: number, body: AuthResponse['body'], retryAfter: string | null = null) {
+  return { status, body, retryAfter };
+}
+
+const flow: Flow = {
+  id: 'f1',
+  ui: {
+    action: 'http://localhost:8080/identity/self-service/login?flow=f1',
+    messages: [],
+    nodes: []
+  }
+};
+
+describe('settle', () => {
+  it('422 browser_location_change_required가 오면 받은 주소로 가게 한다', () => {
+    const outcome = settle(
+      res(422, {
+        error: { id: 'browser_location_change_required' },
+        redirect_browser_to: 'http://localhost:8080/oauth2/auth?login_verifier=v'
+      })
+    );
+
+    expect(outcome).toEqual({
+      kind: 'go',
+      url: 'http://localhost:8080/oauth2/auth?login_verifier=v'
+    });
+  });
+
+  it('입력 값 오류로 400과 플로우 본문이 오면 그 플로우로 계속한다', () => {
+    expect(settle(res(400, flow))).toEqual({ kind: 'flow', flow });
+  });
+
+  it('410이 오면 플로우가 만료되었다고 본다', () => {
+    expect(settle(res(410, {}))).toEqual({ kind: 'expired' });
+  });
+
+  it('상태 코드와 상관없이 self_service_flow_expired가 오면 만료로 본다', () => {
+    expect(settle(res(403, { error: { id: 'self_service_flow_expired' } }))).toEqual({
+      kind: 'expired'
+    });
+  });
+
+  it('플로우 본문이 아닌 거부가 오면 오류 알림을 보인다', () => {
+    expect(settle(res(403, { error: { id: 'security_csrf_violation' } }))).toEqual({
+      kind: 'failed',
+      notice: { text: '화면을 새로 고친 뒤 다시 시도해주세요', tone: 'error' }
+    });
+  });
+
+  it('422인데 이동할 주소가 없으면 이동하지 않고 오류를 알린다', () => {
+    const outcome = settle(res(422, { error: { id: 'browser_location_change_required' } }));
+
+    expect(outcome.kind).toBe('failed');
+  });
+});
+
+describe('flowMessages', () => {
+  it('아는 메시지 id는 앱과 같은 한국어 문구로 바꾼다', () => {
+    const withError: Flow = {
+      ...flow,
+      ui: {
+        ...flow.ui,
+        messages: [{ id: 4000006, text: 'The provided credentials are invalid', type: 'error' }]
+      }
+    };
+
+    expect(flowMessages(withError, []).notice).toEqual({
+      text: '이메일 또는 비밀번호가 올바르지 않습니다',
+      tone: 'error'
+    });
+  });
+
+  it('모르는 메시지 id는 Kratos의 문구를 그대로 보인다', () => {
+    const unknown: Flow = {
+      ...flow,
+      ui: { ...flow.ui, messages: [{ id: 9999999, text: 'Something new', type: 'info' }] }
+    };
+
+    expect(flowMessages(unknown, []).notice).toEqual({ text: 'Something new', tone: 'info' });
+  });
+
+  it('화면에 있는 칸의 메시지는 그 칸의 오류로, 없는 칸의 메시지는 알림으로 나눈다', () => {
+    const nodes: Flow = {
+      ...flow,
+      ui: {
+        ...flow.ui,
+        nodes: [
+          {
+            attributes: { name: 'password' },
+            messages: [{ id: 4000032, text: 'too short', type: 'error' }]
+          },
+          {
+            attributes: { name: 'csrf_token' },
+            messages: [{ id: 4000002, text: 'missing', type: 'error' }]
+          }
+        ]
+      }
+    };
+
+    const { notice, fieldErrors } = flowMessages(nodes, ['password']);
+
+    expect(fieldErrors).toEqual({ password: ['비밀번호는 8자 이상이어야 합니다'] });
+    expect(notice).toEqual({ text: '필수 항목을 입력해주세요', tone: 'error' });
+  });
+
+  it('메시지가 없으면 알림도 칸 오류도 없다', () => {
+    expect(flowMessages(flow, ['password'])).toEqual({ notice: null, fieldErrors: {} });
+  });
+
+  it('안내와 오류가 함께 있으면 오류로 보인다', () => {
+    const mixed: Flow = {
+      ...flow,
+      ui: {
+        ...flow.ui,
+        messages: [
+          { id: 1080003, text: 'sent', type: 'info' },
+          { id: 4070006, text: 'invalid', type: 'error' }
+        ]
+      }
+    };
+
+    expect(flowMessages(mixed, []).notice?.tone).toBe('error');
+  });
+});
+
+describe('errorNotice', () => {
+  it('429가 오면 Retry-After의 초만큼 기다리라고 알린다', () => {
+    expect(errorNotice(res(429, {}, '30')).text).toBe(
+      '요청이 너무 많습니다.\n30초 뒤에 다시 시도해주세요'
+    );
+  });
+
+  it('429에 Retry-After가 없으면 잠시 후 다시 시도하라고 알린다', () => {
+    expect(errorNotice(res(429, {})).text).toBe('요청이 너무 많습니다.\n잠시 후 다시 시도해주세요');
+  });
+
+  it('auth에 연결하지 못하면 네트워크 연결을 확인하라고 알린다', () => {
+    expect(errorNotice(res(0, {})).text).toBe('네트워크 연결을 확인해주세요');
+  });
+
+  it('auth가 5xx로 응답하면 잠시 후 다시 시도하라고 알린다', () => {
+    expect(errorNotice(res(503, {})).text).toBe('오류가 발생했습니다. 잠시 후 다시 시도해주세요');
+  });
+
+  it('모르는 오류 id가 오면 잠시 후 다시 시도하라고 알린다', () => {
+    expect(errorNotice(res(400, { error: { id: 'something_new' } })).text).toBe(
+      '오류가 발생했습니다. 잠시 후 다시 시도해주세요'
+    );
+  });
+
+  it('policy 서비스가 이메일을 거부하면 영문, 숫자, 기호로만 입력하라고 알린다', () => {
+    expect(errorNotice(res(400, { error: { id: 'invalid_identifier' } })).text).toBe(
+      '이메일은 영문, 숫자, 기호로만 입력해주세요'
+    );
+  });
+});
