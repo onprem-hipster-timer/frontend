@@ -569,7 +569,7 @@ ConsentNoticeRead makeConsentNotice({
   DateTime? seenAt,
 }) => ConsentNoticeRead(
   version: version,
-  effectiveAt: effectiveAt ?? DateTime.utc(2099, 5, 31, 15),
+  effectiveAt: effectiveAt ?? DateTime(2099, 6, 1).toUtc(),
   url: url,
   requiresReconsent: requiresReconsent,
   message: message,
