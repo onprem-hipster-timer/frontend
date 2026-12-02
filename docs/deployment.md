@@ -71,7 +71,7 @@ checkout
 
 ## 웹 페이지와 앱 빌드
 
-랜딩(`/`)·체험하기(`/demo`)·모임 소개(`/meet`)·타이머 안내(`/timer`)·약관과 방침(`/privacy`·`/terms`·`/trust`)은 `site/`의 SvelteKit 프로젝트가 정적 HTML로 만듭니다. `web/`에는 앱(Flutter)이 쓰는 파일만 있습니다.
+랜딩(`/`)·체험하기(`/demo`)·모임 소개(`/meet`)·타이머 안내(`/timer`)·약관과 방침(`/privacy`·`/terms`·`/trust`)·계정 화면(`/account/…`)은 `site/`의 SvelteKit 프로젝트가 정적 HTML로 만듭니다. `web/`에는 앱(Flutter)이 쓰는 파일만 있습니다.
 
 `tool/build_web.sh`가 `flutter build web`으로 `build/web`을 만든 뒤 `site/`를 빌드해 그 결과(`site/build/`)를 `build/web`에 덮어씁니다. 인자는 `flutter build web`에 그대로 넘기고, `fvm`이 있으면 `fvm flutter`로 빌드합니다.
 
@@ -82,6 +82,7 @@ tool/build_web.sh --release
 - `index.html`은 `site/`의 랜딩이 `web/index.html`을 덮어씁니다. 랜딩과 체험하기 페이지는 `flutter_bootstrap.js`로 앱을 `#flutter-host`에 띄웁니다.
 - `web/index.html`은 `flutter run`과 `flutter build web`이 쓰는 앱만의 페이지입니다. `flutter run`에서는 랜딩(`/#/landing`)이 빈 화면입니다.
 - 앱과 같은 페이지에서 도는 스크립트(`site/static/landing/*.js`)는 빌드를 거치지 않고 같은 경로로 나갑니다.
+- 계정 화면은 빌드할 때 환경 변수 `AUTH_PUBLIC_URL`(auth의 외부 주소)을 읽습니다. 값이 없으면 로컬 시험 구성의 주소(`http://localhost:8080`)가 들어갑니다(`site/README.md`의 계정 화면).
 
 ---
 
@@ -172,6 +173,7 @@ Turnstile 위젯에는 쿠키를 쓰는 설정(사전 승인, pre-clearance)을 
 `/privacy`·`/terms`·`/trust`(개인정보 보호 조치 안내)·`/meet`(모임 소개)·`/timer`(집중 타이머 안내)·`/demo`(체험하기)는 `site/`가 만든 정적 페이지 `privacy.html`·`terms.html`·`trust.html`·`meet.html`·`timer.html`·`demo.html`로 보냅니다.
 `demo.html`은 랜딩 없이 체험하기의 제목·설명과 앱을 담은 페이지이고, `site/static/landing/kratos-paths.js`가 주소를 `/#/demo`로 바꿔
 체험하기 화면을 바로 엽니다. 랜딩과 체험하기 페이지는 `<base href="/">`를 적습니다.
+계정 화면 `/account/login`·`/account/registration`·`/account/verification`·`/account/recovery`·`/account/settings`·`/account/consent`·`/account/error`는 `account/<화면>.html`로 보냅니다. 이 페이지들은 `noindex`를 적어 검색 결과에 넣지 않습니다.
 그 밖의 경로는 SPA(Single Page Application) 라우팅을 위해 파일이 없으면 `index.html`로 폴백합니다.
 `index.html`의 canonical은 `https://mo.momeet.date/`이므로, `index.html`로 응답하는 앱 경로(`/login`, `/meetings/<모임 번호>`, 없는 경로 등)는 검색 엔진에 랜딩과 같은 주소로 잡힙니다.
 검색 엔진용 `sitemap.xml`(`/`·`/meet`·`/demo`·`/timer`)과 `robots.txt`는 `site/static/`에 있는 파일 그대로 내보냅니다. 공개 페이지를 더하면 `sitemap.xml`에도 적습니다.

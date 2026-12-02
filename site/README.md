@@ -11,21 +11,85 @@
 | `/meet`                        | `src/routes/(landing)/meet/+page.svelte`  | 모임 소개                       |
 | `/timer`                       | `src/routes/(landing)/timer/+page.svelte` | 집중 타이머 안내                |
 | `/privacy`, `/terms`, `/trust` | `src/routes/[doc]/+page.svelte`           | Gist의 마크다운을 불러와 그린다 |
+| `/account/…`                   | `src/routes/account/`                     | 계정 화면(아래 표)              |
 
 - `(landing)`의 페이지는 SvelteKit 클라이언트를 싣지 않는다(`csr = false`). 앱이 같은 페이지에서 주소와 방문 기록을 다루기 때문이다.
 - 이 페이지들의 동작은 `static/landing/*.js`가 맡는다. 앱도 이 스크립트가 둔 `window.__momeet`, `window.__momeetAnalytics`를 쓴다.
 - `static/`의 파일은 같은 경로로 그대로 내보낸다. prettier·eslint·oxlint는 `static/`을 검사하지 않는다.
 - 약관·방침·보호 조치 안내의 Gist 번호는 `src/lib/legal/documents.ts`에 있다.
 - 스타일은 `src/lib/landing/style.css`, `src/lib/landing/meet.css`, `src/lib/legal/legal.css`다. `/meet`, `/timer`의 `body`에는 `src/hooks.server.ts`가 `meet-page` 클래스를 붙인다.
-- Tailwind(`src/routes/layout.css`)는 Storybook과 shadcn 컴포넌트에만 쓰고 페이지에는 싣지 않는다.
+- Tailwind(`src/routes/layout.css`)는 Storybook, shadcn 컴포넌트, 계정 화면에만 쓴다. 랜딩·약관 페이지에는 싣지 않는다.
 - 랜딩·모임 소개의 미리보기 그림(`/landing/previews/`)은 배포 때 찍는다(`../docs/deployment.md`).
+
+## 계정 화면
+
+auth(Kratos, Hydra)가 로그인 중에 브라우저를 보내는 화면이다. 요구 사항은 auth 저장소의 `docs/integrate/screens/`에 있다. 화면은 쿠키로 auth와만 주고받고 토큰을 다루지 않는다.
+
+| 주소                    | auth 설정                    | 화면            |
+| ----------------------- | ---------------------------- | --------------- |
+| `/account/login`        | `KRATOS_LOGIN_UI_URL`        | 로그인          |
+| `/account/registration` | `KRATOS_REGISTRATION_UI_URL` | 회원가입        |
+| `/account/verification` | `KRATOS_VERIFICATION_UI_URL` | 이메일 인증     |
+| `/account/recovery`     | `KRATOS_RECOVERY_UI_URL`     | 비밀번호 재설정 |
+| `/account/settings`     | `KRATOS_SETTINGS_UI_URL`     | 비밀번호 변경   |
+| `/account/consent`      | `CONSENT_UI_URL`             | 클라이언트 승인 |
+| `/account/error`        | `KRATOS_ERROR_UI_URL`        | 인증 오류       |
+
+- 화면은 `src/lib/components/*Screen.svelte`, auth 요청과 응답 처리는 `src/lib/account/`에 있다.
+- auth의 `CORS_ALLOWED_ORIGINS`에 이 사이트의 출처를 넣는다.
+- 빌드한 계정 화면에는 `Content-Security-Policy`가 `<meta>`로 들어간다(`src/lib/account/csp.ts`). 요청은 `AUTH_PUBLIC_URL`로만, 스크립트·스타일·글꼴·그림은 이 사이트에서만 받는다. 다른 페이지에는 넣지 않는다.
+- 계정 화면에는 `<meta name="robots" content="noindex" />`가 들어간다(`src/routes/account/+layout.svelte`).
+- `pnpm build`는 빌드 뒤 `tools/build-output.test.ts`로 위 두 가지를 확인한다.
+
+### 설정
+
+| 환경 변수         | 내용                                                                  | 기본값                  |
+| ----------------- | --------------------------------------------------------------------- | ----------------------- |
+| `AUTH_PUBLIC_URL` | auth의 외부 주소(auth의 `AUTH_PUBLIC_URL`과 같은 값). 끝에 `/`가 없다 | `http://localhost:8080` |
+
+빌드할 때 읽어 페이지에 넣는다(`src/env.ts`). 배포하는 곳의 주소로 빌드한다.
+
+```bash
+AUTH_PUBLIC_URL=https://auth.example.com pnpm build
+```
+
+### 로컬 auth와 함께 실행
+
+auth 저장소의 시험 구성(`examples/screens/try`)을 이 사이트의 개발 서버(`http://localhost:5173`)에 연결한다.
+
+1. auth 저장소의 `examples/screens/try/try.env`에서 화면 주소와 출처를 바꾼다.
+
+   ```
+   KRATOS_LOGIN_UI_URL=http://localhost:5173/account/login
+   KRATOS_REGISTRATION_UI_URL=http://localhost:5173/account/registration
+   KRATOS_VERIFICATION_UI_URL=http://localhost:5173/account/verification
+   KRATOS_RECOVERY_UI_URL=http://localhost:5173/account/recovery
+   KRATOS_SETTINGS_UI_URL=http://localhost:5173/account/settings
+   KRATOS_ERROR_UI_URL=http://localhost:5173/account/error
+   CONSENT_UI_URL=http://localhost:5173/account/consent
+   CORS_ALLOWED_ORIGINS=http://localhost:5173
+   ```
+
+2. auth 저장소에서 시험 구성을 띄운다.
+
+   ```bash
+   docker compose -f examples/screens/try/compose.yaml up -d --wait
+   ```
+
+3. 이 디렉터리에서 개발 서버를 띄운다. 주소는 `localhost`로 연다(auth와 같은 사이트여야 쿠키가 오간다).
+
+   ```bash
+   pnpm dev --host localhost --port 5173 --strictPort
+   ```
+
+4. 받은 메일(인증 코드, 복구 코드)은 `http://localhost:8025`에서 본다. 클라이언트를 등록하고 인가 요청을 시작하는 순서는 auth 저장소의 `docs/start/screens.md`에 있다.
 
 ## 명령
 
 ```bash
 pnpm install
 pnpm dev            # 개발 서버
-pnpm build          # build/ 에 정적 파일 생성
+pnpm build          # build/ 에 정적 파일 생성 + 빌드 결과 확인
 pnpm format         # prettier 적용
 pnpm lint           # prettier 검사 + eslint + oxlint(anti-slop) + 스토리 검사
 pnpm check          # 타입 검사

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+#### Auth
+- 계정 화면: auth(Kratos, Hydra)가 로그인 중에 보내는 로그인(`/account/login`)·회원가입(`/account/registration`)·이메일 인증(`/account/verification`)·비밀번호 재설정(`/account/recovery`)·비밀번호 변경(`/account/settings`)·클라이언트 승인(`/account/consent`)·인증 오류(`/account/error`) 화면을 `site/`에 정적 페이지로 둔다. auth와는 쿠키로만 주고받고, 문구는 앱의 인증 화면과 같다. auth 주소는 빌드 때 `AUTH_PUBLIC_URL`로 받는다(기본값 `http://localhost:8080`). 앱의 로그인 화면과 기존 주소(`/login` 등)는 그대로다
+- 계정 화면은 `Content-Security-Policy`(`<meta>`)로 요청을 auth 주소로만, 스크립트·스타일·글꼴·그림을 이 사이트에서만 받고, `noindex`로 검색 결과에서 빠진다. `pnpm build`가 빌드 결과에서 이를 확인한다
+
 #### Legal
 - 약관 예고: 동의를 마친 회원이 탭 화면에 들어오면 프로필의 `consent_notice` 중 확인하지 않은 예고를 창으로 띄운다(같은 버전은 이번 로그인에서 한 번). 제목은 기기 시간대의 시행일로 'M월 D일부터 약관이 바뀝니다'(시행했으면 '바뀌었습니다'), 본문은 안내 문구와 시행 전에 다시 동의해야 하면 그 안내, 약관 주소가 있으면 '바뀌는 약관 보기' 링크를 둔다. 확인을 누르면 `PUT /v1/users/me/consent-notice`로 본 것을 남기고, 남기지 못해도 알리지 않는다. 예고가 있는 동안 마이페이지 설정의 약관 링크 아래 'M월 D일부터 바뀌는 약관' 줄이 같은 창을 연다
 
