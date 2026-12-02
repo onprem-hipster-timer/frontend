@@ -1,4 +1,5 @@
-// 앱 밖에서 들어오는 경로를 해시 라우트로 바꾼다: Kratos가 돌려보내는 경로(/login → /#/login 등),
+// 앱 밖에서 들어오는 경로를 해시 라우트로 바꾼다: 로그인(/login → /#/login), 인증 서버가 로그인 뒤 돌려보내는 콜백
+// (/oauth/callback?code=…&state=… → /#/oauth/callback?…, 앱이 뜨기 전에 main이 처리한다),
 // 모임 만들기(/meetings → /#/meetings), 체험하기(/demo, /demo/ → /#/demo)와
 // 모임 공유 링크(/meetings/<모임 번호> → /#/meetings/<모임 번호>, lib/features/meeting/presentation/utils/meeting_link.dart).
 // 해시 라우트로 쓴 모임 소개(/#/meet, /#/meet/, 쿼리 포함)는 앱 대신 정적 페이지 /meet(쿼리 그대로)로 보낸다.
@@ -21,7 +22,7 @@
   });
   window.addEventListener('hashchange', leaveForMeet);
 
-  var appPaths = ['/login', '/signup', '/verification', '/forgot-password', '/mypage', '/auth-error', '/meetings', '/demo'];
+  var appPaths = ['/login', '/oauth/callback', '/mypage', '/meetings', '/demo'];
   var path = window.location.pathname;
   if (path === '/demo/') path = '/demo';
   var sharedMeeting = /^\/meetings\/[^/]+$/.test(path);

@@ -42,8 +42,30 @@ function open(pathname: string, search: string, hash: string): Visit {
 }
 
 describe('static/landing/kratos-paths.js', () => {
-  it('Kratos가 돌려보낸 /login 주소를 쿼리째 앱의 해시 주소로 바꾼다', () => {
-    expect(open('/login', '?flow=abc', '').rewritten).toBe('/#/login?flow=abc');
+  it('/login 주소를 쿼리째 앱의 해시 주소로 바꾼다', () => {
+    expect(open('/login', '?redirect=%2Ftodo', '').rewritten).toBe('/#/login?redirect=%2Ftodo');
+  });
+
+  it('인증 서버가 돌려보낸 로그인 콜백을 쿼리째 앱의 해시 주소로 바꿔 앱이 뜨게 한다', () => {
+    expect(open('/oauth/callback', '?code=c1&state=s1', '').rewritten).toBe(
+      '/#/oauth/callback?code=c1&state=s1'
+    );
+    expect(open('/oauth/callback', '?error=access_denied&state=s1', '').rewritten).toBe(
+      '/#/oauth/callback?error=access_denied&state=s1'
+    );
+  });
+
+  it('콜백과 비슷하지만 다른 경로는 바꾸지 않는다', () => {
+    expect(open('/oauth/callback/x', '?code=c1', '').rewritten).toBeNull();
+    expect(open('/oauth', '?code=c1', '').rewritten).toBeNull();
+  });
+
+  it('앱에 없는 로그인 관련 경로와 계정 화면 경로는 그대로 둔다', () => {
+    for (const path of ['/signup', '/verification', '/forgot-password', '/auth-error']) {
+      expect(open(path, '?flow=abc', '').rewritten).toBeNull();
+    }
+
+    expect(open('/account/login', '?login_challenge=x', '').rewritten).toBeNull();
   });
 
   it('모임 공유 링크를 앱의 모임 화면 주소로 바꾼다', () => {
