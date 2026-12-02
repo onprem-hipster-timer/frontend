@@ -1,6 +1,7 @@
 <script lang="ts">
   import { jsonLdScript } from '#lib/landing/json-ld.js';
   import ConsentBanner from '#lib/components/ConsentBanner.svelte';
+  import HowItWorks from '#lib/components/HowItWorks.svelte';
   import PageHero from '#lib/components/PageHero.svelte';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
   import SiteNav from '#lib/components/SiteNav.svelte';
@@ -163,32 +164,23 @@
     {/snippet}
   </PageHero>
 
-  <section class="how">
-    <div class="how-inner">
-      <p class="bento-label">How it works</p>
-      <h2 class="bento-title">만들고, 보내고, 확인하세요</h2>
-      <ol class="how-list">
-        <li class="how-item visible">
-          <div>
-            <h3>날짜를 고르고 모임을 만드세요</h3>
-            <p>후보 날짜와 받는 방식을 고르면 모임 링크가 생깁니다.</p>
-          </div>
-        </li>
-        <li class="how-item visible">
-          <div>
-            <h3>링크나 QR로 보내세요</h3>
-            <p>링크를 복사해 단톡방에 붙이거나, 만나서 QR 코드를 보여 주세요.</p>
-          </div>
-        </li>
-        <li class="how-item visible">
-          <div>
-            <h3>모두 되는 시간을 확인하세요</h3>
-            <p>각자 되는 시간을 칠하면 많이 되는 시간부터 추천 시간에 모입니다.</p>
-          </div>
-        </li>
-      </ol>
-    </div>
-  </section>
+  <HowItWorks
+    title="만들고, 보내고, 확인하세요"
+    steps={[
+      {
+        title: '날짜를 고르고 모임을 만드세요',
+        text: '후보 날짜와 받는 방식을 고르면 모임 링크가 생깁니다.'
+      },
+      {
+        title: '링크나 QR로 보내세요',
+        text: '링크를 복사해 단톡방에 붙이거나, 만나서 QR 코드를 보여 주세요.'
+      },
+      {
+        title: '모두 되는 시간을 확인하세요',
+        text: '각자 되는 시간을 칠하면 많이 되는 시간부터 추천 시간에 모입니다.'
+      }
+    ]}
+  />
 
   <section class="bento">
     <p class="bento-label">Modes</p>

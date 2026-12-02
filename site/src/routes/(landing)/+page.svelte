@@ -1,6 +1,7 @@
 <script lang="ts">
   import { jsonLdScript } from '#lib/landing/json-ld.js';
   import ConsentBanner from '#lib/components/ConsentBanner.svelte';
+  import HowItWorks from '#lib/components/HowItWorks.svelte';
   import LoadingScreen from '#lib/components/LoadingScreen.svelte';
   import PageHero from '#lib/components/PageHero.svelte';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
@@ -217,32 +218,14 @@
     </div>
   </section>
 
-  <section class="how">
-    <div class="how-inner">
-      <p class="bento-label">How it works</p>
-      <h2 class="bento-title">3분이면 오늘 하루가 정리됩니다</h2>
-      <ol class="how-list">
-        <li class="how-item">
-          <div>
-            <h3>오늘 일정 확인</h3>
-            <p>캘린더를 열면 오늘의 약속이 한눈에 보입니다.</p>
-          </div>
-        </li>
-        <li class="how-item">
-          <div>
-            <h3>할 일 정리</h3>
-            <p>빈 시간에 해야 할 일을 투두리스트에 추가하세요.</p>
-          </div>
-        </li>
-        <li class="how-item">
-          <div>
-            <h3>하나씩 실행</h3>
-            <p>타이머를 켜고 집중하세요. 완료하면 다음 할 일로.</p>
-          </div>
-        </li>
-      </ol>
-    </div>
-  </section>
+  <HowItWorks
+    title="3분이면 오늘 하루가 정리됩니다"
+    steps={[
+      { title: '오늘 일정 확인', text: '캘린더를 열면 오늘의 약속이 한눈에 보입니다.' },
+      { title: '할 일 정리', text: '빈 시간에 해야 할 일을 투두리스트에 추가하세요.' },
+      { title: '하나씩 실행', text: '타이머를 켜고 집중하세요. 완료하면 다음 할 일로.' }
+    ]}
+  />
 
   <section class="meet">
     <div class="meet-inner meet-split">

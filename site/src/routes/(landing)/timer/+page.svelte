@@ -1,6 +1,7 @@
 <script lang="ts">
   import { jsonLdScript } from '#lib/landing/json-ld.js';
   import ConsentBanner from '#lib/components/ConsentBanner.svelte';
+  import HowItWorks from '#lib/components/HowItWorks.svelte';
   import PageHero from '#lib/components/PageHero.svelte';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
   import SiteNav from '#lib/components/SiteNav.svelte';
@@ -125,32 +126,23 @@
     {/snippet}
   </PageHero>
 
-  <section class="how">
-    <div class="how-inner">
-      <p class="bento-label">How it works</p>
-      <h2 class="bento-title">고르고, 시작하고, 남기세요</h2>
-      <ol class="how-list">
-        <li class="how-item visible">
-          <div>
-            <h3>할 일을 고르세요</h3>
-            <p>할 일 옆 재생 버튼을 누르면 그 할 일을 고른 채 타이머 창이 열립니다.</p>
-          </div>
-        </li>
-        <li class="how-item visible">
-          <div>
-            <h3>집중 시간을 정하고 시작하세요</h3>
-            <p>15분, 25분, 45분, 60분 중에 고르거나 직접 넣고 시작합니다.</p>
-          </div>
-        </li>
-        <li class="how-item visible">
-          <div>
-            <h3>집중한 흔적이 남습니다</h3>
-            <p>타이머 목록에 시작과 끝 시각이 남고, 할 일마다 집중한 시간이 더해져 보입니다.</p>
-          </div>
-        </li>
-      </ol>
-    </div>
-  </section>
+  <HowItWorks
+    title="고르고, 시작하고, 남기세요"
+    steps={[
+      {
+        title: '할 일을 고르세요',
+        text: '할 일 옆 재생 버튼을 누르면 그 할 일을 고른 채 타이머 창이 열립니다.'
+      },
+      {
+        title: '집중 시간을 정하고 시작하세요',
+        text: '15분, 25분, 45분, 60분 중에 고르거나 직접 넣고 시작합니다.'
+      },
+      {
+        title: '집중한 흔적이 남습니다',
+        text: '타이머 목록에 시작과 끝 시각이 남고, 할 일마다 집중한 시간이 더해져 보입니다.'
+      }
+    ]}
+  />
 
   <section class="bento">
     <p class="bento-label">Features</p>
