@@ -180,6 +180,20 @@ void main() {
   );
 
   testLayoutAudit(
+    'schedule_form_sheet_new',
+    subject: '일정 제목',
+    build: (text) => wrapWithApp()(
+      SingleChildScrollView(
+        child: ScheduleFormSheet(
+          initialStartTime: DateTime(2026, 3, 2, 10),
+          initialEndTime: DateTime(2026, 3, 2, 11),
+          initialTitle: text.value,
+        ),
+      ),
+    ),
+  );
+
+  testLayoutAudit(
     'schedule_list_sheet',
     subject: '일정 제목',
     build: (text) => wrapWithApp()(
