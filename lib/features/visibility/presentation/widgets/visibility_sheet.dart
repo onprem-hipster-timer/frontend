@@ -23,6 +23,7 @@ const _descriptions = {
 /// 지금 설정을 읽어 고른 상태로 보여 주고, 저장하기 전에 누가 볼 수 있는지 알린다.
 /// 저장하면 나만 보기는 설정을 지우고(DELETE), 그 외는 그 범위가 쓰는 목록만 보낸다(PUT).
 /// 저장하면 시트를 닫고 알린 뒤 [onSaved]로 화면에 반영한다. 저장하는 사이 시트가 닫혀도 그렇게 한다.
+/// [announceSaved]가 false면 저장해도 알리지 않는다(아직 만들지 않은 리소스의 설정을 고를 때).
 /// 저장에 실패하면 알리고 고른 값을 둔 채 머문다.
 /// [notice]를 주면 선택지 위에 알린다(함께 보이는 것 등).
 ///
@@ -34,6 +35,7 @@ Future<void> showVisibilitySheet(
   required List<VisibilityLevel> levels,
   required Future<void> Function(ProviderContainer container) onSaved,
   String? notice,
+  bool announceSaved = true,
 }) {
   return showAppSheet<void>(
     context,
@@ -42,6 +44,7 @@ Future<void> showVisibilitySheet(
       levels: levels,
       onSaved: onSaved,
       notice: notice,
+      announceSaved: announceSaved,
     ),
   );
 }
@@ -52,12 +55,14 @@ class _VisibilitySheet extends ConsumerStatefulWidget {
     required this.levels,
     required this.onSaved,
     required this.notice,
+    required this.announceSaved,
   });
 
   final ResourceVisibility target;
   final List<VisibilityLevel> levels;
   final Future<void> Function(ProviderContainer container) onSaved;
   final String? notice;
+  final bool announceSaved;
 
   @override
   ConsumerState<_VisibilitySheet> createState() => _VisibilitySheetState();
@@ -149,6 +154,7 @@ class _VisibilitySheetState extends ConsumerState<_VisibilitySheet> {
     final update = _choice.update(friends);
     final target = widget.target;
     final onSaved = widget.onSaved;
+    final announceSaved = widget.announceSaved;
     // 저장하는 사이 시트가 닫혀도 결과를 알리고 반영한다
     final messenger = ScaffoldMessenger.of(context);
     final container = ProviderScope.containerOf(context, listen: false);
@@ -168,7 +174,11 @@ class _VisibilitySheetState extends ConsumerState<_VisibilitySheet> {
     if (mounted && (ModalRoute.isCurrentOf(context) ?? false)) {
       Navigator.of(context).pop();
     }
-    messenger.showAppSnackBar('${Terms.visibility.withJosa('을', '를')} 저장했습니다');
+    if (announceSaved) {
+      messenger.showAppSnackBar(
+        '${Terms.visibility.withJosa('을', '를')} 저장했습니다',
+      );
+    }
     await onSaved(container);
   }
 
