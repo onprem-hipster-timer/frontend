@@ -216,6 +216,76 @@ describe('로그인 화면', () => {
     await expect.element(screen.getByRole('button', { name: '로그인' })).toBeDisabled();
   });
 
+  it.each([
+    [
+      '없는 인가 요청',
+      {
+        status: 400,
+        body: {
+          error: {
+            code: 400,
+            reason: 'Unable to get OAuth 2.0 Login Challenge.',
+            message: 'The request was malformed or contained invalid parameters'
+          }
+        }
+      }
+    ],
+    ['만료된 플로우', { status: 410, body: { error: { id: 'self_service_flow_expired' } } }]
+  ])('%s의 login_challenge로 열면 입력 칸 없이 다시 로그인 버튼만 둔다', async (_, answer) => {
+    auth([['/login/browser', [answer]]]);
+
+    openAt('?login_challenge=ch-old');
+    const screen = await render(LoginPage);
+
+    await expect
+      .element(screen.getByText(/^요청 시간이 지났습니다\.\s+처음부터 다시 시도해주세요$/))
+      .toBeVisible();
+
+    const again = screen.getByRole('link', { name: '다시 로그인' });
+
+    await expect.element(again).toHaveAttribute('href', '/#/login');
+    await expect.element(again).toHaveAttribute('data-sveltekit-reload');
+    await expect.element(screen.getByLabelText('이메일')).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('button', { name: '로그인' })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+    expect(
+      [...screen.container.querySelectorAll('a')].filter((a) =>
+        a.getAttribute('href')?.includes('ch-old')
+      )
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['연결할 수 없으면', [], '네트워크 연결을 확인해주세요'],
+    [
+      '요청 제한에 걸리면',
+      [{ status: 429, body: {} }],
+      '요청이 너무 많습니다. 잠시 후 다시 시도해주세요'
+    ],
+    [
+      '서버 오류가 나면',
+      [{ status: 500, body: {} }],
+      '오류가 발생했습니다. 잠시 후 다시 시도해주세요'
+    ]
+  ])(
+    'login_challenge로 플로우를 만들 때 %s 알리고 로그인 화면을 그대로 둔다',
+    async (_, answers, text) => {
+      auth(answers.length ? [['/login/browser', answers]] : []);
+
+      openAt('?login_challenge=ch-1');
+      const screen = await render(LoginPage);
+
+      await expect.element(screen.getByRole('alert')).toHaveTextContent(text);
+      await expect.element(screen.getByRole('button', { name: '로그인' })).toBeDisabled();
+      await expect
+        .element(screen.getByRole('link', { name: '회원가입' }))
+        .toHaveAttribute('href', '/account/registration?login_challenge=ch-1');
+      await expect
+        .element(screen.getByRole('link', { name: '다시 로그인' }))
+        .not.toBeInTheDocument();
+    }
+  );
+
   it('제출한 플로우가 만료되었으면 새 플로우를 만들고 다시 시도하라고 알린다', async () => {
     const sent = auth([
       [

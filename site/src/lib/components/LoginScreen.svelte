@@ -16,6 +16,8 @@
     disabled?: boolean;
     // login_challenge 없이 연 화면에서 로그인을 마쳤다
     signedIn?: boolean;
+    // 인가 요청이 만료되었거나 없어 앱에서 로그인을 다시 시작해야 한다
+    expired?: boolean;
     registrationHref: string;
     recoveryHref: string;
     // Google 버튼의 상태(GoogleSignInButton). null이면 auth가 Google 로그인을 켜지 않아 버튼을 두지 않는다
@@ -35,6 +37,7 @@
     notice = null,
     disabled = false,
     signedIn = false,
+    expired = false,
     registrationHref,
     recoveryHref,
     google = null,
@@ -47,12 +50,20 @@
 
 <AccountFrame
   title={signedIn ? '모두모두 모여라!' : '로그인'}
-  lead={signedIn ? undefined : '일상을 계획하고 기록하세요'}
-  notice={signedIn ? null : notice}
+  lead={signedIn
+    ? undefined
+    : expired
+      ? '요청 시간이 지났습니다.\n처음부터 다시 시도해주세요'
+      : '일상을 계획하고 기록하세요'}
+  notice={signedIn || expired ? null : notice}
 >
   {#if signedIn}
     <Button href="/#/login" data-sveltekit-reload class="h-12 text-base font-semibold">
       모모밋 이용하러 가기 →
+    </Button>
+  {:else if expired}
+    <Button href="/#/login" data-sveltekit-reload class="h-12 text-base font-semibold">
+      다시 로그인
     </Button>
   {:else}
     <form
@@ -122,7 +133,7 @@
   {/if}
 
   {#snippet footer()}
-    {#if !signedIn}
+    {#if !signedIn && !expired}
       <p class="text-muted-foreground">
         계정이 없으신가요?
         <a

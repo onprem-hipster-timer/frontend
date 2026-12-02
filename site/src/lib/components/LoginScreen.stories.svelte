@@ -143,3 +143,6 @@
 
 <!-- 앱을 거치지 않고 이 화면을 바로 열어 로그인한 경우. 돌아갈 곳이 없어 로그인했다는 것만 알린다 -->
 <Story name="로그인함" exportName="SignedIn" args={{ signedIn: true }} />
+
+<!-- 인가 요청이 만료되었거나 없을 때. 앱에서 로그인을 다시 시작한다 -->
+<Story name="요청 시간이 지남" exportName="RequestExpired" args={{ expired: true }} />

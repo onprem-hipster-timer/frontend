@@ -3,6 +3,7 @@ import { AUTH_PUBLIC_URL } from '$app/env/public';
 import type { AuthBody, AuthResponse, Flow } from './auth';
 import {
   afterLogin,
+  afterLoginStart,
   afterRecovery,
   afterRegistration,
   afterSettings,
@@ -64,6 +65,39 @@ describe('afterLogin', () => {
       kind: 'go',
       url: 'http://localhost:8080/oauth2/auth?login_verifier=x'
     });
+  });
+});
+
+describe('afterLoginStart', () => {
+  const unknownChallenge = res(400, {
+    error: {
+      code: 400,
+      reason: 'Unable to get OAuth 2.0 Login Challenge.',
+      message: 'The request was malformed or contained invalid parameters'
+    }
+  });
+
+  it.each([
+    ['없는 인가 요청(400)', unknownChallenge],
+    ['만료된 플로우(410)', res(410, { error: { id: 'self_service_flow_expired' } })]
+  ])('login_challenge로 플로우를 만들 때 %s이 오면 처음부터 다시 로그인하게 한다', (_, answer) => {
+    expect(afterLoginStart(answer, 'ch1')).toEqual({ kind: 'request-expired' });
+  });
+
+  it.each([
+    ['연결하지 못하면', res(0, {})],
+    ['요청 제한에 걸리면', res(429, {})],
+    ['서버 오류가 나면', res(502, {})]
+  ])('login_challenge로 플로우를 만들 때 %s 다시 시도할 수 있게 알린다', (_, answer) => {
+    expect(afterLoginStart(answer, 'ch1')).toMatchObject({ kind: 'failed' });
+  });
+
+  it('login_challenge 없이 만들지 못하면 처음부터 다시 로그인하게 하지 않는다', () => {
+    expect(afterLoginStart(unknownChallenge, null)).toMatchObject({ kind: 'failed' });
+  });
+
+  it('login_challenge로 플로우를 받으면 그 플로우로 계속한다', () => {
+    expect(afterLoginStart(res(200, flow), 'ch1')).toMatchObject({ kind: 'flow' });
   });
 });
 

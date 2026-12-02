@@ -12,6 +12,21 @@ import {
 } from './auth';
 import { errorNotice, settle, type Notice, type Outcome } from './outcome';
 
+// 로그인 플로우를 만든 뒤. login_challenge로 만들지 못했고 연결 실패, 요청 제한, 서버 오류가 아니면
+// 그 인가 요청은 다시 써도 같으므로(만료되었거나 없는 요청) 로그인을 처음부터 시작해야 한다
+export function afterLoginStart(
+  res: AuthResponse,
+  loginChallenge: string | null
+): Outcome | { kind: 'request-expired' } {
+  const outcome = settle(res);
+
+  if (!loginChallenge || outcome.kind === 'go' || outcome.kind === 'flow') return outcome;
+
+  if (res.status === 0 || res.status === 429 || res.status >= 500) return outcome;
+
+  return { kind: 'request-expired' };
+}
+
 // 로그인 제출 뒤. login_challenge 없이 연 화면은 이어 갈 인가 요청이 없어 로그인했다는 것만 알린다
 export function afterLogin(
   res: AuthResponse,

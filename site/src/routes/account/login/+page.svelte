@@ -15,7 +15,7 @@
   import { guestMeeting } from '#lib/account/guest.js';
   import { GuestStrand } from '#lib/account/guest-strand.svelte.js';
   import { settle } from '#lib/account/outcome.js';
-  import { afterLogin } from '#lib/account/steps.js';
+  import { afterLogin, afterLoginStart } from '#lib/account/steps.js';
   import { Turnstile } from '#lib/account/turnstile.svelte.js';
 
   // 로그인 화면(KRATOS_LOGIN_UI_URL). Hydra가 login_challenge를 붙여 보낸다.
@@ -27,6 +27,9 @@
   let password = $state('');
 
   let signedIn = $state(false);
+
+  // 인가 요청이 만료되었거나 없어 이 화면으로는 로그인할 수 없다
+  let requestExpired = $state(false);
 
   const screen = new FlowScreen(['identifier', 'password'], () => start(null));
 
@@ -49,7 +52,10 @@
       login_challenge: challenge
     });
 
-    await screen.apply(settle(res));
+    const outcome = afterLoginStart(res, challenge);
+
+    if (outcome.kind === 'request-expired') requestExpired = true;
+    else await screen.apply(outcome);
   }
 
   function submit() {
@@ -151,6 +157,7 @@
     notice={screen.notice}
     disabled={screen.disabled}
     {signedIn}
+    expired={requestExpired}
     {linkEmail}
     registrationHref={accountHref('registration', null, challenge)}
     recoveryHref={accountHref('recovery', null, challenge)}
