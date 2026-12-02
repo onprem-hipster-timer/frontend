@@ -56,7 +56,7 @@ checkout
   → flutter pub get
   → .env 생성 (GitHub vars)
   → build_runner (코드 생성)
-  → flutter build web --wasm --release
+  → tool/build_web.sh --no-pub --wasm --release (앱 빌드 + 웹 페이지 빌드를 build/web에 합침)
   → 랜딩 미리보기 그림 찍기 (build/web/landing/previews/)
   → vercel pull (프로젝트 설정)
   → vercel build --prod (build/web → .vercel/output/static/)
@@ -69,18 +69,34 @@ checkout
 
 ---
 
+## 웹 페이지와 앱 빌드
+
+랜딩(`/`)·체험하기(`/demo`)·모임 소개(`/meet`)·타이머 안내(`/timer`)·약관과 방침(`/privacy`·`/terms`·`/trust`)은 `site/`의 SvelteKit 프로젝트가 정적 HTML로 만듭니다. `web/`에는 앱(Flutter)이 쓰는 파일만 있습니다.
+
+`tool/build_web.sh`가 `flutter build web`으로 `build/web`을 만든 뒤 `site/`를 빌드해 그 결과(`site/build/`)를 `build/web`에 덮어씁니다. 인자는 `flutter build web`에 그대로 넘기고, `fvm`이 있으면 `fvm flutter`로 빌드합니다.
+
+```bash
+tool/build_web.sh --release
+```
+
+- `index.html`은 `site/`의 랜딩이 `web/index.html`을 덮어씁니다. 랜딩과 체험하기 페이지는 `flutter_bootstrap.js`로 앱을 `#flutter-host`에 띄웁니다.
+- `web/index.html`은 `flutter run`과 `flutter build web`이 쓰는 앱만의 페이지입니다. `flutter run`에서는 랜딩(`/#/landing`)이 빈 화면입니다.
+- 앱과 같은 페이지에서 도는 스크립트(`site/static/landing/*.js`)는 빌드를 거치지 않고 같은 경로로 나갑니다.
+
+---
+
 ## 랜딩 미리보기 그림
 
 랜딩 기능 소개 카드와 모임 소개의 그림(`/landing/previews/*.webp`)은 저장소에 두지 않습니다. 배포할 때 방금 빌드한 앱의 미리보기 화면을 찍어 `build/web/landing/previews/`에 씁니다.
 
-- 무엇을 어떤 크기로 찍을지는 `web/` 맨 위 `*.html`(지금은 `index.html`·`meet.html`)의 `data-preview` 요소(`<img>`, `<picture>`의 `<source>`)가 정합니다. 값은 미리보기 종류(`calendar`·`todo`·`timer`·`meeting`), `width`·`height`는 찍는 화면 크기(3배 해상도로 찍음), `src`(`<source>`는 `srcset`)는 쓸 파일 경로입니다. 칸을 더하거나 크기를 바꿀 때는 이 요소만 고칩니다. 여러 페이지에 같은 경로의 그림이 있으면 한 번만 찍으므로, 종류와 크기가 페이지마다 같아야 합니다(다르면 두 페이지를 밝힌 오류로 실패합니다).
+- 무엇을 어떤 크기로 찍을지는 합친 빌드 폴더 맨 위 `*.html`(지금은 `index.html`·`meet.html`, 소스는 `site/src/routes/(landing)/+page.svelte`·`meet/+page.svelte`)의 `data-preview` 요소(`<img>`, `<picture>`의 `<source>`)가 정합니다. 값은 미리보기 종류(`calendar`·`todo`·`timer`·`meeting`), `width`·`height`는 찍는 화면 크기(3배 해상도로 찍음), `src`(`<source>`는 `srcset`)는 쓸 파일 경로입니다. 칸을 더하거나 크기를 바꿀 때는 이 요소만 고칩니다. 여러 페이지에 같은 경로의 그림이 있으면 한 번만 찍으므로, 종류와 크기가 페이지마다 같아야 합니다(다르면 두 페이지를 밝힌 오류로 실패합니다).
 - `tool/landing_previews/capture.mjs`가 빌드 폴더를 `127.0.0.1`에서 내보내고, 칸마다 헤드리스 Chrome으로 앱의 미리보기 화면 `/#/demo/preview?kind=<종류>`를 엽니다. 화면이 `window.__momeet.previewReady`로 준비를 알리면 WebP로 찍습니다.
 - 한 칸이라도 찍지 못하면 그 칸을 밝힌 오류와 함께 실패로 끝나고, 워크플로우는 배포 전에 멈춥니다.
 - Node 22와 Chrome이 필요합니다. 배포에서는 `actions/setup-node`로 Node 22를 두고 러너의 `/usr/bin/google-chrome`을 `CHROME_PATH`로 넘깁니다. Chrome 경로는 `CHROME_PATH` 또는 `PUPPETEER_EXECUTABLE_PATH`로 주고, 주지 않으면 `PATH`에서 `google-chrome`·`chromium-browser`·`chromium`을 찾습니다. 의존성은 `puppeteer-core` 하나이고 `tool/landing_previews/package-lock.json`으로 고정합니다.
 
 ### 로컬에서 찍기
 
-`flutter run`이나 찍지 않은 빌드에서는 그림 파일이 없으므로 카드에 그림 없이 글만 보입니다. 빌드한 랜딩을 그림과 함께 보려면 `flutter build web` 뒤에 먼저 의존성을 받습니다.
+`flutter run`이나 찍지 않은 빌드에서는 그림 파일이 없으므로 카드에 그림 없이 글만 보입니다. 빌드한 랜딩을 그림과 함께 보려면 `tool/build_web.sh` 뒤에 먼저 의존성을 받습니다.
 
 ```bash
 (cd tool/landing_previews && npm ci)
@@ -153,14 +169,14 @@ Turnstile 위젯에는 쿠키를 쓰는 설정(사전 승인, pre-clearance)을 
 
 ### 라우팅
 
-`/privacy`·`/terms`·`/trust`(개인정보 보호 조치 안내)·`/meet`(모임 소개)·`/timer`(집중 타이머 안내)·`/demo`(체험하기)는 정적 페이지 `privacy.html`·`terms.html`·`trust.html`·`meet.html`·`timer.html`·`demo.html`로 보냅니다.
-`demo.html`은 랜딩 없이 체험하기의 제목·설명과 앱을 담은 페이지이고, `web/landing/kratos-paths.js`가 주소를 `/#/demo`로 바꿔
-체험하기 화면을 바로 엽니다. `$FLUTTER_BASE_HREF`는 `index.html`에서만 바뀌므로 `demo.html`에는 `<base href="/">`를 적습니다.
+`/privacy`·`/terms`·`/trust`(개인정보 보호 조치 안내)·`/meet`(모임 소개)·`/timer`(집중 타이머 안내)·`/demo`(체험하기)는 `site/`가 만든 정적 페이지 `privacy.html`·`terms.html`·`trust.html`·`meet.html`·`timer.html`·`demo.html`로 보냅니다.
+`demo.html`은 랜딩 없이 체험하기의 제목·설명과 앱을 담은 페이지이고, `site/static/landing/kratos-paths.js`가 주소를 `/#/demo`로 바꿔
+체험하기 화면을 바로 엽니다. 랜딩과 체험하기 페이지는 `<base href="/">`를 적습니다.
 그 밖의 경로는 SPA(Single Page Application) 라우팅을 위해 파일이 없으면 `index.html`로 폴백합니다.
 `index.html`의 canonical은 `https://mo.momeet.date/`이므로, `index.html`로 응답하는 앱 경로(`/login`, `/meetings/<모임 번호>`, 없는 경로 등)는 검색 엔진에 랜딩과 같은 주소로 잡힙니다.
-검색 엔진용 `sitemap.xml`(`/`·`/meet`·`/demo`·`/timer`)과 `robots.txt`는 `web/`에 있는 파일 그대로 내보냅니다. 공개 페이지를 더하면 `sitemap.xml`에도 적습니다.
-`index.html`·`meet.html`·`demo.html`·`timer.html`의 `<head>`에 있는 구조화 데이터(`application/ld+json`)는 그 페이지의 제목·설명과 같은 글을 쓰므로, 제목이나 설명을 고치면 함께 고칩니다. 자주 묻는 질문(`FAQPage`)도 화면에 보이는 질문·답과 같은 글입니다.
-앱의 해시 라우트로 쓴 모임 소개(`/#/meet`, 끝의 `/`·쿼리 포함)는 `web/landing/kratos-paths.js`가 앱이 뜨기 전이나 주소의
+검색 엔진용 `sitemap.xml`은 사이트 빌드가 빌드한 페이지를 훑어 만듭니다(`svelte-sitemap`, `site/vite.config.ts`). 공개 페이지를 더하면 따로 적지 않아도 들어가고, 계정 화면(`account/`)은 빠집니다. `robots.txt`는 `site/static/`에 있는 파일 그대로 내보냅니다.
+`index.html`·`meet.html`·`demo.html`·`timer.html`의 `<head>`에 있는 구조화 데이터(`application/ld+json`, 소스는 각 `+page.svelte`의 `jsonLd`)는 그 페이지의 제목·설명과 같은 글을 쓰므로, 제목이나 설명을 고치면 함께 고칩니다. 자주 묻는 질문(`FAQPage`)도 화면에 보이는 질문·답과 같은 글입니다.
+앱의 해시 라우트로 쓴 모임 소개(`/#/meet`, 끝의 `/`·쿼리 포함)는 `site/static/landing/kratos-paths.js`가 앱이 뜨기 전이나 주소의
 해시가 바뀔 때 `/meet`(쿼리 그대로)로 바꿉니다.
 `flutter_service_worker.js`는 캐시 무효화를 위해 `Cache-Control: no-cache`로 설정합니다.
 
@@ -211,6 +227,8 @@ Flutter 로더는 `web/flutter_bootstrap.js` 템플릿에 있습니다.
 | `.github/workflows/deploy-production.yml` | 프로덕션 배포 워크플로우 |
 | `vercel.json` | Vercel 프로젝트 설정 |
 | `.github/workflows/test.yml` | CI (린트, 테스트) 워크플로우 |
+| `tool/build_web.sh` | 앱 빌드와 웹 페이지 빌드를 `build/web`에 합치는 스크립트 |
+| `site/` | 웹 페이지(SvelteKit). 사용법은 `site/README.md` |
 | `tool/landing_previews/capture.mjs` | 랜딩 미리보기 그림을 찍는 스크립트 |
 | `tool/landing_previews/package.json`, `package-lock.json` | 스크립트 의존성(`puppeteer-core`) |
-| `web/index.html`, `web/meet.html` | 미리보기 칸(`data-preview`)과 그 크기·파일 경로 |
+| `site/src/routes/(landing)/+page.svelte`, `meet/+page.svelte` | 미리보기 칸(`data-preview`)과 그 크기·파일 경로 |

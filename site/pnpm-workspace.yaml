@@ -1,0 +1,14 @@
+allowBuilds:
+  sharp: true
+  esbuild: true
+minimumReleaseAgeExclude:
+  - '@storybook/addon-a11y@10.6.10'
+  - '@storybook/addon-docs@10.6.10'
+  - '@storybook/addon-vitest@10.6.10'
+  - '@storybook/builder-vite@10.6.10'
+  - '@storybook/react-dom-shim@10.6.10'
+  - '@storybook/svelte-vite@10.6.10'
+  - '@storybook/svelte@10.6.10'
+  - '@storybook/sveltekit@10.6.10'
+  - eslint-plugin-storybook@10.6.10
+  - storybook@10.6.10

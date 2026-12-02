@@ -1,7 +1,7 @@
 # 사용성 분석 이벤트와 태그 (Microsoft Clarity)
 
 앱은 사용성 분석에 동의한 브라우저에서만 Clarity에 이벤트와 세션 태그를 보낸다. Clarity는 동의한 뒤에만
-`web/landing/analytics.js`가 불러오고, 앱(`lib/core/analytics/usage_analytics.dart`)은 `window.clarity`가 있을 때만
+`site/static/landing/analytics.js`가 불러오고, 앱(`lib/core/analytics/usage_analytics.dart`)은 `window.clarity`가 있을 때만
 부른다. 동의 전, 웹이 아닌 환경, 테스트에서는 아무것도 보내지 않는다.
 
 이름과 값은 `UsageEvent`·`MeetingAccountTag`의 고정 문자열뿐이다. 닉네임, handle, 계정·게스트·모임 id, 모임
@@ -9,7 +9,7 @@
 
 ## 동의
 
-동의는 이 브라우저(`localStorage`의 `momeet.analytics_consent`, `web/landing/analytics.js`)와 회원 계정(지금 약관
+동의는 이 브라우저(`localStorage`의 `momeet.analytics_consent`, `site/static/landing/analytics.js`)와 회원 계정(지금 약관
 버전의 동의 기록의 `analytics`, 프로필의 `analytics_consent`)에 둔다. Clarity는 브라우저 값이 허용일 때만 불러온다.
 
 - 회원으로 로그인한 동안은 계정 값이 기준이다(`lib/core/analytics/analytics_account_sync.dart`).
@@ -22,7 +22,7 @@
 - 게스트와 로그인하지 않은 방문자는 브라우저 값만 쓴다. 게스트를 만들거나 다시 동의할 때 브라우저 값을 게스트 동의
   본문의 `analytics`에 담지만 앱은 읽지 않는다.
 - 로그아웃해도 마지막으로 맞춘 값은 브라우저에 둔다.
-- 처음 방문 배너(`web/landing/consent-banner.js`)는 브라우저 값이 없을 때 보인다. 저장된 로그인 세션이 있으면 앱이
+- 처음 방문 배너(`site/static/landing/consent-banner.js`)는 브라우저 값이 없을 때 보인다. 저장된 로그인 세션이 있으면 앱이
   정한다(회원은 숨기고, 게스트는 값이 없으면 보인다).
 
 ## 이벤트 (`clarity("event", 이름)`)
