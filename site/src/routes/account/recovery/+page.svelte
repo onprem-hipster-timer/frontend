@@ -5,14 +5,15 @@
     accountHref,
     accountLoginChallenge,
     loadFlow,
-    logout,
     nodeValue,
+    sessionEmail,
     submitFlow,
+    type AuthResponse,
     type SubmitValues
   } from '#lib/account/auth.js';
   import { FlowScreen, focusFirstField } from '#lib/account/flow-screen.svelte.js';
   import { settle } from '#lib/account/outcome.js';
-  import { afterRecovery } from '#lib/account/steps.js';
+  import { afterRecovery, recoverSignedIn } from '#lib/account/steps.js';
 
   // 계정 복구 화면(KRATOS_RECOVERY_UI_URL). 메일로 받은 코드를 확인하면 비밀번호를 바꿀 설정 변경 화면으로 간다
   let challenge = $state<string | null>(null);
@@ -21,8 +22,11 @@
 
   let code = $state('');
 
-  // 브라우저에 세션이 있으면 복구 플로우가 만들어지지 않는다
+  // 브라우저에 세션이 있으면 복구 플로우가 만들어지지 않는다. 코드를 요청할 때 세션을 끝내고 플로우를 만든다
   let signedIn = $state(false);
+
+  // 그 세션 계정의 이메일. 모르면 빈 문자열
+  let account = $state('');
 
   const screen = new FlowScreen(['email', 'code'], () => start(null));
 
@@ -31,19 +35,27 @@
   async function start(id: string | null) {
     const res = await loadFlow(fetch, 'recovery', id);
 
-    signedIn = res.body.error?.id === 'session_already_available';
+    if (res.body.error?.id === 'session_already_available') {
+      signedIn = true;
+      account = (await sessionEmail(fetch)) ?? '';
+
+      return;
+    }
+
     await screen.apply(settle(res));
   }
 
-  function send(values: SubmitValues) {
-    const flow = screen.flow;
-
-    if (!flow) return;
-
+  function send(request: () => Promise<AuthResponse>) {
     screen.run(async () => {
       const before = step;
 
-      await screen.apply(afterRecovery(await submitFlow(fetch, flow, values), challenge));
+      await screen.apply(afterRecovery(await request(), challenge));
+
+      // 플로우를 받았으면 세션은 끝났다
+      if (screen.flow) {
+        signedIn = false;
+        account = '';
+      }
 
       if (step !== before) {
         await tick();
@@ -52,11 +64,18 @@
     });
   }
 
-  function signOut() {
-    screen.run(async () => {
-      await logout(fetch);
-      await start(null);
-    });
+  function submit(values: SubmitValues) {
+    const flow = screen.flow;
+
+    if (flow) send(() => submitFlow(fetch, flow, values));
+  }
+
+  function sendEmail(address: string) {
+    if (signedIn) {
+      send(() => recoverSignedIn(fetch, address));
+    } else {
+      submit({ method: 'code', email: address });
+    }
   }
 
   onMount(() => {
@@ -80,11 +99,10 @@
   fieldErrors={screen.fieldErrors}
   notice={screen.notice}
   disabled={signedIn ? screen.busy : screen.disabled}
-  {signedIn}
+  {account}
   loginHref={accountHref('login', null, challenge)}
-  onsendemail={() => send({ method: 'code', email: email.trim() })}
-  onsubmitcode={() => send({ method: 'code', code: code.trim() })}
+  onsendemail={() => sendEmail(account || email.trim())}
+  onsubmitcode={() => submit({ method: 'code', code: code.trim() })}
   onresend={() =>
-    send({ method: 'code', email: screen.flow ? nodeValue(screen.flow, 'email') : '' })}
-  onlogout={signOut}
+    submit({ method: 'code', email: screen.flow ? nodeValue(screen.flow, 'email') : '' })}
 />

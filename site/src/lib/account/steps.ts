@@ -3,6 +3,8 @@ import {
   accountHref,
   continueFlowId,
   getFlow,
+  loadFlow,
+  logout,
   submitFlow,
   type AuthResponse,
   type Flow,
@@ -43,6 +45,22 @@ export function afterRecovery(res: AuthResponse, loginChallenge: string | null):
   if (flow) return { kind: 'go', url: accountHref('settings', flow, loginChallenge) };
 
   return settle(res);
+}
+
+// 브라우저에 세션이 있을 때의 코드 요청. 세션을 끝내고 새 계정 복구 플로우를 만들어 email을 낸다.
+// 세션을 끝내지 못했거나 플로우를 만들지 못하면 그 응답을 돌려준다
+export async function recoverSignedIn(fetcher: typeof fetch, email: string): Promise<AuthResponse> {
+  const ended = await logout(fetcher);
+
+  // 401은 끝낼 세션이 이미 없다는 것이다
+  if (ended.status !== 401 && (ended.status < 200 || ended.status >= 300)) return ended;
+
+  const created = await loadFlow(fetcher, 'recovery', null);
+  const { id, ui } = created.body;
+
+  if (created.status !== 200 || !id || !ui) return created;
+
+  return submitFlow(fetcher, { ...created.body, id, ui }, { method: 'code', email });
 }
 
 // 설정 플로우를 읽거나 제출한 뒤. 계정 복구로 만든 세션이 없으면 계정 복구로 가게 한다

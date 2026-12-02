@@ -17,8 +17,7 @@
       loginHref: '/account/login',
       onsendemail: fn(),
       onsubmitcode: fn(),
-      onresend: fn(),
-      onlogout: fn()
+      onresend: fn()
     }
   });
 </script>
@@ -77,13 +76,9 @@
   }}
 />
 
+<!-- 로그인한 브라우저에서 열면 그 계정의 주소로 코드를 받는다 -->
 <Story
-  name="비밀번호 재설정, 이미 로그인함"
+  name="비밀번호 재설정, 로그인한 계정"
   exportName="RecoverySignedIn"
-  args={{
-    kind: 'recovery',
-    step: 'choose_method',
-    signedIn: true,
-    notice: { text: '이미 로그인되어 있습니다', tone: 'error' }
-  }}
+  args={{ kind: 'recovery', step: 'choose_method', account: 'haneul@example.com' }}
 />

@@ -9,6 +9,7 @@ import {
   logout,
   offersGoogle,
   safeTarget,
+  sessionEmail,
   submitFlow,
   type AuthBody,
   type Flow
@@ -154,6 +155,26 @@ describe('logout', () => {
     await logout(fetcher);
 
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe('sessionEmail', () => {
+  it('세션이 있으면 whoami를 쿠키와 함께 읽어 계정의 이메일을 돌려준다', async () => {
+    const { fetcher, sent } = server([
+      200,
+      { identity: { traits: { email: 'haneul@example.com' } } }
+    ]);
+
+    expect(await sessionEmail(fetcher)).toBe('haneul@example.com');
+    expect(sent[0].url).toBe(`${AUTH_PUBLIC_URL}/identity/sessions/whoami`);
+    expect(sent[0].init?.credentials).toBe('include');
+  });
+
+  it('세션이 없거나 이메일이 없으면 null을 돌려준다', async () => {
+    expect(await sessionEmail(server([401, { error: { id: 'session_inactive' } }]).fetcher)).toBe(
+      null
+    );
+    expect(await sessionEmail(server([200, { identity: { traits: {} } }]).fetcher)).toBe(null);
   });
 });
 

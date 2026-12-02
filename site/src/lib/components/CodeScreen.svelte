@@ -16,13 +16,12 @@
     fieldErrors?: FieldErrors;
     notice?: Notice | null;
     disabled?: boolean;
-    // 브라우저에 세션이 있어 계정 복구를 시작할 수 없다. 로그아웃을 먼저 하게 한다
-    signedIn?: boolean;
+    // 브라우저 세션 계정의 이메일. 있으면 이메일을 묻지 않고 이 주소로 코드를 받는다
+    account?: string;
     loginHref: string;
     onsendemail: () => void;
     onsubmitcode: () => void;
     onresend: () => void;
-    onlogout?: () => void;
   };
 
   let {
@@ -34,12 +33,11 @@
     fieldErrors = {},
     notice = null,
     disabled = false,
-    signedIn = false,
+    account = '',
     loginHref,
     onsendemail,
     onsubmitcode,
-    onresend,
-    onlogout
+    onresend
   }: Props = $props();
 
   const texts = {
@@ -59,18 +57,15 @@
 
   const text = $derived(texts[kind]);
 
-  // 로그아웃만 할 수 있을 때는 입력을 묻지 않는다
   const lead = $derived(
-    signedIn
-      ? kind === 'recovery'
-        ? '비밀번호를 변경하려면 먼저 로그아웃한 뒤 메일로 본인을 확인해주세요.'
-        : undefined
-      : step === 'passed_challenge'
-        ? '이메일이 인증되었습니다. 로그인해주세요.'
-        : step === 'sent_email'
-          ? sentTo
-            ? `${sentTo}(으)로 보낸 6자리 코드를 입력해주세요.`
-            : '메일로 받은 6자리 코드를 입력해주세요.'
+    step === 'passed_challenge'
+      ? '이메일이 인증되었습니다. 로그인해주세요.'
+      : step === 'sent_email'
+        ? sentTo
+          ? `${sentTo}(으)로 보낸 6자리 코드를 입력해주세요.`
+          : '메일로 받은 6자리 코드를 입력해주세요.'
+        : account
+          ? `${account}\n이 주소로 비밀번호 변경 코드를 보냅니다.`
           : text.chooseLead
   );
 
@@ -82,9 +77,7 @@
 
 <!-- 코드를 보냈다는 안내는 lead가 하므로 알림에는 오류만 보인다 -->
 <AccountFrame title={text.title} {lead} notice={notice?.tone === 'error' ? notice : null}>
-  {#if signedIn}
-    <Button class="h-12 text-base font-semibold" {disabled} onclick={onlogout}>로그아웃</Button>
-  {:else if step === 'passed_challenge'}
+  {#if step === 'passed_challenge'}
     <Button href={loginHref} data-sveltekit-reload class="h-12 text-base font-semibold">
       로그인
     </Button>
@@ -107,6 +100,8 @@
         코드 다시 받기
       </Button>
     </form>
+  {:else if account}
+    <Button class="h-12 text-base font-semibold" {disabled} onclick={onsendemail}>코드 받기</Button>
   {:else}
     <form class="flex flex-col gap-4" novalidate onsubmit={(event) => submit(event, onsendemail)}>
       <AccountField

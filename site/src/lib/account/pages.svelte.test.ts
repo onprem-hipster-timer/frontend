@@ -48,7 +48,10 @@ function auth(routes: Array<[string, Answer[]]>): Sent[] {
 
     if (!answer) throw new TypeError('Failed to fetch');
 
-    return new Response(JSON.stringify(answer.body), { status: answer.status });
+    // 204에는 본문을 실을 수 없다
+    return new Response(answer.status === 204 ? null : JSON.stringify(answer.body), {
+      status: answer.status
+    });
   });
 
   return sent;
@@ -1027,23 +1030,161 @@ describe('게스트 참여', () => {
 });
 
 describe('비밀번호 재설정 화면', () => {
-  it('이미 로그인한 브라우저면 이메일을 묻지 않고 로그아웃 버튼만 보인다', async () => {
-    auth([
-      ['/recovery/browser', [{ status: 400, body: { error: { id: 'session_already_available' } } }]]
+  const self = `${AUTH_PUBLIC_URL}/identity/self-service`;
+  const refused = { status: 400, body: { error: { id: 'session_already_available' } } };
+  const whoami = `${AUTH_PUBLIC_URL}/identity/sessions/whoami`;
+
+  const loggedOut: Array<[string, Answer[]]> = [
+    ['/logout/browser', [{ status: 200, body: { logout_url: `${self}/logout?token=t` } }]],
+    ['/logout?token=t', [{ status: 204, body: {} }]]
+  ];
+
+  const sentEmail = {
+    status: 200,
+    body: flow(
+      'rc1',
+      [{ attributes: { name: 'email', value: 'haneul@example.com' }, messages: [] }],
+      'sent_email'
+    )
+  };
+
+  // 보낸 요청의 메서드와 주소(쿼리 없이)
+  function paths(sent: Sent[]) {
+    return sent.map((s) => `${s.method} ${s.url.split('?')[0]}`);
+  }
+
+  it('로그인한 브라우저에서 열면 이메일 칸 없이 계정 주소를 보이고, 코드 받기를 누르면 로그아웃 뒤 새 플로우로 코드를 요청한다', async () => {
+    const sent = auth([
+      ['/recovery/browser', [refused, { status: 200, body: flow('rc1', [], 'choose_method') }]],
+      [
+        '/sessions/whoami',
+        [{ status: 200, body: { identity: { traits: { email: 'haneul@example.com' } } } }]
+      ],
+      ...loggedOut,
+      ['/submit', [sentEmail]]
     ]);
 
     const screen = await render(RecoveryPage);
 
-    await expect.element(screen.getByRole('button', { name: '로그아웃' })).toBeVisible();
     await expect
       .element(
-        screen.getByText('비밀번호를 변경하려면 먼저 로그아웃한 뒤 메일로 본인을 확인해주세요.')
+        screen.getByText(/^haneul@example\.com\s+이 주소로 비밀번호 변경 코드를 보냅니다\.$/)
       )
       .toBeVisible();
-    await expect
-      .element(screen.getByText(/가입한 이메일 주소를 입력해주세요/))
-      .not.toBeInTheDocument();
     await expect.element(screen.getByLabelText('이메일')).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('button', { name: '로그아웃' })).not.toBeInTheDocument();
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect.element(screen.getByLabelText('재설정 코드')).toBeVisible();
+    expect(paths(sent)).toEqual([
+      `GET ${self}/recovery/browser`,
+      `GET ${whoami}`,
+      `GET ${self}/logout/browser`,
+      `GET ${self}/logout`,
+      `GET ${self}/recovery/browser`,
+      `POST ${self}/submit`
+    ]);
+    expect(JSON.parse(sent[5].body)).toEqual({
+      method: 'code',
+      email: 'haneul@example.com',
+      csrf_token: 'csrf-rc1'
+    });
+  });
+
+  it('로그인한 브라우저에서 계정 주소를 읽지 못하면 이메일 칸을 보이고, 입력해 코드 받기를 누르면 로그아웃 뒤 새 플로우로 코드를 요청한다', async () => {
+    const sent = auth([
+      ['/recovery/browser', [refused, { status: 200, body: flow('rc1', [], 'choose_method') }]],
+      ['/sessions/whoami', [{ status: 401, body: { error: { id: 'session_inactive' } } }]],
+      ...loggedOut,
+      ['/submit', [sentEmail]]
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await expect.element(screen.getByText(/가입한 이메일 주소를 입력해주세요/)).toBeVisible();
+    await screen.getByLabelText('이메일').fill(' haneul@example.com ');
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect.element(screen.getByLabelText('재설정 코드')).toBeVisible();
+    expect(paths(sent)).toEqual([
+      `GET ${self}/recovery/browser`,
+      `GET ${whoami}`,
+      `GET ${self}/logout/browser`,
+      `GET ${self}/logout`,
+      `GET ${self}/recovery/browser`,
+      `POST ${self}/submit`
+    ]);
+    expect(JSON.parse(sent[5].body)).toMatchObject({ method: 'code', email: 'haneul@example.com' });
+  });
+
+  it('로그인한 브라우저에서 화면을 열기만 해서는 로그아웃 요청을 보내지 않고 알림도 띄우지 않는다', async () => {
+    const sent = auth([
+      ['/recovery/browser', [refused]],
+      [
+        '/sessions/whoami',
+        [{ status: 200, body: { identity: { traits: { email: 'haneul@example.com' } } } }]
+      ],
+      ...loggedOut
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await expect.element(screen.getByRole('button', { name: '코드 받기' })).toBeEnabled();
+    expect(sent.some((s) => s.url.includes('/logout'))).toBe(false);
+    await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('로그아웃이 실패하면 오류를 알리고 같은 화면에 남으며, 다시 누르면 코드를 요청한다', async () => {
+    const sent = auth([
+      ['/recovery/browser', [refused, { status: 200, body: flow('rc1', [], 'choose_method') }]],
+      [
+        '/sessions/whoami',
+        [{ status: 200, body: { identity: { traits: { email: 'haneul@example.com' } } } }]
+      ],
+      [
+        '/logout/browser',
+        [
+          { status: 500, body: {} },
+          { status: 200, body: { logout_url: `${self}/logout?token=t` } }
+        ]
+      ],
+      ['/logout?token=t', [{ status: 204, body: {} }]],
+      ['/submit', [sentEmail]]
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('오류가 발생했습니다. 잠시 후 다시 시도해주세요');
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(0);
+    expect(sent.filter((s) => s.url.includes('/recovery/browser'))).toHaveLength(1);
+
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect.element(screen.getByLabelText('재설정 코드')).toBeVisible();
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(1);
+  });
+
+  it('로그아웃한 뒤에도 플로우가 만들어지지 않으면 오류를 알리고 코드를 요청하지 않는다', async () => {
+    const sent = auth([
+      ['/recovery/browser', [refused]],
+      [
+        '/sessions/whoami',
+        [{ status: 200, body: { identity: { traits: { email: 'haneul@example.com' } } } }]
+      ],
+      ...loggedOut
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect.element(screen.getByRole('alert')).toHaveTextContent('이미 로그인되어 있습니다');
+    await expect.element(screen.getByRole('button', { name: '코드 받기' })).toBeEnabled();
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(0);
   });
 });
 

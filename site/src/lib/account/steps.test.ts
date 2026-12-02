@@ -7,6 +7,7 @@ import {
   afterRegistration,
   afterSettings,
   consentGrants,
+  recoverSignedIn,
   submitVerification
 } from './steps';
 
@@ -151,6 +152,96 @@ describe('submitVerification', () => {
     const result = await submitVerification(fetcher, flow, { method: 'code', code: '000000' });
 
     expect(result.body.id).toBe('v1');
+  });
+});
+
+describe('recoverSignedIn', () => {
+  const self = `${AUTH_PUBLIC_URL}/identity/self-service`;
+
+  const recovery: Flow = {
+    id: 'rc1',
+    state: 'choose_method',
+    ui: {
+      action: `${self}/recovery?flow=rc1`,
+      nodes: [{ attributes: { name: 'csrf_token', value: 'c-rc1' }, messages: [] }]
+    }
+  };
+
+  // 차례로 응답하고 받은 요청을 남기는 fetch
+  function server(...answers: Array<[number, AuthBody]>) {
+    const sent: Array<{ url: string; body: string }> = [];
+
+    const fetcher: typeof fetch = async (input, init) => {
+      sent.push({ url: String(input), body: String(init?.body ?? '') });
+      const [status, body] = answers[sent.length - 1] ?? [500, {}];
+
+      return new Response(status === 204 ? null : JSON.stringify(body), { status });
+    };
+
+    return { fetcher, sent };
+  }
+
+  it('세션을 끝낸 뒤 새 복구 플로우를 만들고 그 플로우의 csrf_token과 함께 이메일을 낸다', async () => {
+    const { fetcher, sent } = server(
+      [200, { logout_url: `${self}/logout?token=t` }],
+      [204, {}],
+      [200, recovery],
+      [200, { ...recovery, state: 'sent_email' }]
+    );
+
+    const result = await recoverSignedIn(fetcher, 'haneul@example.com');
+
+    expect(sent.map((s) => s.url)).toEqual([
+      `${self}/logout/browser`,
+      `${self}/logout?token=t`,
+      `${self}/recovery/browser`,
+      `${self}/recovery?flow=rc1`
+    ]);
+    expect(JSON.parse(sent[3].body)).toEqual({
+      method: 'code',
+      email: 'haneul@example.com',
+      csrf_token: 'c-rc1'
+    });
+    expect(result.body.state).toBe('sent_email');
+  });
+
+  it('끝낼 세션이 이미 없으면 그대로 복구 플로우를 만들어 이메일을 낸다', async () => {
+    const { fetcher, sent } = server(
+      [401, { error: { id: 'session_inactive' } }],
+      [200, recovery],
+      [200, { ...recovery, state: 'sent_email' }]
+    );
+
+    const result = await recoverSignedIn(fetcher, 'haneul@example.com');
+
+    expect(sent.map((s) => s.url)).toEqual([
+      `${self}/logout/browser`,
+      `${self}/recovery/browser`,
+      `${self}/recovery?flow=rc1`
+    ]);
+    expect(result.body.state).toBe('sent_email');
+  });
+
+  it('세션을 끝내지 못하면 플로우를 만들지 않고 그 응답을 돌려준다', async () => {
+    const { fetcher, sent } = server([200, { logout_url: `${self}/logout?token=t` }], [500, {}]);
+
+    const result = await recoverSignedIn(fetcher, 'haneul@example.com');
+
+    expect(sent).toHaveLength(2);
+    expect(result.status).toBe(500);
+  });
+
+  it('세션을 끝낸 뒤에도 플로우가 만들어지지 않으면 이메일을 내지 않고 그 응답을 돌려준다', async () => {
+    const { fetcher, sent } = server(
+      [200, { logout_url: `${self}/logout?token=t` }],
+      [204, {}],
+      [400, { error: { id: 'session_already_available' } }]
+    );
+
+    const result = await recoverSignedIn(fetcher, 'haneul@example.com');
+
+    expect(sent).toHaveLength(3);
+    expect(result.body.error?.id).toBe('session_already_available');
   });
 });
 

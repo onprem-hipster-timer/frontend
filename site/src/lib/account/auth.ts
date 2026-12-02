@@ -160,6 +160,13 @@ export async function logout(fetcher: typeof fetch): Promise<AuthResponse> {
   return call(fetcher, res.body.logout_url);
 }
 
+// 브라우저 세션 계정의 이메일. 세션을 읽지 못하면 null
+export async function sessionEmail(fetcher: typeof fetch): Promise<string | null> {
+  const res = await call(fetcher, `${AUTH_PUBLIC_URL}/identity/sessions/whoami`);
+
+  return (res.status === 200 && res.body.identity?.traits?.email) || null;
+}
+
 export function readConsentRequest(
   fetcher: typeof fetch,
   challenge: string

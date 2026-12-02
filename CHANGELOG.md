@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 계정 화면 Google 로그인: auth가 Google을 켜면 로그인·회원가입 화면에 앱과 같은 'Google 계정으로 계속하기' 버튼(로고, Google Sans 글꼴, 밝은·어두운 색, 묻는 중·넘어가는 중)을 둔다. 로그인 플로우에 `oidc`로 내고 Kratos가 준 Google 주소로 가며, 인가 요청은 Google에서 돌아온 뒤 이어진다. Google의 이메일로 이미 가입한 계정이면 그 계정의 비밀번호로 로그인해 Google을 연결한다
 - 계정 화면 게스트 참여: 게스트를 받는 모임에서 시작한 로그인(인가 요청의 `guest_meeting`)이면 로그인 화면에 '게스트로 참여'를 둔다. 닉네임과 비밀번호로 앱과 같은 순서(이름 찾기, 처음이면 생성, 로그인 제출)를 밟고, 단계마다 Turnstile의 새 토큰을 `X-Turnstile-Token`으로 싣는다. 약관 동의는 로그인한 뒤 앱이 받는다. backend 주소는 `API_BASE_URL`, 사이트 키는 `TURNSTILE_SITE_KEY`로 받는다
 - 계정 화면은 `vercel.json`이 붙이는 `Content-Security-Policy` 헤더로 요청을 auth·backend 주소로만, 스크립트·스타일·글꼴·그림을 이 사이트에서만(Turnstile 위젯만 Cloudflare에서) 받고, 다른 사이트의 프레임 안에 표시되지 않는다. 인라인 스크립트를 허용하지 않으므로 빌드가 시작 스크립트를 `account/<화면>.start.js`로 옮긴다. `noindex`로 검색 결과에서 빠진다. `pnpm build`가 빌드 결과와 `vercel.json`의 헤더 규칙을 확인한다
-- 마이페이지 설정의 비밀번호 변경은 `/account/recovery`에서 메일 복구 코드를 요청·확인한 뒤 `/account/settings?flow=…`에서 새 비밀번호를 받는다. 일반 로그인 세션이면 먼저 로그아웃하도록 안내한다(웹).
+- 마이페이지 설정의 비밀번호 변경은 `/account/recovery`에서 메일 복구 코드를 요청·확인한 뒤 `/account/settings?flow=…`에서 새 비밀번호를 받는다. 로그인한 브라우저에서 열면 그 계정의 주소로 코드를 받고(주소를 읽지 못하면 이메일을 묻는다), 코드를 받을 때 로그인 세션을 끝낸다(웹).
 - 인증 서버의 인가 코드 Flow(PKCE)로 로그인한다. 로그인 화면(`/login`)은 열리면 인증 서버로 보내고(`redirect`로 돌아갈 곳, `guest_meeting`이면 그 모임의 게스트 로그인), 앞선 로그인이 실패했으면 까닭과 '다시 시도'를 보인다. 웹이 아니면 아직 로그인할 수 없다고 안내한다
 - 로그인 콜백 `/oauth/callback`은 앱이 첫 화면을 그리기 전에 처리하고 주소를 돌아갈 화면으로 바꾼다. 돌아갈 곳은 라우터의 `redirect`와 같이 검사한다. 게스트로 로그인해 모임으로 돌아오면 그 모임을 게스트의 모임으로 적어 둔다
 - 설정에 `AUTH_URL`·`OAUTH_CLIENT_ID`·`OAUTH_AUDIENCE`를 둔다(`docs/deployment.md`의 로그인 연결)
