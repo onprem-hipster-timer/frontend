@@ -231,6 +231,23 @@ void main() {
       );
     });
 
+    testWidgets('원본 일정을 읽지 못해도 회차 상세는 열리고 공유 설정을 원본 일정으로 보낸다', (tester) async {
+      await pumpDetail(tester, occurrence, address: address);
+
+      expect(find.text('주간 회의'), findsOneWidget);
+      await openSheet(tester);
+      await tapInSheet(
+        tester,
+        find.widgetWithText(RadioListTile<VisibilityLevel>, '친구 공개'),
+      );
+      await tapInSheet(tester, find.widgetWithText(FilledButton, '저장'));
+
+      expect(visibility.calls, [
+        'get:schedule/series-1',
+        'put:schedule/series-1',
+      ]);
+    });
+
     testWidgets('회차 상세에서 공유 설정을 저장하면 원본 일정의 설정을 보내고 줄이 새 범위를 보인다', (
       tester,
     ) async {
