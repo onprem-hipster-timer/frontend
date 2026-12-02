@@ -4,23 +4,6 @@ import 'package:momeet/core/auth/oauth/pkce.dart';
 void main() {
   final unreserved = RegExp(r'^[A-Za-z0-9\-._~]+$');
 
-  group('code_challenge', () {
-    test('RFC 7636 부록 B의 verifier를 넣으면 부록의 challenge가 나온다', () {
-      expect(
-        codeChallengeOf('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'),
-        'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
-      );
-    });
-
-    test('challenge에는 base64 패딩과 +, /가 없다', () {
-      for (var i = 0; i < 50; i++) {
-        final challenge = codeChallengeOf(generateCodeVerifier());
-        expect(challenge, hasLength(43));
-        expect(challenge, matches(RegExp(r'^[A-Za-z0-9\-_]+$')));
-      }
-    });
-  });
-
   group('code_verifier', () {
     test('43~128자이고 unreserved 문자만 쓴다', () {
       for (var i = 0; i < 50; i++) {

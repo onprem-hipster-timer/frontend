@@ -13,10 +13,10 @@ import 'package:momeet/core/auth/oauth/cross_tab_lock.dart';
 import 'package:momeet/core/auth/oauth/oauth_callback.dart';
 import 'package:momeet/core/auth/oauth/oauth_client.dart';
 import 'package:momeet/core/auth/oauth/oauth_token_store.dart';
-import 'package:momeet/core/auth/oauth/oauth_tokens.dart';
 import 'package:momeet/core/auth/oauth/pending_authorization.dart';
 import 'package:momeet/core/auth/oauth/pkce.dart';
 import 'package:momeet/core/providers/browser_provider.dart';
+import 'package:oauth2/oauth2.dart' as oauth2;
 
 final oauthSessionProvider = Provider<OAuthSession>(
   (ref) => OAuthSession(
@@ -113,7 +113,7 @@ class OAuthSession {
   final DateTime Function() _now;
 
   /// 이 탭이 쓰는 토큰. 저장소에 쓰지 못한 새 토큰도 여기에는 있다
-  OAuthTokens? _tokens;
+  oauth2.Credentials? _tokens;
 
   /// 보안 저장소에 [_tokens]가 들어 있는지. 쓰지 못했으면 저장소의 값은 이 탭의 값보다 오래됐다
   bool _persisted = true;
@@ -164,7 +164,7 @@ class OAuthSession {
         _client.authorizationUri(
           redirectUri: _redirectUri,
           state: state,
-          codeChallenge: codeChallengeOf(verifier),
+          codeVerifier: verifier,
           extraParameters: extraParameters,
         ),
       );
@@ -209,12 +209,12 @@ class OAuthSession {
     if (generation != _generation) {
       // 기다리는 사이 로그아웃(또는 다른 로그인)했으면 늦게 온 토큰으로 세션을 만들지 않는다
       if (result is OAuthTokensIssued) {
-        await _client.revoke(result.tokens.refreshToken);
+        await _client.revoke(result.credentials.refreshToken!);
       }
       return OAuthSignInFailed(OAuthSignInFailure.restart, code.returnTo);
     }
     switch (result) {
-      case OAuthTokensIssued(:final tokens):
+      case OAuthTokensIssued(credentials: final tokens):
         _generation++;
         _endReason = null;
         _spent.clear();
@@ -265,17 +265,17 @@ class OAuthSession {
       return tokens.accessToken;
     }
 
-    _spent.add(tokens.refreshToken);
-    final result = await _client.refresh(tokens.refreshToken);
+    _spent.add(tokens.refreshToken!);
+    final result = await _client.refresh(tokens);
     if (generation != _generation) {
       // 기다리는 사이 로그아웃(또는 다시 로그인)했으면 끝난 세션의 새 토큰을 쓰지 않는다
       if (result is OAuthTokensIssued) {
-        await _client.revoke(result.tokens.refreshToken);
+        await _client.revoke(result.credentials.refreshToken!);
       }
       return null;
     }
     switch (result) {
-      case OAuthTokensIssued(tokens: final issued):
+      case OAuthTokensIssued(credentials: final issued):
         _tokens = issued;
         await _persist(issued);
         return issued.accessToken;
@@ -293,7 +293,10 @@ class OAuthSession {
   }
 
   /// 이 탭의 토큰 [mine]과 저장소에서 다시 읽은 [stored]를 맞춰 쓸 토큰을 고른다. 세션이 끝났으면 null
-  OAuthTokens? _reconcile(OAuthTokens mine, OAuthTokens? stored) {
+  oauth2.Credentials? _reconcile(
+    oauth2.Credentials mine,
+    oauth2.Credentials? stored,
+  ) {
     if (stored == null) {
       // 저장하지 못한 토큰이면 저장소가 비어 있는 것은 로그아웃이 아니다
       if (!_persisted) return mine;
@@ -310,7 +313,7 @@ class OAuthSession {
   }
 
   /// 보안 저장소에 쓴다. 쓰지 못해도 이번 실행은 [_tokens]로 이어 간다
-  Future<void> _persist(OAuthTokens tokens) async {
+  Future<void> _persist(oauth2.Credentials tokens) async {
     try {
       await _store.save(tokens);
       _persisted = true;

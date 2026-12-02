@@ -1,40 +1,17 @@
 // 인증 서버 클라이언트 테스트. 요청 모양은 auth/docs/integrate/client.md를 따른다.
 
+import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
-import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:momeet/core/auth/oauth/oauth_client.dart';
+import 'package:momeet/core/config/app_config.dart';
 import 'package:momeet/core/providers/browser_provider.dart';
-
-class _FakeAuthServer implements HttpClientAdapter {
-  final requests = <RequestOptions>[];
-
-  /// 요청마다 실제로 보낸 본문(바이트를 글자로)
-  final bodies = <String>[];
-  Future<ResponseBody> Function(RequestOptions options) respond = (_) async =>
-      _json(200, _tokenBody);
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    requests.add(options);
-    final bytes = requestStream == null
-        ? <int>[]
-        : (await requestStream.toList()).expand((b) => b).toList();
-    bodies.add(utf8.decode(bytes));
-    return respond(options);
-  }
-
-  @override
-  void close({bool force = false}) {}
-}
+import 'package:oauth2/oauth2.dart' as oauth2;
 
 const _tokenBody = {
   'access_token': 'at-1',
@@ -45,38 +22,51 @@ const _tokenBody = {
   'token_type': 'bearer',
 };
 
-ResponseBody _json(int status, Map<String, Object?> body) =>
-    ResponseBody.fromString(
-      jsonEncode(body),
-      status,
-      headers: {
-        Headers.contentTypeHeader: [Headers.jsonContentType],
-      },
-    );
+http.Response _json(int status, Map<String, Object?> body) => http.Response(
+  jsonEncode(body),
+  status,
+  headers: {'content-type': 'application/json;charset=UTF-8'},
+);
 
-ResponseBody _oauthError(int status, String error) =>
+http.Response _oauthError(int status, String error) =>
     _json(status, {'error': error, 'error_description': 'desc'});
 
 final _redirect = Uri.parse('https://app.example.com/oauth/callback');
 
+/// 토큰 엔드포인트가 발급한 토큰 한 벌
+oauth2.Credentials _issued({String refresh = 'rt-1'}) => oauth2.Credentials(
+  'at-1',
+  refreshToken: refresh,
+  tokenEndpoint: Uri.parse('https://auth.example.com/oauth2/token'),
+  scopes: const ['openid', 'offline_access'],
+);
+
 void main() {
-  late _FakeAuthServer server;
+  late List<http.Request> requests;
+  late Future<http.Response> Function(http.Request request) respond;
   late OAuthClient client;
 
   setUp(() {
-    server = _FakeAuthServer();
-    final dio = createOAuthDio('https://auth.example.com')
-      ..httpClientAdapter = server;
-    client = OAuthClient(dio, clientId: 'app-web', audience: 'momeet-api');
+    requests = [];
+    respond = (_) async => _json(200, _tokenBody);
+    client = OAuthClient(
+      MockClient((request) {
+        requests.add(request);
+        return respond(request);
+      }),
+      authUrl: 'https://auth.example.com',
+      clientId: 'app-web',
+      audience: 'momeet-api',
+    );
   });
 
-  /// 보낸 요청 본문을 form으로 읽은 값
-  Map<String, String> sentForm() => Uri.splitQueryString(server.bodies.single);
-
   void expectFormWithoutAuthorization() {
-    final request = server.requests.single;
+    final request = requests.single;
     expect(request.method, 'POST');
-    expect(request.contentType, Headers.formUrlEncodedContentType);
+    expect(
+      request.headers['content-type'],
+      startsWith('application/x-www-form-urlencoded'),
+    );
     expect(
       request.headers.keys.map((k) => k.toLowerCase()),
       isNot(contains('authorization')),
@@ -88,7 +78,7 @@ void main() {
       final uri = client.authorizationUri(
         redirectUri: _redirect,
         state: 'state-1',
-        codeChallenge: 'challenge-1',
+        codeVerifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
       );
 
       expect(uri.scheme, 'https');
@@ -101,7 +91,8 @@ void main() {
         'scope': ['openid offline_access'],
         'audience': ['momeet-api'],
         'state': ['state-1'],
-        'code_challenge': ['challenge-1'],
+        // RFC 7636 부록 B의 verifier와 challenge
+        'code_challenge': ['E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'],
         'code_challenge_method': ['S256'],
       });
     });
@@ -110,7 +101,7 @@ void main() {
       final uri = client.authorizationUri(
         redirectUri: _redirect,
         state: 's',
-        codeChallenge: 'c',
+        codeVerifier: 'v' * 43,
       );
 
       expect(uri.query, isNot(contains(' ')));
@@ -127,19 +118,20 @@ void main() {
       final uri = client.authorizationUri(
         redirectUri: _redirect,
         state: 'state-1',
-        codeChallenge: 'challenge-1',
+        codeVerifier: 'v' * 43,
         extraParameters: {'guest_meeting': 'abc'},
       );
 
       expect(uri.queryParametersAll['guest_meeting'], ['abc']);
       expect(uri.queryParametersAll['state'], ['state-1']);
+      expect(uri.queryParametersAll['audience'], ['momeet-api']);
     });
 
     test('덧붙일 매개변수가 계약의 이름과 같으면 계약의 값만 남는다', () {
       final uri = client.authorizationUri(
         redirectUri: _redirect,
         state: 'state-1',
-        codeChallenge: 'challenge-1',
+        codeVerifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
         extraParameters: {
           'client_id': 'other',
           'response_type': 'token',
@@ -159,26 +151,28 @@ void main() {
         'scope': ['openid offline_access'],
         'audience': ['momeet-api'],
         'state': ['state-1'],
-        'code_challenge': ['challenge-1'],
+        'code_challenge': ['E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'],
         'code_challenge_method': ['S256'],
       });
     });
   });
 
   group('코드 교환', () {
+    Future<OAuthTokenResult> exchange() => client.exchangeCode(
+      code: 'code-1',
+      codeVerifier: 'verifier-1',
+      redirectUri: _redirect,
+    );
+
     test('/oauth2/token에 계약의 form 필드만 Authorization 없이 보낸다', () async {
-      await client.exchangeCode(
-        code: 'code-1',
-        codeVerifier: 'verifier-1',
-        redirectUri: _redirect,
-      );
+      await exchange();
 
       expect(
-        server.requests.single.uri.toString(),
+        requests.single.url.toString(),
         'https://auth.example.com/oauth2/token',
       );
       expectFormWithoutAuthorization();
-      expect(sentForm(), {
+      expect(requests.single.bodyFields, {
         'grant_type': 'authorization_code',
         'client_id': 'app-web',
         'redirect_uri': 'https://app.example.com/oauth/callback',
@@ -188,29 +182,22 @@ void main() {
     });
 
     test('200이면 액세스 토큰과 리프레시 토큰을 돌려준다', () async {
-      final result = await client.exchangeCode(
-        code: 'code-1',
-        codeVerifier: 'verifier-1',
-        redirectUri: _redirect,
-      );
+      final result = await exchange();
 
-      expect(result, isA<OAuthTokensIssued>());
-      final tokens = (result as OAuthTokensIssued).tokens;
-      expect(tokens.accessToken, 'at-1');
-      expect(tokens.refreshToken, 'rt-1');
+      final credentials = (result as OAuthTokensIssued).credentials;
+      expect(credentials.accessToken, 'at-1');
+      expect(credentials.refreshToken, 'rt-1');
+      expect(
+        credentials.tokenEndpoint,
+        Uri.parse('https://auth.example.com/oauth2/token'),
+      );
     });
 
     test('400 invalid_grant(코드 만료·재사용)이면 거절로 돌려준다', () async {
-      server.respond = (_) async => _oauthError(400, 'invalid_grant');
-
-      final result = await client.exchangeCode(
-        code: 'code-1',
-        codeVerifier: 'verifier-1',
-        redirectUri: _redirect,
-      );
+      respond = (_) async => _oauthError(400, 'invalid_grant');
 
       expect(
-        result,
+        await exchange(),
         isA<OAuthTokensRejected>().having(
           (r) => r.reason,
           'reason',
@@ -218,45 +205,51 @@ void main() {
         ),
       );
     });
+
+    test('503이면 일시적 실패다', () async {
+      respond = (_) async => _json(503, {});
+
+      expect(await exchange(), isA<OAuthTemporaryFailure>());
+    });
   });
 
   group('토큰 갱신', () {
     test(
-      '/oauth2/token에 refresh_token grant의 form 필드만 Authorization 없이 보낸다',
+      '/oauth2/token에 refresh_token grant와 client_id를 Authorization 없이 보낸다',
       () async {
-        await client.refresh('rt-old');
+        await client.refresh(_issued(refresh: 'rt-old'));
 
-        expect(server.requests.single.uri.path, '/oauth2/token');
+        expect(requests.single.url.path, '/oauth2/token');
         expectFormWithoutAuthorization();
-        expect(sentForm(), {
+        expect(requests.single.bodyFields, {
           'grant_type': 'refresh_token',
           'client_id': 'app-web',
           'refresh_token': 'rt-old',
+          // 처음 받은 scope를 그대로 다시 요청한다
+          'scope': 'openid offline_access',
         });
       },
     );
 
     test('200이면 새로 발급된 토큰 한 벌을 돌려준다', () async {
-      server.respond = (_) async => _json(200, {
+      respond = (_) async => _json(200, {
         ..._tokenBody,
         'access_token': 'at-2',
         'refresh_token': 'rt-2',
       });
 
-      final result = await client.refresh('rt-1');
+      final result = await client.refresh(_issued());
 
-      final tokens = (result as OAuthTokensIssued).tokens;
-      expect(tokens.accessToken, 'at-2');
-      expect(tokens.refreshToken, 'rt-2');
+      final credentials = (result as OAuthTokensIssued).credentials;
+      expect(credentials.accessToken, 'at-2');
+      expect(credentials.refreshToken, 'rt-2');
     });
 
     test('400 invalid_grant이면 토큰을 지울 거절(invalidGrant)이다', () async {
-      server.respond = (_) async => _oauthError(400, 'invalid_grant');
-
-      final result = await client.refresh('rt-1');
+      respond = (_) async => _oauthError(400, 'invalid_grant');
 
       expect(
-        result,
+        await client.refresh(_issued()),
         isA<OAuthTokensRejected>().having(
           (r) => r.reason,
           'reason',
@@ -266,12 +259,10 @@ void main() {
     });
 
     test('403 access_denied이면 토큰을 지울 거절(accessDenied)이다', () async {
-      server.respond = (_) async => _oauthError(403, 'access_denied');
-
-      final result = await client.refresh('rt-1');
+      respond = (_) async => _oauthError(403, 'access_denied');
 
       expect(
-        result,
+        await client.refresh(_issued()),
         isA<OAuthTokensRejected>().having(
           (r) => r.reason,
           'reason',
@@ -281,73 +272,108 @@ void main() {
     });
 
     group('토큰을 지우지 않는 일시적 실패', () {
-      final responses = <String, Future<ResponseBody> Function(RequestOptions)>{
+      final responses = <String, Future<http.Response> Function(http.Request)>{
         '500 server_error': (_) async => _oauthError(500, 'server_error'),
-        '503 본문 없음': (_) async => ResponseBody.fromString('', 503),
+        '503 본문 없음': (_) async => http.Response('', 503),
+        '403인데 본문이 OAuth 오류가 아님': (_) async => http.Response(
+          'RBAC: access denied',
+          403,
+          headers: {'content-type': 'text/plain'},
+        ),
         '400 invalid_request(다른 오류 코드)': (_) async =>
             _oauthError(400, 'invalid_request'),
         '401 invalid_client': (_) async => _oauthError(401, 'invalid_client'),
         '400 본문에 error 없음': (_) async => _json(400, {}),
-        '200인데 refresh_token 없음': (_) async =>
-            _json(200, {'access_token': 'at-2'}),
-        '200인데 토큰이 빈 문자열': (_) async =>
-            _json(200, {'access_token': '', 'refresh_token': ''}),
+        '200인데 토큰이 빈 문자열': (_) async => _json(200, {
+          'access_token': '',
+          'refresh_token': '',
+          'token_type': 'bearer',
+        }),
         '200인데 토큰이 문자열이 아님': (_) async => _json(200, {
           'access_token': 1,
           'refresh_token': ['x'],
+          'token_type': 'bearer',
         }),
         '500 본문의 error가 access_denied': (_) async =>
             _oauthError(500, 'access_denied'),
         '400 본문의 error가 문자열이 아님': (_) async => _json(400, {
           'error': {'id': 'invalid_grant'},
         }),
-        '200인데 JSON이 아님': (_) async => ResponseBody.fromString(
+        '200인데 JSON이 아님': (_) async => http.Response(
           '<html></html>',
           200,
-          headers: {
-            Headers.contentTypeHeader: ['text/html'],
-          },
+          headers: {'content-type': 'text/html'},
         ),
-        '응답 시간 초과': (options) async => throw DioException.receiveTimeout(
-          timeout: const Duration(seconds: 10),
-          requestOptions: options,
-        ),
-        '연결 시간 초과': (options) async => throw DioException.connectionTimeout(
-          timeout: const Duration(seconds: 10),
-          requestOptions: options,
-        ),
-        '네트워크 없음': (_) async =>
-            throw const SocketException('Failed host lookup'),
+        '네트워크 없음': (request) async =>
+            throw http.ClientException('Failed host lookup', request.url),
       };
-      responses.forEach((name, respond) {
+      responses.forEach((name, response) {
         test(name, () async {
-          server.respond = respond;
+          respond = response;
 
-          final result = await client.refresh('rt-1');
-
-          expect(result, isA<OAuthTemporaryFailure>());
+          expect(await client.refresh(_issued()), isA<OAuthTemporaryFailure>());
         });
+      });
+    });
+
+    test('갱신 응답에 refresh_token이 없으면 새 액세스 토큰과 지금 리프레시 토큰을 쓴다', () async {
+      respond = (_) async =>
+          _json(200, {'access_token': 'at-2', 'token_type': 'bearer'});
+
+      final result = await client.refresh(_issued());
+
+      final credentials = (result as OAuthTokensIssued).credentials;
+      expect(credentials.accessToken, 'at-2');
+      expect(credentials.refreshToken, 'rt-1');
+    });
+
+    test('코드 교환 응답에 refresh_token이 없으면 일시적 실패다', () async {
+      respond = (_) async =>
+          _json(200, {'access_token': 'at-2', 'token_type': 'bearer'});
+
+      final result = await client.exchangeCode(
+        code: 'code-1',
+        codeVerifier: 'verifier-1',
+        redirectUri: _redirect,
+      );
+
+      expect(result, isA<OAuthTemporaryFailure>());
+    });
+
+    test('응답이 오지 않으면 수신 제한 시간이 지난 뒤 일시적 실패로 끝난다', () {
+      fakeAsync((async) {
+        respond = (_) => Completer<http.Response>().future;
+        OAuthTokenResult? result;
+        client.refresh(_issued()).then((r) => result = r);
+
+        async.elapse(AppConfig.receiveTimeout - const Duration(seconds: 1));
+        expect(result, isNull);
+        async.elapse(const Duration(seconds: 1));
+        expect(result, isA<OAuthTemporaryFailure>());
       });
     });
   });
 
   group('토큰 폐기', () {
     test('/oauth2/revoke에 client_id와 리프레시 토큰을 form으로 보낸다', () async {
-      server.respond = (_) async => ResponseBody.fromString('', 200);
+      respond = (_) async => http.Response('', 200);
 
       await client.revoke('rt-1');
 
-      expect(server.requests.single.uri.path, '/oauth2/revoke');
+      expect(requests.single.url.path, '/oauth2/revoke');
       expectFormWithoutAuthorization();
-      expect(sentForm(), {'client_id': 'app-web', 'token': 'rt-1'});
+      expect(requests.single.bodyFields, {
+        'client_id': 'app-web',
+        'token': 'rt-1',
+      });
     });
 
     test('서버가 실패하거나 닿지 않아도 예외 없이 끝난다', () async {
-      server.respond = (_) async => _oauthError(500, 'server_error');
+      respond = (_) async => _oauthError(500, 'server_error');
       await expectLater(client.revoke('rt-1'), completes);
 
-      server.respond = (_) async =>
-          throw const SocketException('Failed host lookup');
+      respond = (request) async =>
+          throw http.ClientException('Failed host lookup', request.url);
       await expectLater(client.revoke('rt-1'), completes);
     });
   });

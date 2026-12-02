@@ -1,22 +1,40 @@
-// 로그인 세션 테스트. 인증 서버는 HTTP 어댑터로 흉내 내고, 리프레시 토큰은 한 번만 받아 준다.
+// 로그인 세션 테스트. 인증 서버는 http MockClient로 흉내 내고, 리프레시 토큰은 한 번만 받아 준다.
 
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:momeet/core/auth/oauth/cross_tab_lock.dart';
 import 'package:momeet/core/auth/oauth/oauth_client.dart';
 import 'package:momeet/core/auth/oauth/oauth_session.dart';
 import 'package:momeet/core/auth/oauth/oauth_token_store.dart';
-import 'package:momeet/core/auth/oauth/oauth_tokens.dart';
 import 'package:momeet/core/auth/oauth/pending_authorization.dart';
-import 'package:momeet/core/auth/oauth/pkce.dart';
+import 'package:oauth2/oauth2.dart' as oauth2;
 
 final _redirect = Uri.parse('https://app.example.com/oauth/callback');
+final _tokenEndpoint = Uri.parse('https://auth.example.com/oauth2/token');
+
+OAuthClient _client(http.Client http) => OAuthClient(
+  http,
+  authUrl: 'https://auth.example.com',
+  clientId: 'app-web',
+  audience: 'momeet-api',
+);
+
+/// [verifier]로 만든 인가 요청의 code_challenge
+String _challengeOf(String verifier) =>
+    _client(MockClient((_) async => http.Response('', 500)))
+        .authorizationUri(
+          redirectUri: _redirect,
+          state: 's',
+          codeVerifier: verifier,
+        )
+        .queryParameters['code_challenge']!;
 
 /// 앱은 서명을 검증하지 않으므로 테스트 키로 서명한다
 String _jwt(DateTime expiresAt, {String sub = 'member-1'}) => JWT({
@@ -26,7 +44,7 @@ String _jwt(DateTime expiresAt, {String sub = 'member-1'}) => JWT({
 }).sign(SecretKey('test-only'), noIssueAt: true);
 
 /// 인증 서버 흉내. 코드와 리프레시 토큰은 한 번만 받아 주고, 다시 오면 invalid_grant다
-class _FakeAuthServer implements HttpClientAdapter {
+class _FakeAuthServer {
   _FakeAuthServer(this._now);
 
   final DateTime Function() _now;
@@ -38,7 +56,7 @@ class _FakeAuthServer implements HttpClientAdapter {
   final revokeForms = <Map<String, String>>[];
 
   /// 정하면 토큰 요청에 이 응답을 준다. null이면 새 토큰을 발급한다
-  ResponseBody Function()? respond;
+  http.Response Function()? respond;
 
   /// 정하면 토큰 요청의 응답을 이 Future가 끝날 때까지 미룬다
   Future<void>? hold;
@@ -50,21 +68,13 @@ class _FakeAuthServer implements HttpClientAdapter {
 
   final _used = <String>{};
   var _issued = 0;
-  OAuthTokens? lastIssued;
+  oauth2.Credentials? lastIssued;
 
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    final bytes = requestStream == null
-        ? <int>[]
-        : (await requestStream.toList()).expand((b) => b).toList();
-    final form = Uri.splitQueryString(utf8.decode(bytes));
-    if (options.path.endsWith('/oauth2/revoke')) {
+  Future<http.Response> handle(http.Request request) async {
+    final form = request.bodyFields;
+    if (request.url.path.endsWith('/oauth2/revoke')) {
       revokeForms.add(form);
-      if (revokeFails) throw StateError('unreachable');
+      if (revokeFails) throw http.ClientException('unreachable', request.url);
       return _json(200, {});
     }
     tokenForms.add(form);
@@ -75,31 +85,28 @@ class _FakeAuthServer implements HttpClientAdapter {
     final grant = form['refresh_token'] ?? form['code']!;
     if (!_used.add(grant)) return _oauthError(400, 'invalid_grant');
     _issued++;
-    final tokens = OAuthTokens(
-      accessToken: _jwt(
-        _now().add(const Duration(seconds: 600)),
-        sub: 'member-$_issued',
-      ),
+    final tokens = oauth2.Credentials(
+      _jwt(_now().add(const Duration(seconds: 600)), sub: 'member-$_issued'),
       refreshToken: 'issued-$_issued',
     );
     lastIssued = tokens;
-    return _json(200, tokens.toJson());
+    return _json(200, {
+      'access_token': tokens.accessToken,
+      'refresh_token': tokens.refreshToken,
+      'expires_in': 599,
+      'scope': 'openid offline_access',
+      'token_type': 'bearer',
+    });
   }
-
-  @override
-  void close({bool force = false}) {}
 }
 
-ResponseBody _json(int status, Map<String, Object?> body) =>
-    ResponseBody.fromString(
-      jsonEncode(body),
-      status,
-      headers: {
-        Headers.contentTypeHeader: ['application/json;charset=UTF-8'],
-      },
-    );
+http.Response _json(int status, Map<String, Object?> body) => http.Response(
+  jsonEncode(body),
+  status,
+  headers: {'content-type': 'application/json;charset=UTF-8'},
+);
 
-ResponseBody _oauthError(int status, String error) =>
+http.Response _oauthError(int status, String error) =>
     _json(status, {'error': error, 'error_description': 'desc'});
 
 /// 보안 저장소. 쓰기를 실패하게 하거나 쓸 때를 알 수 있다
@@ -153,11 +160,11 @@ class _BlockedTabStorage implements TabStorage {
 }
 
 /// 같은 브라우저의 다른 탭이 보안 저장소에 쓴다
-Future<void> _otherTabSaves(OAuthTokens tokens) =>
+Future<void> _otherTabSaves(oauth2.Credentials tokens) =>
     OAuthTokenStore(const FlutterSecureStorage()).save(tokens);
 
 /// 보안 저장소에 지금 남은 토큰
-Future<OAuthTokens?> _stored() async {
+Future<oauth2.Credentials?> _stored() async {
   final store = OAuthTokenStore(const FlutterSecureStorage());
   await store.load();
   return store.tokens;
@@ -186,27 +193,29 @@ void main() {
   });
 
   /// 만료까지 [left] 남은 토큰 한 벌
-  OAuthTokens tokens(Duration left, {String refresh = 'rt-1'}) =>
-      OAuthTokens(accessToken: _jwt(now.add(left)), refreshToken: refresh);
+  oauth2.Credentials tokens(Duration left, {String refresh = 'rt-1'}) =>
+      oauth2.Credentials(
+        _jwt(now.add(left)),
+        refreshToken: refresh,
+        tokenEndpoint: _tokenEndpoint,
+      );
 
   /// 보안 저장소에 [stored]가 있는 채로 앱을 시작한다
   Future<OAuthSession> start({
-    OAuthTokens? stored,
+    oauth2.Credentials? stored,
     CrossTabLock lock = const NoCrossTabLock(),
     TabStorage? tabStorage,
     Future<void> Function(Uri url)? redirect,
   }) async {
     if (stored != null) {
       FlutterSecureStorage.setMockInitialValues({
-        oauthTokensKey: jsonEncode(stored),
+        oauthTokensKey: stored.toJson(),
       });
     }
     final store = OAuthTokenStore(storage);
     await store.load();
-    final dio = createOAuthDio('https://auth.example.com')
-      ..httpClientAdapter = server;
     return OAuthSession(
-      client: OAuthClient(dio, clientId: 'app-web', audience: 'momeet-api'),
+      client: _client(MockClient(server.handle)),
       tokenStore: store,
       pendingStore: PendingAuthorizationStore(tabStorage ?? tab),
       redirectUri: _redirect,
@@ -239,7 +248,7 @@ void main() {
       expect(uri.queryParameters['state'], pending()['state']);
       expect(
         uri.queryParameters['code_challenge'],
-        codeChallengeOf(pending()['code_verifier'] as String),
+        _challengeOf(pending()['code_verifier'] as String),
       );
       expect(uri.queryParameters['code_challenge_method'], 'S256');
       expect(uri.queryParameters['redirect_uri'], _redirect.toString());
@@ -276,7 +285,7 @@ void main() {
       expect(query['client_id'], 'app-web');
       expect(
         query['code_challenge'],
-        codeChallengeOf(pending()['code_verifier'] as String),
+        _challengeOf(pending()['code_verifier'] as String),
       );
     });
 
@@ -527,9 +536,10 @@ void main() {
 
     test('읽을 수 없는 액세스 토큰이라도 리프레시 토큰이 있으면 세션이고 갱신해 쓴다', () async {
       final session = await start(
-        stored: const OAuthTokens(
-          accessToken: 'not-a-jwt',
+        stored: oauth2.Credentials(
+          'not-a-jwt',
           refreshToken: 'rt-1',
+          tokenEndpoint: _tokenEndpoint,
         ),
       );
 
@@ -606,25 +616,37 @@ void main() {
       });
     }
 
-    test('갱신이 일시적으로 실패하면 토큰을 두고 예외를 던지며, 다음에 같은 리프레시 토큰으로 다시 받는다', () async {
-      final session = await start(stored: tokens(Duration.zero));
-      server.respond = () => _json(503, {});
+    for (final (label, response) in [
+      ('503', () => _json(503, {})),
+      ('500 server_error', () => _oauthError(500, 'server_error')),
+      ('네트워크 오류', () => throw http.ClientException('Failed host lookup')),
+    ]) {
+      test(
+        '갱신이 $label로 실패하면 토큰을 두고 예외를 던지며, 다음에 같은 리프레시 토큰으로 다시 받는다',
+        () async {
+          final session = await start(stored: tokens(Duration.zero));
+          server.respond = response;
 
-      await expectLater(
-        session.freshAccessToken(),
-        throwsA(isA<OAuthRefreshUnavailable>()),
+          await expectLater(
+            session.freshAccessToken(),
+            throwsA(isA<OAuthRefreshUnavailable>()),
+          );
+          expect(session.hasSession, isTrue);
+          expect(session.endReason, isNull);
+          expect((await _stored())?.refreshToken, 'rt-1');
+
+          server.respond = null;
+          expect(
+            await session.freshAccessToken(),
+            server.lastIssued!.accessToken,
+          );
+          expect(server.tokenForms.map((f) => f['refresh_token']), [
+            'rt-1',
+            'rt-1',
+          ]);
+        },
       );
-      expect(session.hasSession, isTrue);
-      expect(session.endReason, isNull);
-      expect((await _stored())?.refreshToken, 'rt-1');
-
-      server.respond = null;
-      expect(await session.freshAccessToken(), server.lastIssued!.accessToken);
-      expect(server.tokenForms.map((f) => f['refresh_token']), [
-        'rt-1',
-        'rt-1',
-      ]);
-    });
+    }
 
     test('새 토큰을 보안 저장소에 쓰지 못해도 새 토큰을 쓰고, 다음 갱신은 새 리프레시 토큰으로 한다', () async {
       final session = await start(stored: tokens(Duration.zero));

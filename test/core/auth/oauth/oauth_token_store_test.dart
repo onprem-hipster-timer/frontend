@@ -3,11 +3,18 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:momeet/core/auth/oauth/oauth_token_store.dart';
-import 'package:momeet/core/auth/oauth/oauth_tokens.dart';
+import 'package:oauth2/oauth2.dart' as oauth2;
 
 class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
 
-const _tokens = OAuthTokens(accessToken: 'at-1', refreshToken: 'rt-1');
+oauth2.Credentials _credentials(String access, String refresh) =>
+    oauth2.Credentials(
+      access,
+      refreshToken: refresh,
+      tokenEndpoint: Uri.parse('https://auth.example.com/oauth2/token'),
+    );
+
+final _tokens = _credentials('at-1', 'rt-1');
 
 void main() {
   const secureStorage = FlutterSecureStorage();
@@ -40,9 +47,7 @@ void main() {
     final store = await start();
     await store.save(_tokens);
 
-    await store.save(
-      const OAuthTokens(accessToken: 'at-2', refreshToken: 'rt-2'),
-    );
+    await store.save(_credentials('at-2', 'rt-2'));
 
     expect(store.tokens?.refreshToken, 'rt-2');
     expect((await start()).tokens?.refreshToken, 'rt-2');
@@ -64,7 +69,15 @@ void main() {
     expect((await start()).tokens, isNull);
 
     FlutterSecureStorage.setMockInitialValues({
-      oauthTokensKey: '{"access_token":"at-1"}',
+      oauthTokensKey: oauth2.Credentials(
+        'at-1',
+        tokenEndpoint: Uri.parse('https://auth.example.com/oauth2/token'),
+      ).toJson(),
+    });
+    expect((await start()).tokens, isNull);
+
+    FlutterSecureStorage.setMockInitialValues({
+      oauthTokensKey: oauth2.Credentials('at-1', refreshToken: 'rt-1').toJson(),
     });
     expect((await start()).tokens, isNull);
   });
@@ -81,9 +94,9 @@ void main() {
 
     test('보안 저장소에서 지우지 못해도 이 실행에서는 토큰 없음이 된다', () async {
       final storage = _MockSecureStorage();
-      when(() => storage.read(key: oauthTokensKey)).thenAnswer(
-        (_) async => '{"access_token":"at-1","refresh_token":"rt-1"}',
-      );
+      when(
+        () => storage.read(key: oauthTokensKey),
+      ).thenAnswer((_) async => _tokens.toJson());
       when(
         () => storage.delete(key: oauthTokensKey),
       ).thenThrow(PlatformException(code: 'delete_failed'));

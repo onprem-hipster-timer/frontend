@@ -1,31 +1,18 @@
 // 인증 서버(Hydra)의 OAuth 2.0 엔드포인트 클라이언트 (인가 코드 Flow + PKCE, 공개 클라이언트)
 //
+// 인가 요청 주소, 코드 교환, 갱신과 토큰 응답·오류 해석은 oauth2 패키지가 한다. 폐기(RFC 7009)는 패키지에 없어 직접 보낸다.
 // 계약은 auth/docs/integrate/client.md를 따른다.
 
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:momeet/core/auth/oauth/oauth_tokens.dart';
+import 'package:http/http.dart' as http;
 import 'package:momeet/core/config/app_config.dart';
 import 'package:momeet/core/providers/browser_provider.dart';
-
-/// [authUrl] 아래로 form 본문을 보내는 Dio.
-///
-/// AuthInterceptor는 붙이지 않는다. 토큰 요청에는 토큰을 담지 않고, 이 요청의 실패로 토큰을 갱신하지 않는다.
-Dio createOAuthDio(String authUrl) => Dio(
-  BaseOptions(
-    baseUrl: authUrl,
-    connectTimeout: AppConfig.connectTimeout,
-    receiveTimeout: AppConfig.receiveTimeout,
-    contentType: Headers.formUrlEncodedContentType,
-    headers: {'Accept': 'application/json'},
-    // 실패는 본문의 error 코드로 나누므로 상태 코드로 예외를 만들지 않는다
-    validateStatus: (_) => true,
-  ),
-);
+import 'package:oauth2/oauth2.dart' as oauth2;
 
 final oauthClientProvider = Provider<OAuthClient>(
   (ref) => OAuthClient(
-    createOAuthDio(AppConfig.authUrl),
+    http.Client(),
+    authUrl: AppConfig.authUrl,
     clientId: AppConfig.oauthClientId,
     audience: AppConfig.oauthAudience,
   ),
@@ -40,16 +27,22 @@ final oauthRedirectUriProvider = Provider<Uri>(
       Uri.parse(ref.watch(appOriginProvider)).replace(path: '/oauth/callback'),
 );
 
+/// 세션으로 쓸 수 있는 토큰인지. 액세스 토큰과, 갱신할 리프레시 토큰·토큰 엔드포인트가 있어야 한다
+bool isUsableCredentials(oauth2.Credentials credentials) =>
+    credentials.accessToken.isNotEmpty &&
+    (credentials.refreshToken?.isNotEmpty ?? false) &&
+    credentials.tokenEndpoint != null;
+
 /// 토큰 요청(코드 교환·갱신)의 결과
 sealed class OAuthTokenResult {
   const OAuthTokenResult();
 }
 
-/// 새 토큰 한 벌을 받았다
+/// 새 토큰 한 벌을 받았다. [credentials]는 [isUsableCredentials]를 만족한다
 final class OAuthTokensIssued extends OAuthTokenResult {
-  const OAuthTokensIssued(this.tokens);
+  const OAuthTokensIssued(this.credentials);
 
-  final OAuthTokens tokens;
+  final oauth2.Credentials credentials;
 }
 
 /// 인증 서버가 거절했다. 갱신이면 보관한 토큰을 지우고, 코드 교환이면 로그인을 처음부터 다시 한다
@@ -69,20 +62,43 @@ enum OAuthRejection {
 
 /// 일시적 실패. 보관한 리프레시 토큰을 그대로 두고 나중에 다시 시도한다.
 ///
-/// 5xx, 시간 초과, 네트워크 오류, 그리고 거절 코드가 아닌 그 밖의 응답(다른 4xx, 읽을 수 없는 본문)이 여기에 든다.
+/// 5xx, 시간 초과, 네트워크 오류, 그리고 거절 코드가 아닌 그 밖의 응답(다른 오류 코드, 읽을 수 없는 본문)이 여기에 든다.
 /// 서버가 invalid_grant나 access_denied라고 답한 경우에만 토큰을 지운다.
 final class OAuthTemporaryFailure extends OAuthTokenResult {
   const OAuthTemporaryFailure();
 }
 
 class OAuthClient {
-  OAuthClient(this._dio, {required this.clientId, required this.audience});
+  OAuthClient(
+    http.Client client, {
+    required String authUrl,
+    required this.clientId,
+    required this.audience,
+  }) : _http = _ForbiddenAsOAuthError(client),
+       _authorizationEndpoint = Uri.parse('$authUrl/oauth2/auth'),
+       _tokenEndpoint = Uri.parse('$authUrl/oauth2/token'),
+       _revocationEndpoint = Uri.parse('$authUrl/oauth2/revoke');
 
-  final Dio _dio;
+  static const _scopes = ['openid', 'offline_access'];
+
+  final http.Client _http;
+  final Uri _authorizationEndpoint;
+  final Uri _tokenEndpoint;
+  final Uri _revocationEndpoint;
   final String clientId;
 
   /// 액세스 토큰의 aud. 빠지면 aud가 비어 backend가 토큰을 거부한다
   final String audience;
+
+  /// [codeVerifier]로 만든 grant. verifier는 페이지를 떠났다 돌아와도 같은 값을 써야 하므로 부르는 쪽이 만들어 보관한다
+  oauth2.AuthorizationCodeGrant _grant(String codeVerifier) =>
+      oauth2.AuthorizationCodeGrant(
+        clientId,
+        _authorizationEndpoint,
+        _tokenEndpoint,
+        httpClient: _http,
+        codeVerifier: codeVerifier,
+      );
 
   /// 브라우저로 열 인가 요청 주소.
   ///
@@ -90,78 +106,104 @@ class OAuthClient {
   Uri authorizationUri({
     required Uri redirectUri,
     required String state,
-    required String codeChallenge,
+    required String codeVerifier,
     Map<String, String> extraParameters = const {},
-  }) => Uri.parse('${_dio.options.baseUrl}/oauth2/auth').replace(
-    queryParameters: {
-      ...extraParameters,
-      'client_id': clientId,
-      'response_type': 'code',
-      'redirect_uri': redirectUri.toString(),
-      'scope': 'openid offline_access',
-      'audience': audience,
-      'state': state,
-      'code_challenge': codeChallenge,
-      'code_challenge_method': 'S256',
-    },
-  );
+  }) {
+    final uri = _grant(
+      codeVerifier,
+    ).getAuthorizationUrl(redirectUri, scopes: _scopes, state: state);
+    return uri.replace(
+      queryParameters: {
+        ...extraParameters,
+        'audience': audience,
+        ...uri.queryParameters,
+      },
+    );
+  }
 
-  /// 콜백으로 받은 [code]를 토큰으로 바꾼다
+  /// 콜백으로 받은 [code]를 토큰으로 바꾼다. state는 부르는 쪽이 이미 맞춰 본 값이다
   Future<OAuthTokenResult> exchangeCode({
     required String code,
     required String codeVerifier,
     required Uri redirectUri,
-  }) => _token({
-    'grant_type': 'authorization_code',
-    'client_id': clientId,
-    'redirect_uri': redirectUri.toString(),
-    'code': code,
-    'code_verifier': codeVerifier,
-  });
+  }) {
+    final grant = _grant(codeVerifier);
+    // 패키지는 주소를 만든 grant만 code를 받는다. 페이지가 새로 열려 grant를 다시 만들었으므로 주소를 한 번 만들어 둔다
+    grant.getAuthorizationUrl(redirectUri, scopes: _scopes);
+    return _token(
+      () async => (await grant.handleAuthorizationCode(code)).credentials,
+    );
+  }
 
-  /// [refreshToken]으로 새 토큰 한 벌을 받는다.
+  /// [credentials]의 리프레시 토큰으로 새 토큰 한 벌을 받는다.
   ///
   /// 리프레시 토큰은 한 번만 쓸 수 있고, 같은 토큰으로 동시에 두 번 요청하면 그 토큰에서 이어진 토큰이 모두 무효가 된다.
   /// 부르는 쪽이 갱신을 한 번에 하나만 보낸다.
-  Future<OAuthTokenResult> refresh(String refreshToken) => _token({
-    'grant_type': 'refresh_token',
-    'client_id': clientId,
-    'refresh_token': refreshToken,
-  });
+  Future<OAuthTokenResult> refresh(oauth2.Credentials credentials) => _token(
+    () => credentials.refresh(identifier: clientId, httpClient: _http),
+  );
 
   /// [refreshToken]을 폐기한다. 실패해도 예외를 던지지 않는다(로그아웃은 보관한 토큰을 지우는 것으로 끝난다)
   Future<void> revoke(String refreshToken) async {
     try {
-      await _dio.post<Object?>(
-        '/oauth2/revoke',
-        data: {'client_id': clientId, 'token': refreshToken},
-      );
-    } on DioException catch (_) {}
+      await _http
+          .post(
+            _revocationEndpoint,
+            body: {'client_id': clientId, 'token': refreshToken},
+          )
+          .timeout(AppConfig.receiveTimeout);
+    } on Exception catch (_) {}
   }
 
-  Future<OAuthTokenResult> _token(Map<String, String> form) async {
-    final Response<Object?> response;
+  Future<OAuthTokenResult> _token(
+    Future<oauth2.Credentials> Function() request,
+  ) async {
     try {
-      response = await _dio.post<Object?>('/oauth2/token', data: form);
-    } on DioException catch (_) {
+      // 응답이 오지 않아도 탭 사이 잠금을 오래 잡고 있지 않도록 시간을 둔다
+      final credentials = await request().timeout(AppConfig.receiveTimeout);
+      return isUsableCredentials(credentials)
+          ? OAuthTokensIssued(credentials)
+          : const OAuthTemporaryFailure();
+    } on oauth2.AuthorizationException catch (e) {
+      return switch (e.error) {
+        'invalid_grant' => const OAuthTokensRejected(
+          OAuthRejection.invalidGrant,
+        ),
+        'access_denied' => const OAuthTokensRejected(
+          OAuthRejection.accessDenied,
+        ),
+        _ => const OAuthTemporaryFailure(),
+      };
+    } on Exception catch (_) {
+      // 5xx·읽을 수 없는 본문(FormatException), 네트워크 오류(ClientException), 시간 초과
       return const OAuthTemporaryFailure();
     }
-    final status = response.statusCode ?? 0;
-    final body = response.data;
-    if (status == 200) {
-      final tokens = OAuthTokens.fromJson(body);
-      return tokens == null
-          ? const OAuthTemporaryFailure()
-          : OAuthTokensIssued(tokens);
-    }
-    if (status >= 400 && status < 500 && body is Map) {
-      switch (body['error']) {
-        case 'invalid_grant':
-          return const OAuthTokensRejected(OAuthRejection.invalidGrant);
-        case 'access_denied':
-          return const OAuthTokensRejected(OAuthRejection.accessDenied);
-      }
-    }
-    return const OAuthTemporaryFailure();
   }
+}
+
+/// 403 응답을 400으로 넘기는 클라이언트.
+///
+/// 인증 서버는 계정을 쓸 수 없으면 토큰 요청에 403 `access_denied`로 답하는데,
+/// oauth2 패키지는 400·401 응답만 OAuth 오류 본문으로 읽는다. 403의 본문이 OAuth 오류가 아니면 그대로 일시적 실패가 된다.
+class _ForbiddenAsOAuthError extends http.BaseClient {
+  _ForbiddenAsOAuthError(this._inner);
+
+  final http.Client _inner;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final response = await _inner.send(request);
+    if (response.statusCode != 403) return response;
+    return http.StreamedResponse(
+      response.stream,
+      400,
+      contentLength: response.contentLength,
+      request: response.request,
+      headers: response.headers,
+      reasonPhrase: response.reasonPhrase,
+    );
+  }
+
+  @override
+  void close() => _inner.close();
 }

@@ -63,7 +63,8 @@ dependencies:
   dart_jsonwebtoken: ^3.4.1
   url_launcher: ^6.3.3
   qr: ^4.0.1
-  crypto: ^3.0.8
+  oauth2: ^2.0.5
+  http: ^1.6.0
 
 
 dev_dependencies:
