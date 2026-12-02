@@ -18,9 +18,17 @@ const otherPages = readdirSync(build).filter((file) => file.endsWith('.html'));
 
 const noindex = '<meta name="robots" content="noindex"';
 
-// SvelteKit이 페이지가 뜬 뒤 붙이는 화면 읽기 프로그램용 알림 영역(@sveltejs/kit의 runtime/components/root.svelte)의 style
+// SvelteKit이 페이지가 뜬 뒤 붙이는 화면 읽기 프로그램용 알림 영역의 style. 설치한 SvelteKit의 파일에서 읽는다
 const announcerStyle =
-  'position: absolute; left: 0; top: 0; clip: rect(0 0 0 0); clip-path: inset(50%); overflow: hidden; white-space: nowrap; width: 1px; height: 1px';
+  /<div[^>]*id="svelte-announcer"[\s\S]*?style="([^"]+)"/.exec(
+    readFileSync(
+      path.resolve(
+        import.meta.dirname,
+        '../node_modules/@sveltejs/kit/src/runtime/components/root.svelte'
+      ),
+      'utf8'
+    )
+  )?.[1] ?? '';
 
 // Turnstile 위젯의 스크립트와 프레임(Cloudflare 문서의 Content-Security-Policy)
 const turnstile = 'https://challenges.cloudflare.com';
