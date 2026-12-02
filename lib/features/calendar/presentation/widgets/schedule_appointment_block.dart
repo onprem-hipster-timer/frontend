@@ -8,9 +8,9 @@ import 'package:momeet/features/calendar/presentation/widgets/marquee_text.dart'
 
 /// SfCalendar의 appointmentBuilder가 그리는 일정 블록. 보기 종류에 맞는 모양을 고른다.
 ///
-/// 마우스를 올린 블록은 다 들어가지 않는 제목을 흘려 보인다([MarqueeText]).
+/// 다 들어가지 않는 제목은 흘려 보인다([MarqueeText]).
 /// 칸에 다 들어가지 않아 숨긴 일정들의 자리는 숨긴 수를 +N으로 보인다.
-class ScheduleAppointmentBlock extends StatefulWidget {
+class ScheduleAppointmentBlock extends StatelessWidget {
   const ScheduleAppointmentBlock({
     super.key,
     required this.details,
@@ -21,38 +21,20 @@ class ScheduleAppointmentBlock extends StatefulWidget {
   final CalendarViewType viewType;
 
   @override
-  State<ScheduleAppointmentBlock> createState() =>
-      _ScheduleAppointmentBlockState();
-}
-
-class _ScheduleAppointmentBlockState extends State<ScheduleAppointmentBlock> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    if (widget.details.isMoreAppointmentRegion) {
-      return _MoreBlock(count: widget.details.appointments.length);
+    if (details.isMoreAppointmentRegion) {
+      return _MoreBlock(count: details.appointments.length);
     }
-    final appointment = widget.details.appointments.first as Appointment;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: switch (widget.viewType) {
-        CalendarViewType.month => _MonthBlock(
-          appointment: appointment,
-          active: _hovered,
-        ),
-        CalendarViewType.day || CalendarViewType.week => _TimeSlotBlock(
-          appointment: appointment,
-          height: widget.details.bounds.height,
-          active: _hovered,
-        ),
-        CalendarViewType.agenda || CalendarViewType.year => _AgendaBlock(
-          appointment: appointment,
-          active: _hovered,
-        ),
-      },
-    );
+    final appointment = details.appointments.first as Appointment;
+    return switch (viewType) {
+      CalendarViewType.month => _MonthBlock(appointment: appointment),
+      CalendarViewType.day || CalendarViewType.week => _TimeSlotBlock(
+        appointment: appointment,
+        height: details.bounds.height,
+      ),
+      CalendarViewType.agenda ||
+      CalendarViewType.year => _AgendaBlock(appointment: appointment),
+    };
   }
 }
 
@@ -93,12 +75,9 @@ class _MoreBlock extends StatelessWidget {
 ///
 /// 칸 폭은 글자 배율을 따르지 않으므로 글자는 [monthChipMaxTextScale]까지만 키운다.
 class _MonthBlock extends StatelessWidget {
-  const _MonthBlock({required this.appointment, required this.active});
+  const _MonthBlock({required this.appointment});
 
   final Appointment appointment;
-
-  /// 제목을 흘려 보일지
-  final bool active;
 
   static const _fontSize = 11.0;
 
@@ -116,7 +95,6 @@ class _MonthBlock extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
           child: MarqueeText(
             appointment.subject,
-            active: active,
             style: TextStyle(
               color: _contrastOn(appointment.color),
               fontSize: _fontSize,
@@ -131,17 +109,10 @@ class _MonthBlock extends StatelessWidget {
 
 /// 일·주 보기: 블록 [height]에 따라 시간과 설명을 더 보인다
 class _TimeSlotBlock extends StatelessWidget {
-  const _TimeSlotBlock({
-    required this.appointment,
-    required this.height,
-    required this.active,
-  });
+  const _TimeSlotBlock({required this.appointment, required this.height});
 
   final Appointment appointment;
   final double height;
-
-  /// 제목을 흘려 보일지
-  final bool active;
 
   @override
   Widget build(BuildContext context) {
@@ -196,7 +167,6 @@ class _TimeSlotBlock extends StatelessWidget {
                   children: [
                     MarqueeText(
                       appointment.subject,
-                      active: active,
                       maxLines: lines.title,
                       style: titleStyle,
                     ),
@@ -340,12 +310,9 @@ class _SubLine extends StatelessWidget {
 
 /// 일정 목록 보기: 시작 시각과 제목 한 줄
 class _AgendaBlock extends StatelessWidget {
-  const _AgendaBlock({required this.appointment, required this.active});
+  const _AgendaBlock({required this.appointment});
 
   final Appointment appointment;
-
-  /// 제목을 흘려 보일지
-  final bool active;
 
   @override
   Widget build(BuildContext context) {
@@ -374,7 +341,6 @@ class _AgendaBlock extends StatelessWidget {
           Expanded(
             child: MarqueeText(
               appointment.subject,
-              active: active,
               style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11),
             ),
           ),

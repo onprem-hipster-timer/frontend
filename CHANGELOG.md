@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Network
 - `AuthInterceptor`는 요청이 직접 담은 `Authorization`을 바꾸지 않는다. 401로 다시 보낼 때는 새로 받은 JWT를 담는다
 
+#### Calendar
+- 칸에 다 들어가지 않는 일정 제목과 월 보기 공휴일 이름은 마우스를 올리지 않아도 계속 흐른다(`MarqueeText`). 두 줄까지 보이는 주·일 보기 제목은 두 줄에도 다 들어가지 않을 때만 흐르고, 기기의 동작 줄이기가 켜져 있으면 흐르지 않고 말줄임으로 줄인다. 넘기기 위해 화면 밖에 그려 둔 앞뒤 달의 공휴일 이름은 멈춰 둔다
+
 ---
 
 ## [v2026.11.26-36c99da0] - 2026-11-26

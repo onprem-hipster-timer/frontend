@@ -20,6 +20,7 @@ final appLayoutAuditPolicy = LayoutAuditPolicy(
   isBackdrop: (data) => data.hasAction(SemanticsAction.dismiss),
   ignore: (finding) =>
       _isFoldedSchedule(finding) ||
+      _isFlowingTitle(finding) ||
       _isTagName(finding) ||
       _isOptionalTrustLink(finding),
 );
@@ -38,6 +39,13 @@ bool _isFoldedSchedule(LayoutFinding finding) =>
       'schedule_appointment_block.dart',
       'marquee_text.dart',
     ]);
+
+/// 칸에 다 들어가지 않아 흐르는 제목·공휴일 이름은 제 자리 밖이 잘린 채 움직이는 것이 설계다. 흐르기 시작하기 전
+/// 프레임이나 움직임을 비교하지 않는 점검에서 잘라냄으로 잡힌다. 흐르는지는
+/// test/features/calendar/presentation/widgets/marquee_text_test.dart가 본다.
+bool _isFlowingTitle(LayoutFinding finding) =>
+    finding.kind == LayoutFindingKind.clipped &&
+    _inFile(finding, const ['marquee_text.dart']);
 
 /// 태그 통계의 태그 이름은 사용자가 정하므로 큰 배율에서 말줄임될 수 있다.
 bool _isTagName(LayoutFinding finding) =>
