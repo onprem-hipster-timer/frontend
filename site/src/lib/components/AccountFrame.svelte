@@ -23,9 +23,9 @@
   <div
     class="flex w-full max-w-sm min-w-0 flex-col gap-6 md:rounded-xl md:border md:bg-card md:p-8 md:shadow-sm"
   >
-    <a href="/" class="w-fit text-lg font-bold text-primary">momeet</a>
+    <a href="/" class="mx-auto w-fit rounded-sm text-3xl font-bold text-primary">momeet</a>
 
-    <header class="flex flex-col gap-2">
+    <header class="flex flex-col gap-2 text-center">
       <h1 class="text-2xl font-bold wrap-anywhere break-keep">
         {#if name}<span class="text-primary">{name}</span>{/if}{title}
       </h1>
