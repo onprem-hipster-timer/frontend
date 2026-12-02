@@ -53,7 +53,7 @@ void main() async {
       overrides: [oauthTokenStoreProvider.overrideWithValue(oauthTokenStore)],
     );
     final next = await completeSignInCallback(
-      Uri.base.fragment,
+      Uri.base,
       callback.read(oauthSessionProvider),
       prefs,
     );

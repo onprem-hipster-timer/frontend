@@ -36,13 +36,35 @@ void main() {
     return harness.redirects.last.queryParameters['state']!;
   }
 
+  /// 웹 페이지가 바꾼 대로 해시 뒤의 앱 경로 [route]로 앱을 연다
   Future<String?> open(String route) async {
     await reload();
-    return completeSignInCallback(route, session(), harness.prefs);
+    return completeSignInCallback(
+      Uri.parse('https://app.example.com/#$route'),
+      session(),
+      harness.prefs,
+    );
   }
 
   String callback(Map<String, String> query) =>
       Uri(path: '/oauth/callback', queryParameters: query).toString();
+
+  test('웹 페이지 없이 콜백 경로 그대로 열려도 로그인을 마친다', () async {
+    await setUpHarness();
+    final state = await begin('/meetings/abc');
+    await reload();
+
+    final next = await completeSignInCallback(
+      Uri.parse(
+        'https://app.example.com/oauth/callback?code=code-1&state=$state',
+      ),
+      session(),
+      harness.prefs,
+    );
+
+    expect(next, '/meetings/abc');
+    expect(await harness.storedTokens(), isNotNull);
+  });
 
   test('콜백이 아닌 주소로 열리면 아무것도 하지 않는다', () async {
     await setUpHarness();

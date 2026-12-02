@@ -2,6 +2,7 @@
 //
 // 웹 페이지가 콜백 주소를 앱의 해시 주소(`/#/oauth/callback?…`)로 바꿔 앱을 띄우고(site/static/landing/kratos-paths.js),
 // main이 앱을 그리기 전에 이 함수로 로그인을 마친다. 그래서 라우터는 콜백 주소를 보지 않고 로그인한 상태로 시작한다.
+// 웹 페이지 없이 앱만 띄운 경우(`flutter run`)에는 콜백이 바뀌지 않은 경로 그대로 온다.
 
 import 'package:momeet/app_route.dart';
 import 'package:momeet/auth_redirect.dart';
@@ -12,17 +13,20 @@ import 'package:momeet/core/auth/oauth/oauth_session.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 앱 경로 [route](해시 뒤)가 로그인 콜백이면 [session]으로 로그인을 마치고, 이어서 열 앱 경로를 돌려준다. 콜백이 아니면 null.
+/// 브라우저 주소 [page]가 로그인 콜백(경로나 해시 뒤의 앱 경로)이면 [session]으로 로그인을 마치고, 이어서 열 앱 경로를
+/// 돌려준다. 콜백이 아니면 null.
 ///
 /// - 로그인했으면 남긴 돌아갈 위치다. 라우터가 로그인 뒤 `redirect`를 검사하는 것과 같이 검사한다.
 ///   게스트로 로그인했고 돌아갈 위치가 모임 화면이면 그 모임을 게스트의 모임으로 적어 둔다.
 /// - 실패했으면 로그인 화면이 그 까닭을 보이고 다시 로그인하게 한다(`failed`).
 Future<String?> completeSignInCallback(
-  String route,
+  Uri page,
   OAuthSession session,
   SharedPreferences prefs,
 ) async {
-  final callback = Uri.tryParse(route);
+  final callback = page.path == oauthCallbackPath
+      ? page
+      : Uri.tryParse(page.fragment);
   if (callback == null || callback.path != oauthCallbackPath) return null;
   switch (await session.completeSignIn(callback)) {
     case OAuthSignedIn(:final returnTo):
