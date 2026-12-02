@@ -174,7 +174,7 @@ Turnstile 위젯에는 쿠키를 쓰는 설정(사전 승인, pre-clearance)을 
 체험하기 화면을 바로 엽니다. 랜딩과 체험하기 페이지는 `<base href="/">`를 적습니다.
 그 밖의 경로는 SPA(Single Page Application) 라우팅을 위해 파일이 없으면 `index.html`로 폴백합니다.
 `index.html`의 canonical은 `https://mo.momeet.date/`이므로, `index.html`로 응답하는 앱 경로(`/login`, `/meetings/<모임 번호>`, 없는 경로 등)는 검색 엔진에 랜딩과 같은 주소로 잡힙니다.
-검색 엔진용 `sitemap.xml`(`/`·`/meet`·`/demo`·`/timer`)과 `robots.txt`는 `site/static/`에 있는 파일 그대로 내보냅니다. 공개 페이지를 더하면 `sitemap.xml`에도 적습니다.
+검색 엔진용 `sitemap.xml`은 사이트 빌드가 빌드한 페이지를 훑어 만듭니다(`svelte-sitemap`, `site/vite.config.ts`). 공개 페이지를 더하면 따로 적지 않아도 들어가고, 계정 화면(`account/`)은 빠집니다. `robots.txt`는 `site/static/`에 있는 파일 그대로 내보냅니다.
 `index.html`·`meet.html`·`demo.html`·`timer.html`의 `<head>`에 있는 구조화 데이터(`application/ld+json`, 소스는 각 `+page.svelte`의 `jsonLd`)는 그 페이지의 제목·설명과 같은 글을 쓰므로, 제목이나 설명을 고치면 함께 고칩니다. 자주 묻는 질문(`FAQPage`)도 화면에 보이는 질문·답과 같은 글입니다.
 앱의 해시 라우트로 쓴 모임 소개(`/#/meet`, 끝의 `/`·쿼리 포함)는 `site/static/landing/kratos-paths.js`가 앱이 뜨기 전이나 주소의
 해시가 바뀔 때 `/meet`(쿼리 그대로)로 바꿉니다.

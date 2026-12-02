@@ -8,6 +8,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
+import { svelteSitemap } from 'svelte-sitemap/vite';
 
 const dirname =
   typeof __dirname !== 'undefined' ? __dirname : path.dirname(fileURLToPath(import.meta.url));
@@ -43,7 +44,9 @@ export default defineConfig({
         }
       },
       extensions: ['.svelte', '.svx', '.md']
-    })
+    }),
+    // 빌드한 페이지를 훑어 sitemap.xml을 만든다. 계정 화면은 검색에 올리지 않아 뺀다
+    svelteSitemap({ domain: 'https://mo.momeet.date', ignore: ['account/**'] })
   ],
   test: {
     expect: {
