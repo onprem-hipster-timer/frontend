@@ -4,6 +4,8 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'consent_notice_read.dart';
+
 part 'my_profile_read.freezed.dart';
 part 'my_profile_read.g.dart';
 
@@ -22,6 +24,7 @@ abstract class MyProfileRead with _$MyProfileRead {
     @JsonKey(name: 'analytics_consent') bool? analyticsConsent,
     @JsonKey(name: 'analytics_consent_updated_at')
     DateTime? analyticsConsentUpdatedAt,
+    @JsonKey(name: 'consent_notice') ConsentNoticeRead? consentNotice,
   }) = _MyProfileRead;
 
   factory MyProfileRead.fromJson(Map<String, Object?> json) =>

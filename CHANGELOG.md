@@ -7,7 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-_No unreleased changes._
+### Changed
+
+#### API
+- 스냅숏을 backend(543ee7d) 스펙으로 바꾸고 클라이언트를 재생성한다: 게스트 생성(`POST /v1/guests`)에 `consent`가 없고, 이름 찾기 응답(`GuestLookupRead`)은 `handle`만 담는다. 게스트 약관 동의 상태 `GET /v1/guests/me/consent`(`GuestConsentRead`), 다음 약관 예고(`ConsentNoticeRead`, 프로필의 `consent_notice`, `PUT /v1/users/me/consent-notice`·`ConsentNoticeSeenCreate`)
+
+#### Meeting
+- 게스트 입장: 처음 쓰는 이름은 동의 없이 만들고(`POST /v1/guests`) 로그인한 뒤, 게스트 상태가 되기 전에 `GET /v1/guests/me/consent`의 `consent_version`으로 폼에서 받은 동의를 `PUT /v1/guests/me/consent`로 남긴다. 남기지 못해도 들어가고, 모임이 동의를 요구하면(428) 모임 화면이 다시 동의를 받는다. 이미 있는 이름으로 들어갈 때는 동의를 보내지 않는다
+- 약관이 바뀌어 다시 받는 게스트 동의는 이름 찾기 대신 `GET /v1/guests/me/consent`로 지금 버전을 받는다(Turnstile 토큰을 쓰지 않는다)
+
+#### Network
+- `AuthInterceptor`는 요청이 직접 담은 `Authorization`을 바꾸지 않는다. 401로 다시 보낼 때는 새로 받은 JWT를 담는다
 
 ---
 

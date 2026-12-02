@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:momeet/core/auth/guest_user.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/core/turnstile/turnstile.dart';
 import 'package:momeet/core/turnstile/turnstile_field.dart';
@@ -14,19 +13,16 @@ import 'package:momeet/shared/ui/ui.dart';
 
 /// 약관이 바뀌어 게스트 경로가 거절됐을 때(428) 다시 동의를 받는다.
 ///
-/// 지금 약관 버전은 게스트의 이름을 찾아(확인 상자의 토큰) 받고, 동의를 기록하면 게스트 상태의 약관 거절을
-/// 지우고 [onAgreed]를 부른다.
+/// 지금 약관 버전을 받아 동의를 기록하면 게스트 상태의 약관 거절을 지우고 [onAgreed]를 부른다.
 /// 동의하지 않으면 로그아웃한다(게스트 정보는 남는다).
 class MeetingGuestConsentStep extends ConsumerStatefulWidget {
   const MeetingGuestConsentStep({
     super.key,
     required this.meetingId,
-    required this.guest,
     required this.onAgreed,
   });
 
   final String meetingId;
-  final GuestUser guest;
   final VoidCallback onAgreed;
 
   @override
@@ -64,7 +60,7 @@ class _MeetingGuestConsentStepState
       _message = null;
     });
     try {
-      await _steps.agree(widget.guest);
+      await _steps.agree();
       ref.read(authProvider.notifier).guestDenialCleared();
       widget.onAgreed();
     } catch (error) {

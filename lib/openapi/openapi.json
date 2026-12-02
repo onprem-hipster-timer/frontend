@@ -4100,6 +4100,46 @@
         ]
       }
     },
+    "/v1/users/me/consent-notice": {
+      "put": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Put My Consent Notice",
+        "description": "\ub2e4\uc74c \uc57d\uad00 \uc608\uace0(`consent_notice`)\ub97c \ud655\uc778\ud55c \uae30\ub85d. \uc9c0\uae08\uc758 \uc608\uace0 \ub0b4\uc6a9\uc744 \ucc98\uc74c \ud655\uc778\ud55c \uc2dc\uac01\uc744 \ub0a8\uae30\uace0(\ud504\ub85c\ud544\uc758\n`consent_notice.seen_at`), \ub2e4\uc2dc \ubcf4\ub0b4\ub3c4 \ubc14\uafb8\uc9c0 \uc54a\ub294\ub2e4. \uac19\uc740 \ubc84\uc804\uc758 \uc608\uace0 \ub0b4\uc6a9\uc774 \ubc14\ub00c\uba74 \ub2e4\uc2dc \ud655\uc778\ud560 \uc218 \uc788\ub2e4.\n\n`version`\uc740 \ud504\ub85c\ud544 \uc751\ub2f5\uc758 `consent_notice.version`\uc774\uc5b4\uc57c \ud55c\ub2e4(\ub2e4\ub974\uac70\ub098 \uc608\uace0\uac00 \uc5c6\uc73c\uba74 409).",
+        "operationId": "put_my_consent_notice_v1_users_me_consent_notice_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentNoticeSeenCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/users/me/deletion": {
       "post": {
         "tags": [
@@ -4442,7 +4482,7 @@
           "Guests"
         ],
         "summary": "Lookup Guest",
-        "description": "\ub9ac\uc18c\uc2a4\uc5d0\uc11c \uc774\ub984\uc774 \uac19\uc740 \uac8c\uc2a4\ud2b8\uc758 \ub85c\uadf8\uc778 \uc2dd\ubcc4\uc790(handle)\ub97c \ucc3e\ub294\ub2e4. \uc5c6\uc73c\uba74 handle\uc740 null.\n`consent_version`\uc740 \ud604\uc7ac \uc57d\uad00 \uc2dc\ud589\uc77c\uc774\ub2e4. \uac8c\uc2a4\ud2b8\ub97c \ub9cc\ub4e4 \ub54c `consent.version`\uc73c\ub85c \ubcf4\ub0b8\ub2e4.\n\n\ub9ac\uc18c\uc2a4\uac00 \uc5c6\uac70\ub098 \uc9c0\uae08 \uac8c\uc2a4\ud2b8\ub97c \ubc1b\uc9c0 \uc54a\uc73c\uba74 403.\nX-Turnstile-Token \ud5e4\ub354\uc758 \ud1a0\ud070\uc774 \ud655\uc778\uc744 \ud1b5\uacfc\ud558\uc9c0 \ubabb\ud558\uba74 403, \ud655\uc778\ud560 \uc218 \uc5c6\uc73c\uba74 503 (\ub2e4\ub978 \ud655\uc778\ubcf4\ub2e4 \uba3c\uc800\ub2e4).",
+        "description": "\ub9ac\uc18c\uc2a4\uc5d0\uc11c \uc774\ub984\uc774 \uac19\uc740 \uac8c\uc2a4\ud2b8\uc758 \ub85c\uadf8\uc778 \uc2dd\ubcc4\uc790(handle)\ub97c \ucc3e\ub294\ub2e4. \uc5c6\uc73c\uba74 handle\uc740 null.\n\n\ub9ac\uc18c\uc2a4\uac00 \uc5c6\uac70\ub098 \uc9c0\uae08 \uac8c\uc2a4\ud2b8\ub97c \ubc1b\uc9c0 \uc54a\uc73c\uba74 403.\nX-Turnstile-Token \ud5e4\ub354\uc758 \ud1a0\ud070\uc774 \ud655\uc778\uc744 \ud1b5\uacfc\ud558\uc9c0 \ubabb\ud558\uba74 403, \ud655\uc778\ud560 \uc218 \uc5c6\uc73c\uba74 503 (\ub2e4\ub978 \ud655\uc778\ubcf4\ub2e4 \uba3c\uc800\ub2e4).",
         "operationId": "lookup_guest_v1_guests_lookup_post",
         "requestBody": {
           "content": {
@@ -4484,7 +4524,7 @@
           "Guests"
         ],
         "summary": "Create Guest",
-        "description": "\ub9ac\uc18c\uc2a4\uc5d0 \uc0c8 \uac8c\uc2a4\ud2b8\ub97c \ub9cc\ub4e0\ub2e4. \ub85c\uadf8\uc778\uc740 \uc751\ub2f5\uc758 handle\uacfc \ube44\ubc00\ubc88\ud638\ub85c Kratos\uc5d0 \ud55c\ub2e4.\n\n`consent`\ub294 \ub9cc 14\uc138 \uc774\uc0c1\u00b7\uc774\uc6a9\uc57d\uad00\u00b7\uac1c\uc778\uc815\ubcf4\ucc98\ub9ac\ubc29\uce68 \ub3d9\uc758\ub85c \uc138 \ud56d\ubaa9 \ubaa8\ub450 true\uc5ec\uc57c \ud55c\ub2e4(\uc544\ub2c8\uba74 422).\n`consent.version`\uc774 \ud604\uc7ac \uc57d\uad00 \uc2dc\ud589\uc77c\uc774 \uc544\ub2c8\uba74 409\uc774\uace0, \ub9ac\uc18c\uc2a4\u00b7\uc774\ub984 \ud655\uc778\ubcf4\ub2e4 \uba3c\uc800\ub2e4.\n\uc774\ub984\uc740 \ub9ac\uc18c\uc2a4 \uc548\uc5d0\uc11c \uacb9\uce58\uc9c0 \uc54a\ub294\ub2e4(\uc774\ubbf8 \uc788\uc73c\uba74 409). \ub9ac\uc18c\uc2a4\uc758 \uac8c\uc2a4\ud2b8\uac00 100\uba85\uc774\uba74 409.\n\ub9ac\uc18c\uc2a4\uac00 \uc5c6\uac70\ub098 \uc9c0\uae08 \uac8c\uc2a4\ud2b8\ub97c \ubc1b\uc9c0 \uc54a\uc73c\uba74 403.\nX-Turnstile-Token \ud5e4\ub354\uc758 \ud1a0\ud070\uc774 \ud655\uc778\uc744 \ud1b5\uacfc\ud558\uc9c0 \ubabb\ud558\uba74 403, \ud655\uc778\ud560 \uc218 \uc5c6\uc73c\uba74 503 (\ub2e4\ub978 \ud655\uc778\ubcf4\ub2e4 \uba3c\uc800\ub2e4).",
+        "description": "\ub9ac\uc18c\uc2a4\uc5d0 \uc0c8 \uac8c\uc2a4\ud2b8\ub97c \ub9cc\ub4e0\ub2e4. \ub85c\uadf8\uc778\uc740 \uc751\ub2f5\uc758 handle\uacfc \ube44\ubc00\ubc88\ud638\ub85c Kratos\uc5d0 \ud55c\ub2e4.\n\uc57d\uad00 \ub3d9\uc758\ub294 \ub85c\uadf8\uc778\ud55c \ub4a4 GET\u00b7PUT /v1/guests/me/consent\ub85c \ud55c\ub2e4.\n\n\uc774\ub984\uc740 \ub9ac\uc18c\uc2a4 \uc548\uc5d0\uc11c \uacb9\uce58\uc9c0 \uc54a\ub294\ub2e4(\uc774\ubbf8 \uc788\uc73c\uba74 409). \ub9ac\uc18c\uc2a4\uc758 \uac8c\uc2a4\ud2b8\uac00 100\uba85\uc774\uba74 409.\n\ub9ac\uc18c\uc2a4\uac00 \uc5c6\uac70\ub098 \uc9c0\uae08 \uac8c\uc2a4\ud2b8\ub97c \ubc1b\uc9c0 \uc54a\uc73c\uba74 403.\nX-Turnstile-Token \ud5e4\ub354\uc758 \ud1a0\ud070\uc774 \ud655\uc778\uc744 \ud1b5\uacfc\ud558\uc9c0 \ubabb\ud558\uba74 403, \ud655\uc778\ud560 \uc218 \uc5c6\uc73c\uba74 503 (\ub2e4\ub978 \ud655\uc778\ubcf4\ub2e4 \uba3c\uc800\ub2e4).",
         "operationId": "create_guest_v1_guests_post",
         "requestBody": {
           "content": {
@@ -4541,12 +4581,37 @@
       }
     },
     "/v1/guests/me/consent": {
+      "get": {
+        "tags": [
+          "Guests"
+        ],
+        "summary": "Get My Consent",
+        "description": "\uac8c\uc2a4\ud2b8\uc758 \uc57d\uad00 \ub3d9\uc758 \uc0c1\ud0dc. \ud544\ub4dc\ub294 GET /v1/users/me\uc640 \uac19\uc740 \ub73b\uc774\ub2e4.\n\n`consent_version`\uc740 \uc9c0\uae08 \ub3d9\uc758\ud574\uc57c \ud558\ub294 \uc57d\uad00 \uc2dc\ud589\uc77c\uc774\uace0, PUT /v1/guests/me/consent\uc5d0 \uadf8\ub300\ub85c \ubcf4\ub0b8\ub2e4.\n`consent_required`\ub294 \uadf8 \ubc84\uc804\uc5d0 \ub3d9\uc758\ud558\uc9c0 \uc54a\uc558\uc73c\uba74 true\ub2e4.\n`consent_notice`\ub294 \uc608\uace0\ud55c \ub2e4\uc74c \uc57d\uad00\uc774\uace0(\uac8c\uc2a4\ud2b8\ub294 `seen_at`\uc774 \ud56d\uc0c1 null), \uc608\uace0\uac00 \uc5c6\uc73c\uba74 null\uc774\ub2e4.\n\ub3d9\uc758\ud558\uc9c0 \uc54a\uc740 \uac8c\uc2a4\ud2b8\ub3c4 \ubd80\ub97c \uc218 \uc788\ub2e4. \uac8c\uc2a4\ud2b8\uac00 \ud3d0\uae30\ub418\uc5c8\uc73c\uba74 403. Turnstile \ud1a0\ud070\uc740 \ubc1b\uc9c0 \uc54a\ub294\ub2e4.",
+        "operationId": "get_my_consent_v1_guests_me_consent_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestConsentRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
       "put": {
         "tags": [
           "Guests"
         ],
         "summary": "Put My Consent",
-        "description": "\uac8c\uc2a4\ud2b8\uc758 \ub9cc 14\uc138 \uc774\uc0c1 \ud655\uc778, \uc774\uc6a9\uc57d\uad00, \uac1c\uc778\uc815\ubcf4\ucc98\ub9ac\ubc29\uce68 \ub3d9\uc758 \uae30\ub85d. \ubcf8\ubb38\uc740 \ud68c\uc6d0 \ub3d9\uc758\uc640 \uac19\ub2e4.\n\n`version`\uc740 POST /v1/guests/lookup\uc774 \ub3cc\ub824\uc900 \ud604\uc7ac \uc57d\uad00 \uc2dc\ud589\uc77c\uc774\uc5b4\uc57c \ud55c\ub2e4(\ub2e4\ub974\uba74 409).\n\uac8c\uc2a4\ud2b8\uac00 \ud3d0\uae30\ub418\uc5c8\uc73c\uba74 403. Turnstile \ud1a0\ud070\uc740 \ubc1b\uc9c0 \uc54a\ub294\ub2e4.",
+        "description": "\uac8c\uc2a4\ud2b8\uc758 \ub9cc 14\uc138 \uc774\uc0c1 \ud655\uc778, \uc774\uc6a9\uc57d\uad00, \uac1c\uc778\uc815\ubcf4\ucc98\ub9ac\ubc29\uce68 \ub3d9\uc758 \uae30\ub85d. \ubcf8\ubb38\uc740 \ud68c\uc6d0 \ub3d9\uc758\uc640 \uac19\ub2e4.\n\n`version`\uc740 GET /v1/guests/me/consent\uac00 \ub3cc\ub824\uc900 `consent_version`\uc774\uc5b4\uc57c \ud55c\ub2e4(\ub2e4\ub974\uba74 409).\n\uac8c\uc2a4\ud2b8\uac00 \ud3d0\uae30\ub418\uc5c8\uc73c\uba74 403. Turnstile \ud1a0\ud070\uc740 \ubc1b\uc9c0 \uc54a\ub294\ub2e4.",
         "operationId": "put_my_consent_v1_guests_me_consent_put",
         "requestBody": {
           "content": {
@@ -5044,7 +5109,87 @@
           "privacy"
         ],
         "title": "ConsentCreate",
-        "description": "\uc57d\uad00 \ub3d9\uc758 \u2014 \uc138 \ud56d\ubaa9 \ubaa8\ub450 true\uc5ec\uc57c \ud55c\ub2e4. \uc0ac\uc6a9\uc131 \ubd84\uc11d(analytics)\uc740 \uc120\ud0dd\uc774\ub2e4\n\nPUT /v1/users/me/consent\u00b7PUT /v1/guests/me/consent\uc758 \ubcf8\ubb38\uc774\uace0 POST /v1/guests\uc758 consent\ub2e4."
+        "description": "\uc57d\uad00 \ub3d9\uc758 \u2014 \uc138 \ud56d\ubaa9 \ubaa8\ub450 true\uc5ec\uc57c \ud55c\ub2e4. \uc0ac\uc6a9\uc131 \ubd84\uc11d(analytics)\uc740 \uc120\ud0dd\uc774\ub2e4\n\nPUT /v1/users/me/consent\u00b7PUT /v1/guests/me/consent\uc758 \ubcf8\ubb38\uc774\ub2e4."
+      },
+      "ConsentNoticeRead": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "effective_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Effective At"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "requires_reconsent": {
+            "type": "boolean",
+            "title": "Requires Reconsent"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "in_effect": {
+            "type": "boolean",
+            "title": "In Effect"
+          },
+          "seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "effective_at",
+          "url",
+          "requires_reconsent",
+          "message",
+          "in_effect"
+        ],
+        "title": "ConsentNoticeRead",
+        "description": "\uc608\uace0\ud55c \ub2e4\uc74c \uc57d\uad00 (CONSENT_NEXT_*). \uc608\uace0\uac00 \uc5c6\uc73c\uba74 \uc751\ub2f5\uc758 consent_notice\ub294 null\uc774\ub2e4"
+      },
+      "ConsentNoticeSeenCreate": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "ConsentNoticeSeenCreate",
+        "description": "\uc608\uace0 \ud655\uc778 (PUT /v1/users/me/consent-notice\uc758 \ubcf8\ubb38)"
       },
       "CreateTodoOptions": {
         "properties": {
@@ -5218,6 +5363,35 @@
         "title": "FriendshipStatus",
         "description": "\uce5c\uad6c \uad00\uacc4 \uc0c1\ud0dc"
       },
+      "GuestConsentRead": {
+        "properties": {
+          "consent_version": {
+            "type": "string",
+            "title": "Consent Version"
+          },
+          "consent_required": {
+            "type": "boolean",
+            "title": "Consent Required"
+          },
+          "consent_notice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConsentNoticeRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "consent_version",
+          "consent_required"
+        ],
+        "title": "GuestConsentRead",
+        "description": "\uac8c\uc2a4\ud2b8\uc758 \uc57d\uad00 \ub3d9\uc758 \uc0c1\ud0dc (GET /v1/guests/me/consent). \ud544\ub4dc\ub294 \ud68c\uc6d0 \ud504\ub85c\ud544(MyProfileRead)\uacfc \uac19\uc740 \ub73b\uc774\ub2e4"
+      },
       "GuestCreate": {
         "properties": {
           "resource_type": {
@@ -5235,9 +5409,6 @@
           "password": {
             "type": "string",
             "title": "Password"
-          },
-          "consent": {
-            "$ref": "#/components/schemas/ConsentCreate"
           }
         },
         "type": "object",
@@ -5245,11 +5416,10 @@
           "resource_type",
           "resource_id",
           "name",
-          "password",
-          "consent"
+          "password"
         ],
         "title": "GuestCreate",
-        "description": "\uac8c\uc2a4\ud2b8 \uc0dd\uc131 \uc694\uccad. consent\ub294 \ud68c\uc6d0 \ub3d9\uc758(PUT /v1/users/me/consent)\uc640 \uac19\uc740 \ubaa8\uc591\uc774\ub2e4"
+        "description": "\uac8c\uc2a4\ud2b8 \uc0dd\uc131 \uc694\uccad"
       },
       "GuestImport": {
         "properties": {
@@ -5301,16 +5471,11 @@
               }
             ],
             "title": "Handle"
-          },
-          "consent_version": {
-            "type": "string",
-            "title": "Consent Version"
           }
         },
         "type": "object",
         "required": [
-          "handle",
-          "consent_version"
+          "handle"
         ],
         "title": "GuestLookupRead",
         "description": "\uac8c\uc2a4\ud2b8 \uc774\ub984 \ucc3e\uae30 \uc751\ub2f5. \uadf8 \uc774\ub984\uc758 \uac8c\uc2a4\ud2b8\uac00 \uc5c6\uc73c\uba74 handle\uc740 null"
@@ -5837,6 +6002,16 @@
               }
             ],
             "title": "Analytics Consent Updated At"
+          },
+          "consent_notice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConsentNoticeRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
