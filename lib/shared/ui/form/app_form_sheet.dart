@@ -12,6 +12,9 @@ class AppFormSheet extends StatelessWidget {
     this.formKey,
   });
 
+  /// 칸 사이 간격. 칸 여럿을 한 위젯으로 묶어 넣을 때도 그 안에서 같은 간격을 쓴다
+  static const double fieldSpacing = 20;
+
   final String title;
   final List<Widget> children;
 
@@ -40,7 +43,7 @@ class AppFormSheet extends StatelessWidget {
               const SizedBox(height: 24),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 20,
+                spacing: fieldSpacing,
                 children: children,
               ),
               const SizedBox(height: 32),
