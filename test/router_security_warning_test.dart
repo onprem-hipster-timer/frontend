@@ -126,4 +126,22 @@ void main() {
     expect(find.byType(SecurityWarningPage), findsOneWidget);
     expect(find.text('차단된 리다이렉트 경로'), findsNothing);
   });
+
+  testWidgets(
+    '로그인하지 않은 사용자가 돌아갈 곳이 앱 밖인 로그인 화면을 열면 로그인 전에 보안 경고에 그 주소가 보이고, 홈으로 돌아가기를 누르면 처음 화면으로 간다',
+    (tester) async {
+      const refused = 'https://other.example/path';
+      harness = await KratosTestHarness.create(authenticated: false);
+      final router = await openAt(tester, loginFor(refused));
+
+      expect(find.byType(SecurityWarningPage), findsOneWidget);
+      expect(find.text(refused), findsOneWidget);
+
+      await tester.ensureVisible(find.text('홈으로 돌아가기'));
+      await tester.tap(find.text('홈으로 돌아가기'));
+      await pumpAWhile(tester);
+
+      expect(location(router), AppRoute.landing.path);
+    },
+  );
 }

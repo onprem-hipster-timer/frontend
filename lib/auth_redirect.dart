@@ -98,6 +98,7 @@ String? authRedirect({
   //      리다이렉트가 본다
   if (matchedLocation == AppRoute.loading.path) {
     if (_resumable(redirectAfterLogin) case final resume?) return resume;
+    if (_leavesApp(redirectAfterLogin)) return _warning(redirectAfterLogin!);
     if (isGuest) return _guestHome(guestMeetingId);
     return isAuthenticated ? AppRoute.calendar.path : AppRoute.landing.path;
   }
@@ -109,6 +110,17 @@ String? authRedirect({
       queryParameters: queryParameters.isEmpty ? null : queryParameters,
     ).toString();
     return '${AppRoute.securityWarning.path}?blocked=${Uri.encodeComponent(attempted)}';
+  }
+
+  // 1-2-1. 로그인·가입 화면의 돌아갈 곳이 앱에 없는 주소거나, 게스트 세션 안내가 기억한 곳이 앱 밖이면
+  //        로그인 여부와 상관없이 그 화면 대신 보안 경고로
+  final isSignIn =
+      matchedLocation == AppRoute.login.path ||
+      matchedLocation == AppRoute.signup.path;
+  if ((isSignIn && _refused(redirectAfterLogin)) ||
+      (matchedLocation == AppRoute.guestSession.path &&
+          _leavesApp(redirectAfterLogin))) {
+    return _warning(redirectAfterLogin!);
   }
 
   // 1-3. 게스트는 자기 모임 화면과 회원으로 로그인하는 화면에만 머문다. 다른 곳은 게스트 세션 안내로
@@ -221,10 +233,7 @@ String _guestHome(String? meetingId) => meetingId == null
 
 /// 로딩 화면이 기억한 주소. 앱에 있는 경로(로딩 화면 밖)의 내부 주소만 돌려주고, 아니면 null
 String? _resumable(String? location) {
-  if (location == null ||
-      !location.startsWith('/') ||
-      location.startsWith('//') ||
-      location.contains('://')) {
+  if (location == null || location.isEmpty || _leavesApp(location)) {
     return null;
   }
   final path = Uri.tryParse(location)?.path;
@@ -238,13 +247,26 @@ String? _resumable(String? location) {
 /// 로그인·약관 동의를 마친 뒤 갈 곳. [redirect]가 안전한 내부 경로가 아니면 메인 앱으로,
 /// 등록되지 않은 경로면 보안 경고로 보낸다.
 String _destination(String? redirect) {
-  if (redirect != null && redirect.isNotEmpty) {
-    if (isValidRedirectPath(redirect)) {
-      return redirect;
-    }
-    if (!AppRoute.publicPaths.contains(redirect)) {
-      return '${AppRoute.securityWarning.path}?blocked=${Uri.encodeComponent(redirect)}';
-    }
-  }
+  if (redirect != null && isValidRedirectPath(redirect)) return redirect;
+  if (_refused(redirect)) return _warning(redirect!);
   return AppRoute.calendar.path;
 }
+
+/// 로그인·약관 동의를 마친 뒤 갈 곳으로 받지 않는 값인지. 비었거나 공개 경로면 막지 않고 메인 앱으로 간다
+bool _refused(String? redirect) =>
+    redirect != null &&
+    redirect.isNotEmpty &&
+    !isValidRedirectPath(redirect) &&
+    !AppRoute.publicPaths.contains(redirect);
+
+/// 앱 밖을 가리키는 값인지 (내부 경로 모양이 아니다)
+bool _leavesApp(String? location) =>
+    location != null &&
+    location.isNotEmpty &&
+    (!location.startsWith('/') ||
+        location.startsWith('//') ||
+        location.contains('://'));
+
+/// [blocked]를 막은 주소로 보여 주는 보안 경고
+String _warning(String blocked) =>
+    '${AppRoute.securityWarning.path}?blocked=${Uri.encodeComponent(blocked)}';
