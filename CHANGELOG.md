@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Calendar
 - 반복 일정의 회차(내 것과 공유받은 것)는 원본 일정 id와 회차 시작 시각(`instance_start`)으로 열고, 고치고, 끌어 옮기고, 지운다. 회차의 상세 주소는 `/schedule/<원본 일정 id>/<회차 시작 시각(UTC ISO 8601)>`이라 다시 열어도 같은 회차를 읽는다
+- 반복 일정의 회차 상세에서 공유 설정과 타이머 이력은 원본 일정의 것을 읽고 바꾼다. 반복 일정과 그 회차의 상세에는 '할 일로 변환'을 두지 않는다
 
 ---
 
