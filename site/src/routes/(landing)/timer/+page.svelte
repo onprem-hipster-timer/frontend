@@ -2,6 +2,7 @@
   import { jsonLdScript } from '#lib/landing/json-ld.js';
   import CardSection from '#lib/components/CardSection.svelte';
   import ConsentBanner from '#lib/components/ConsentBanner.svelte';
+  import CtaBand from '#lib/components/CtaBand.svelte';
   import FaqSection from '#lib/components/FaqSection.svelte';
   import FeatureCard from '#lib/components/FeatureCard.svelte';
   import HowItWorks from '#lib/components/HowItWorks.svelte';
@@ -186,24 +187,10 @@
     ]}
   />
 
-  <section class="cta">
-    <div class="cta-inner">
-      <img
-        class="meet-mascot"
-        src="/landing/img/momo-mascot-320.webp"
-        srcset="/landing/img/momo-mascot-320.webp 320w, /landing/img/momo-mascot-640.webp 640w"
-        sizes="160px"
-        width="160"
-        height="128"
-        alt=""
-        loading="lazy"
-        decoding="async"
-      />
-      <h2>가입 없이 먼저 써 보세요</h2>
-      <p>체험하기에서 할 일로 타이머를 시작해 봅니다.</p>
-      <a href="/demo" class="btn-primary">체험하기</a>
-    </div>
-  </section>
+  <CtaBand title="가입 없이 먼저 써 보세요" mascot>
+    {#snippet text()}체험하기에서 할 일로 타이머를 시작해 봅니다.{/snippet}
+    {#snippet action()}<a href="/demo" class="btn-primary">체험하기</a>{/snippet}
+  </CtaBand>
 </main>
 
 <SiteFooter />

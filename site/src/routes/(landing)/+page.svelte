@@ -2,6 +2,7 @@
   import { jsonLdScript } from '#lib/landing/json-ld.js';
   import CardSection from '#lib/components/CardSection.svelte';
   import ConsentBanner from '#lib/components/ConsentBanner.svelte';
+  import CtaBand from '#lib/components/CtaBand.svelte';
   import FeatureCard from '#lib/components/FeatureCard.svelte';
   import HowItWorks from '#lib/components/HowItWorks.svelte';
   import LoadingScreen from '#lib/components/LoadingScreen.svelte';
@@ -264,10 +265,9 @@
     </div>
   </section>
 
-  <section class="cta">
-    <div class="cta-inner">
-      <h2>오늘부터 써보세요</h2>
-      <p>가입은 30초. 복잡한 설정 없이 바로 시작할 수 있습니다.</p>
+  <CtaBand title="오늘부터 써보세요">
+    {#snippet text()}가입은 30초. 복잡한 설정 없이 바로 시작할 수 있습니다.{/snippet}
+    {#snippet action()}
       <a
         href="/#/signup"
         class="btn-primary btn-enter-app disabled"
@@ -275,8 +275,8 @@
       >
         모모밋을 가져오는 중...
       </a>
-    </div>
-  </section>
+    {/snippet}
+  </CtaBand>
 
   <SiteFooter />
 
