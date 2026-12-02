@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:momeet/features/timer/presentation/widgets/timer_dial_painter.dart';
 
 /// 다이얼 한 바퀴의 기본 시간
 const dialFaceDuration = Duration(minutes: 60);
@@ -20,6 +21,9 @@ const dialStep = Duration(seconds: 30);
 
 /// 다이얼을 끄는 동안 원판과 시계가 따라가는 단위
 const dialDragStep = Duration(seconds: 10);
+
+/// 실행 중인 다이얼의 남은 시간이 이 이하로 줄면 원판을 실제 시간의 속도로 줄이고, 더 크게 바뀌면 짧게 맞춘다. 1초 틱이 한 번 밀려도 고르게 이어진다
+const _sweepLimit = Duration(seconds: 2);
 
 /// 한 변이 [size]인 다이얼 위의 [local] 위치가 가리키는 시간.
 ///
@@ -59,6 +63,10 @@ Duration snapDialDuration(Duration duration, Duration face) {
 /// [onPreview]에 null을 넘기며, 원판은 맞춘 값으로 짧게 움직인다. 끄는 동안 [dialStep] 경계를 넘을 때마다 선택 햅틱을 낸다.
 /// 스크린 리더에는 [label] 이름의 슬라이더로 보이고, 초점을 받으면 방향키(위·오른쪽은 늘리기, 아래·왼쪽은 줄이기)와
 /// +·-로 [dialStep]씩 [dialStep]~한 바퀴 시간 안에서 바꾼다.
+///
+/// [running]이면 [remaining]이 2초 이하로 줄 때마다 원판을 그린 자리에서 새 값까지 실제 시간의 속도로 고르게 줄인다.
+/// 그보다 크게 바뀌거나 늘면 짧게 맞추고, [running]이 꺼지면 그 순간의 [remaining]을 바로 그린다.
+/// 움직이는 동안 다시 그리는 것은 원판뿐이고, 애니메이션 줄이기 설정이면 값이 바뀔 때 바로 그린다.
 class TimerDial extends StatefulWidget {
   const TimerDial({
     super.key,
@@ -69,10 +77,14 @@ class TimerDial extends StatefulWidget {
     this.onPreview,
     this.label,
     this.labels = true,
+    this.running = false,
   });
 
   final Duration remaining;
   final Color color;
+
+  /// 남은 시간이 흐르는 중인지
+  final bool running;
 
   /// 한 바퀴 시간. 없으면 [dialFaceFor] ([remaining])
   final Duration? face;
@@ -102,32 +114,58 @@ class _TimerDialState extends State<TimerDial>
     CharacterActivator('-'): _StepIntent(-1),
   };
 
+  /// 짧게 맞추는 시간 (놓은 뒤, 크게 바뀐 뒤)
+  static const _settleDuration = Duration(milliseconds: 150);
+
   /// 끄는 동안 손가락이 가리키는 값. 끌지 않으면 null
   Duration? _dragged;
 
-  /// 놓은 뒤 맞춘 값으로 움직이기 시작한 원판의 비율
-  double? _settleFrom;
+  /// 지금 움직임이 시작한 원판의 남은 시간. 움직이지 않으면 null
+  Duration? _from;
 
-  late final _settle = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 150),
-  );
+  /// 지금 움직임이 실제 시간 속도로 고르게 줄이는 것인지. 아니면 짧게 감속하며 맞춘다
+  bool _sweep = false;
+
+  late final _motion = AnimationController(vsync: this);
+
+  @override
+  void didUpdateWidget(TimerDial oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.running) {
+      if (oldWidget.running) _stop();
+      return;
+    }
+    if (widget.remaining == oldWidget.remaining) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _stop();
+      return;
+    }
+    final from = _drawn(oldWidget.remaining);
+    final gap = from - widget.remaining;
+    _from = from;
+    _sweep = gap > Duration.zero && gap <= _sweepLimit;
+    _motion
+      ..duration = _sweep ? gap : _settleDuration
+      ..forward(from: 0);
+  }
 
   @override
   void dispose() {
-    _settle.dispose();
+    _motion.dispose();
     super.dispose();
   }
 
-  Duration get _face => widget.face ?? dialFaceFor(widget.remaining);
-
-  double _fraction(Duration face) {
-    final target =
-        (_dragged ?? widget.remaining).inMicroseconds / face.inMicroseconds;
-    final from = _settleFrom;
-    if (from == null || !_settle.isAnimating) return target;
-    return from + (target - from) * Curves.easeOut.transform(_settle.value);
+  /// 움직임을 멈추고 지금 값을 그린다
+  void _stop() {
+    _motion.stop();
+    _from = null;
   }
+
+  /// [target]으로 가는 중에 지금 그린 남은 시간
+  Duration _drawn(Duration target) =>
+      dialMotionAt(_from, target, sweep: _sweep, t: _motion.value);
+
+  Duration get _face => widget.face ?? dialFaceFor(widget.remaining);
 
   void _drag(Offset local, double side) {
     final picked = dialDurationAt(local, side, _face, step: dialDragStep);
@@ -148,10 +186,13 @@ class _TimerDialState extends State<TimerDial>
     final face = _face;
     final snapped = snapDialDuration(dragged, face);
     setState(() {
-      _settleFrom = dragged.inMicroseconds / face.inMicroseconds;
+      _from = dragged;
+      _sweep = false;
       _dragged = null;
     });
-    _settle.forward(from: 0);
+    _motion
+      ..duration = _settleDuration
+      ..forward(from: 0);
     widget.onPreview?.call(null);
     if (snapped != widget.remaining) widget.onChanged?.call(snapped);
   }
@@ -166,11 +207,13 @@ class _TimerDialState extends State<TimerDial>
         final side = math.min(constraints.maxWidth, constraints.maxHeight);
         Widget dial = SizedBox.square(
           dimension: side,
-          child: AnimatedBuilder(
-            animation: _settle,
-            builder: (context, _) => CustomPaint(
-              painter: _TimerDialPainter(
-                fraction: _fraction(dialFace),
+          child: RepaintBoundary(
+            child: CustomPaint(
+              painter: TimerDialPainter(
+                motion: _motion,
+                from: _from,
+                to: _dragged ?? widget.remaining,
+                sweep: _sweep,
                 face: dialFace,
                 fillColor: widget.color,
                 faceColor: colorScheme.surfaceContainerHighest,
@@ -259,106 +302,4 @@ class _StepIntent extends Intent {
   const _StepIntent(this.steps);
 
   final int steps;
-}
-
-class _TimerDialPainter extends CustomPainter {
-  _TimerDialPainter({
-    required double fraction,
-    required this.face,
-    required this.fillColor,
-    required this.faceColor,
-    required this.tickColor,
-    required this.knobColor,
-    required this.labels,
-    required this.labelStyle,
-  }) : fraction = fraction.clamp(0.0, 1.0);
-
-  /// 숫자를 그리는 가장 작은 다이얼 한 변
-  static const _minLabelSide = 120.0;
-
-  final double fraction;
-  final Duration face;
-  final Color fillColor;
-  final Color faceColor;
-  final Color tickColor;
-  final Color knobColor;
-  final bool labels;
-  final TextStyle labelStyle;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final side = math.min(size.width, size.height);
-    if (side <= 0) return;
-    final center = size.center(Offset.zero);
-    final showLabels = labels && side >= _minLabelSide;
-    final step = face.inMinutes ~/ 12;
-    final labelPainters = [
-      if (showLabels)
-        for (var i = 0; i < 12; i++)
-          TextPainter(
-            text: TextSpan(text: '${i * step}', style: labelStyle),
-            textDirection: TextDirection.ltr,
-          )..layout(),
-    ];
-    // 숫자는 한 변 끝에 닿게 두고, 원판은 숫자 바로 안쪽까지 키운다
-    final labelHalf = labelPainters.fold(
-      0.0,
-      (half, painter) =>
-          math.max(half, math.max(painter.width, painter.height) / 2),
-    );
-    final labelRadius = side / 2 - labelHalf;
-    final radius = showLabels
-        ? labelRadius - labelHalf - side * 0.02
-        : side / 2 * 0.96;
-
-    canvas.drawCircle(center, radius, Paint()..color = faceColor);
-
-    if (fraction > 0) {
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        -math.pi / 2,
-        2 * math.pi * fraction,
-        true,
-        Paint()..color = fillColor,
-      );
-    }
-
-    // 60칸 눈금, 한 바퀴의 1/12마다 긴 눈금
-    for (var i = 0; i < 60; i++) {
-      final major = i % 5 == 0;
-      final angle = 2 * math.pi * i / 60 - math.pi / 2;
-      final direction = Offset(math.cos(angle), math.sin(angle));
-      canvas.drawLine(
-        center + direction * radius * (major ? 0.86 : 0.93),
-        center + direction * radius,
-        Paint()
-          ..color = tickColor
-          ..strokeWidth = math.max(1, side * (major ? 0.012 : 0.005)),
-      );
-    }
-
-    for (var i = 0; i < labelPainters.length; i++) {
-      final painter = labelPainters[i];
-      final angle = 2 * math.pi * i / 12 - math.pi / 2;
-      final position =
-          center +
-          Offset(math.cos(angle), math.sin(angle)) * labelRadius -
-          Offset(painter.width / 2, painter.height / 2);
-      painter.paint(canvas, position);
-      painter.dispose();
-    }
-
-    canvas.drawCircle(center, radius * 0.08, Paint()..color = knobColor);
-  }
-
-  @override
-  bool shouldRepaint(_TimerDialPainter oldDelegate) =>
-      oldDelegate.fraction != fraction ||
-      oldDelegate.face != face ||
-      oldDelegate.fillColor != fillColor ||
-      oldDelegate.faceColor != faceColor ||
-      oldDelegate.tickColor != tickColor ||
-      oldDelegate.knobColor != knobColor ||
-      oldDelegate.labelStyle != labelStyle ||
-      oldDelegate.labels != labels;
 }

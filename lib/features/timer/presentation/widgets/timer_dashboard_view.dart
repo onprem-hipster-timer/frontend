@@ -241,7 +241,7 @@ class _ActiveTimersGallery extends StatelessWidget {
   }
 }
 
-/// 큰 다이얼. 휴식·활성 타이머는 남은 시간을 보이고, 대기 중이면 끌어서 [pending] 시간을 고른다
+/// 큰 다이얼. 휴식·활성 타이머는 남은 시간을 보이고 흐르는 동안 원판을 고르게 줄이며, 대기 중이면 끌어서 [pending] 시간을 고른다
 class _MainDial extends StatelessWidget {
   const _MainDial({
     required this.labels,
@@ -275,6 +275,7 @@ class _MainDial extends StatelessWidget {
         face: dialFaceFor(breakSession.total),
         color: color,
         labels: labels,
+        running: !model.breakOver,
       );
     }
     if (activeTimer == null) {
@@ -292,6 +293,7 @@ class _MainDial extends StatelessWidget {
       face: dialFaceFor(Duration(seconds: activeTimer.allocatedDuration)),
       color: color,
       labels: labels,
+      running: activeTimer.status == TimerStatus.running && !model.timeUp,
     );
   }
 }
