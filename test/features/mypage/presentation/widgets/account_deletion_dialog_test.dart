@@ -109,6 +109,10 @@ void main() {
 
       expect(users.deletionRequests, 1);
       expect(harness.server.revoked, ['rt-0']);
+      expect(harness.server.browserPaths, [
+        '/identity/self-service/logout/browser',
+        '/identity/self-service/logout',
+      ]);
       expect(container.read(isAuthenticatedProvider), isFalse);
       expect(find.byType(AccountDeletionDialog), findsNothing);
       expect(find.textContaining('탈퇴를 신청했습니다'), findsOneWidget);

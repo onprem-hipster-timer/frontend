@@ -284,6 +284,10 @@ void main() {
       expect(harness.server.revoked, ['rt-0']);
       expect(await harness.storedTokens(), isNull);
       expect(harness.prefs.getString(guestMeetingKey), isNull);
+      expect(harness.server.browserPaths, [
+        '/identity/self-service/logout/browser',
+        '/identity/self-service/logout',
+      ]);
     });
 
     test('폐기 요청이 닿지 않아도 토큰을 지우고 미인증이 된다', () async {
@@ -307,6 +311,20 @@ void main() {
       }
       return boot();
     }
+
+    test('게스트가 로그아웃해도 리프레시 토큰을 폐기하고 인증 서버의 로그인 세션을 끝낸다', () async {
+      final container = await bootGuest();
+
+      await container.read(authProvider.notifier).signOut();
+
+      expect(container.read(authProvider), isA<AuthUnauthenticated>());
+      expect(harness.server.revoked, ['rt-guest']);
+      expect(harness.server.browserPaths, [
+        '/identity/self-service/logout/browser',
+        '/identity/self-service/logout',
+      ]);
+      expect(await harness.storedTokens(), isNull);
+    });
 
     test('저장된 게스트 토큰은 적어 둔 모임의 게스트가 되고 회원으로 보지 않는다', () async {
       final container = await bootGuest();

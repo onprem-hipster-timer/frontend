@@ -360,7 +360,8 @@ class OAuthSession {
     await _persist(tokens);
   }
 
-  /// 로그아웃. 리프레시 토큰을 폐기하고 저장소를 비운다. 폐기가 실패해도 예외 없이 끝난다.
+  /// 로그아웃. 리프레시 토큰을 폐기하고 저장소를 비우며, 이 브라우저의 인증 서버 로그인 세션도 끝낸다(웹).
+  /// 폐기나 세션 끝내기가 실패해도 예외 없이 끝난다.
   ///
   /// 다른 탭이 갱신 중이면 끝나기를 기다렸다가 저장소의 최신 리프레시 토큰까지 폐기한다.
   Future<void> signOut() async {
@@ -368,17 +369,20 @@ class OAuthSession {
     _generation++;
     _tokens = null;
     _endReason = null;
-    await _lock.run(() async {
-      await _store.load();
-      final stored = _store.tokens?.refreshToken;
-      for (final token in {?mine, ?stored}) {
-        // 저장소에 남은 오래된 값(이 탭이 이미 낸 토큰)은 폐기하지 않아도 쓸 수 없다
-        if (token != mine && _spent.contains(token)) continue;
-        await _client.revoke(token);
-      }
-      _spent.clear();
-      _persisted = true;
-      await _store.clear();
-    });
+    await Future.wait([
+      _lock.run(() async {
+        await _store.load();
+        final stored = _store.tokens?.refreshToken;
+        for (final token in {?mine, ?stored}) {
+          // 저장소에 남은 오래된 값(이 탭이 이미 낸 토큰)은 폐기하지 않아도 쓸 수 없다
+          if (token != mine && _spent.contains(token)) continue;
+          await _client.revoke(token);
+        }
+        _spent.clear();
+        _persisted = true;
+        await _store.clear();
+      }),
+      _client.endBrowserSession(),
+    ]);
   }
 }

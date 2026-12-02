@@ -1,10 +1,15 @@
 // 인증 서버(Hydra)의 OAuth 2.0 엔드포인트 클라이언트 (인가 코드 Flow + PKCE, 공개 클라이언트)
 //
 // 인가 요청 주소, 코드 교환, 갱신과 토큰 응답·오류 해석은 oauth2 패키지가 한다. 폐기(RFC 7009)는 패키지에 없어 직접 보낸다.
+// 로그아웃할 때 이 브라우저의 인증 서버 세션(Kratos)도 끝낸다(웹).
 // 계약은 auth/docs/integrate/client.md를 따른다.
+
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:momeet/core/auth/oauth/browser_session_client_stub.dart'
+    if (dart.library.js_interop) 'package:momeet/core/auth/oauth/browser_session_client_web.dart';
 import 'package:momeet/core/config/app_config.dart';
 import 'package:momeet/core/providers/browser_provider.dart';
 import 'package:oauth2/oauth2.dart' as oauth2;
@@ -15,6 +20,7 @@ final oauthClientProvider = Provider<OAuthClient>(
     authUrl: AppConfig.authUrl,
     clientId: AppConfig.oauthClientId,
     audience: AppConfig.oauthAudience,
+    browserClient: browserSessionClient(),
   ),
 );
 
@@ -77,10 +83,15 @@ class OAuthClient {
     required String authUrl,
     required this.clientId,
     required this.audience,
+    http.Client? browserClient,
   }) : _http = _ForbiddenAsOAuthError(client),
+       _browser = browserClient,
        _authorizationEndpoint = Uri.parse('$authUrl/oauth2/auth'),
        _tokenEndpoint = Uri.parse('$authUrl/oauth2/token'),
-       _revocationEndpoint = Uri.parse('$authUrl/oauth2/revoke');
+       _revocationEndpoint = Uri.parse('$authUrl/oauth2/revoke'),
+       _browserLogoutEndpoint = Uri.parse(
+         '$authUrl/identity/self-service/logout/browser',
+       );
 
   static const _scopes = ['openid', 'offline_access'];
 
@@ -88,6 +99,10 @@ class OAuthClient {
   final Uri _authorizationEndpoint;
   final Uri _tokenEndpoint;
   final Uri _revocationEndpoint;
+  final Uri _browserLogoutEndpoint;
+
+  /// 이 브라우저의 쿠키를 함께 보내는 클라이언트. 웹이 아니면 null
+  final http.Client? _browser;
   final String clientId;
 
   /// 액세스 토큰의 aud. 빠지면 aud가 비어 backend가 토큰을 거부한다
@@ -155,6 +170,26 @@ class OAuthClient {
             body: {'client_id': clientId, 'token': refreshToken},
           )
           .timeout(AppConfig.receiveTimeout);
+    } on Exception catch (_) {}
+  }
+
+  /// 이 브라우저의 인증 서버 로그인 세션을 끝낸다. 웹이 아니면 하지 않는다.
+  ///
+  /// 끝낼 세션이 없거나(401) 실패해도 예외를 던지지 않는다.
+  Future<void> endBrowserSession() async {
+    final browser = _browser;
+    if (browser == null) return;
+    const headers = {'Accept': 'application/json'};
+    try {
+      final started = await browser
+          .get(_browserLogoutEndpoint, headers: headers)
+          .timeout(AppConfig.receiveTimeout);
+      if (started.statusCode != 200) return;
+      if (jsonDecode(started.body) case {'logout_url': final String url}) {
+        await browser
+            .get(Uri.parse(url), headers: headers)
+            .timeout(AppConfig.receiveTimeout);
+      }
     } on Exception catch (_) {}
   }
 

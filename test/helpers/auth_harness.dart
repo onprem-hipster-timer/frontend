@@ -142,6 +142,19 @@ class FakeAuthServer {
     }
   }
 
+  /// 쿠키를 함께 보내는 클라이언트로 온 요청의 경로. 인증 서버의 브라우저 로그인 세션을 끝낼 때 쓴다
+  final browserPaths = <String>[];
+
+  Future<http.Response> handleBrowser(http.Request request) async {
+    browserPaths.add(request.url.path);
+    if (request.url.path.endsWith('/logout/browser')) {
+      return _json(200, {
+        'logout_url': '$testAuthUrl/identity/self-service/logout?token=lt',
+      });
+    }
+    return http.Response('', 204);
+  }
+
   static http.Response _json(int status, Map<String, Object?> body) =>
       http.Response(
         jsonEncode(body),
@@ -209,6 +222,7 @@ class AuthTestHarness {
         authUrl: testAuthUrl,
         clientId: 'app-web',
         audience: 'momeet-api',
+        browserClient: MockClient(server.handleBrowser),
       ),
     ),
     pendingAuthorizationStoreProvider.overrideWithValue(
