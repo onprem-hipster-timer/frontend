@@ -178,6 +178,38 @@ void main() {
       expect(find.text(_linkedTodoLabel), findsOneWidget);
       expect(find.text(_convertLabel), findsNothing);
     });
+
+    testWidgets('반복 일정이면 변환 버튼이 표시되지 않는다', (tester) async {
+      await tester.pumpWidget(
+        buildPage(
+          schedule: makeSchedule(
+            id: testScheduleId,
+            title: '주간 회의',
+            recurrenceRule: 'FREQ=WEEKLY',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('주간 회의'), findsOneWidget);
+      expect(find.text(_convertLabel), findsNothing);
+    });
+
+    testWidgets('반복 일정의 회차면 변환 버튼이 표시되지 않는다', (tester) async {
+      final instanceStart = DateTime.utc(2026, 4, 14, 10);
+      await tester.pumpWidget(
+        buildPage(
+          schedule: makeSchedule(
+            id: 'occurrence-1',
+            title: '주간 회의',
+          ).copyWith(parentId: testScheduleId, instanceStart: instanceStart),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('주간 회의'), findsOneWidget);
+      expect(find.text(_convertLabel), findsNothing);
+    });
   });
 
   // ============================================================
