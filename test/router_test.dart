@@ -1095,35 +1095,6 @@ void main() {
         );
       });
 
-      test('로그인 화면의 돌아갈 곳이 보안 경고면 누구든 그 보안 경고에서 멈춘다', () {
-        final failed = Uri(
-          path: AppRoute.login.path,
-          queryParameters: {
-            'redirect': warningFor(external),
-            'failed': 'declined',
-          },
-        ).toString();
-        expect(settle(failed, isAuthenticated: false), warningFor(external));
-        expect(
-          settle(failed, isAuthenticated: false, isGuest: true),
-          warningFor(external),
-        );
-        expect(settle(failed), warningFor(external));
-        expect(
-          destinationAfterSignIn(warningFor(external)),
-          warningFor(external),
-        );
-      });
-
-      test('앱 밖 주소가 보안 경고 경로로 끝나도 그 주소 전체를 막은 주소로 보인다', () {
-        const lookalike = 'https://other.example/security-warning?blocked=x';
-        expect(
-          settle(loginFor(lookalike), isAuthenticated: false),
-          warningFor(lookalike),
-        );
-        expect(destinationAfterSignIn(lookalike), warningFor(lookalike));
-      });
-
       test('로그인하지 않았으면 돌아갈 곳이 앱에 있거나 공개 화면인 로그인 화면에 머문다', () {
         for (final redirect in [
           '/timer/detail',

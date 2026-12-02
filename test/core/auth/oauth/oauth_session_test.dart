@@ -342,37 +342,23 @@ void main() {
       'https://x.example',
       r'\\x.example',
       r'/\x.example',
+      '',
       'javascript:alert(1)',
       'meetings/abc',
       '/meetings\nabc',
       '/meetings\tabc',
     ]) {
       test(
-        '돌아갈 위치가 앱 안 경로가 아니면(${jsonEncode(returnTo)}) 그 값을 담은 보안 경고로 돌아간다',
+        '돌아갈 위치가 앱 안 경로가 아니면(${jsonEncode(returnTo)}) 첫 화면으로 돌아간다',
         () async {
           final session = await start();
 
           await session.beginSignIn(returnTo: returnTo);
 
-          expect(
-            pending()['return_to'],
-            '/security-warning?blocked=${Uri.encodeComponent(returnTo)}',
-          );
-          expect(
-            redirects.single.queryParameters.values,
-            everyElement(isNot(anyOf(contains(returnTo), contains('blocked')))),
-          );
+          expect(pending()['return_to'], '/');
         },
       );
     }
-
-    test('돌아갈 위치가 비었으면 첫 화면으로 돌아간다', () async {
-      final session = await start();
-
-      await session.beginSignIn(returnTo: '');
-
-      expect(pending()['return_to'], '/');
-    });
 
     test('로그인 요청을 남기지 못하면 브라우저를 보내지 않고 시작 실패를 던진다', () async {
       final session = await start(tabStorage: _BlockedTabStorage());

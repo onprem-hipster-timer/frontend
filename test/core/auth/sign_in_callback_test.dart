@@ -142,35 +142,14 @@ void main() {
     expect(next, startsWith('/security-warning?blocked='));
   });
 
-  test('앱 밖 주소를 돌아갈 위치로 주고 시작한 로그인은 그 주소를 담은 보안 경고로 돌아온다', () async {
+  test('앱 밖 주소를 돌아갈 위치로 주고 시작한 로그인은 첫 화면으로 돌아온다', () async {
     await setUpHarness();
     final state = await begin('https://evil.example/');
 
     final next = await open(callback({'code': 'code-1', 'state': state}));
 
-    expect(
-      next,
-      '/security-warning?blocked=${Uri.encodeComponent('https://evil.example/')}',
-    );
+    expect(next, '/');
   });
-
-  test(
-    '앱 밖 주소를 돌아갈 위치로 주고 시작한 로그인이 거절되면 로그인 화면이 그 주소를 담은 보안 경고를 돌아갈 곳으로 받는다',
-    () async {
-      await setUpHarness();
-      final state = await begin('https://evil.example/');
-
-      final next = await open(
-        callback({'error': 'access_denied', 'state': state}),
-      );
-
-      expect(Uri.parse(next!).queryParameters, {
-        'redirect':
-            '/security-warning?blocked=${Uri.encodeComponent('https://evil.example/')}',
-        'failed': 'declined',
-      });
-    },
-  );
 
   test('state가 다른 콜백이면 코드를 보내지 않고 로그인 화면이 처음부터 다시 하게 한다', () async {
     await setUpHarness();

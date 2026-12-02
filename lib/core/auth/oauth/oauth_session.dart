@@ -8,7 +8,6 @@
 // 계약은 auth/docs/integrate/client.md를 따른다.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:momeet/auth_redirect.dart';
 import 'package:momeet/core/auth/oauth/access_token_claims.dart';
 import 'package:momeet/core/auth/oauth/cross_tab_lock.dart';
 import 'package:momeet/core/auth/oauth/oauth_callback.dart';
@@ -147,7 +146,7 @@ class OAuthSession {
 
   /// 로그인 요청을 남기고 브라우저를 인가 요청 주소로 보낸다.
   ///
-  /// [returnTo]는 로그인 뒤 돌아갈 앱 경로다. 비었으면 `/`로, 앱 안 경로가 아니면 그 값을 막은 주소로 보이는 보안 경고로 돌아간다.
+  /// [returnTo]는 로그인 뒤 돌아갈 앱 경로다. 앱 안 경로가 아니면 `/`로 돌아간다.
   /// [extraParameters]는 로그인 화면이 읽을 값이다(예: `guest_meeting`).
   /// 로그인 요청을 남기지 못하면 이동하지 않고, 남기지 못했거나 이동하지 못했으면 [OAuthSignInStartFailed]를 던진다.
   Future<void> beginSignIn({
@@ -179,15 +178,14 @@ class OAuthSession {
     }
   }
 
-  /// `/` 하나로 시작하고 `\`·제어 문자가 없는 앱 안 경로만 받는다. 비었으면 `/`, 아니면 그 값을 담은 보안 경고
+  /// `/` 하나로 시작하고 `\`·제어 문자가 없는 앱 안 경로만 받는다. 아니면 `/`
   static String _inAppPath(String path) {
-    if (path.isEmpty) return '/';
     final inApp =
         path.startsWith('/') &&
         !path.startsWith('//') &&
         !path.contains(r'\') &&
         !path.codeUnits.any((c) => c < 0x20 || c == 0x7f);
-    return inApp ? path : securityWarningFor(path);
+    return inApp ? path : '/';
   }
 
   /// 콜백 주소 [callback]을 처리한다. 남긴 로그인 요청은 결과와 상관없이 먼저 꺼내 한 번만 쓴다
