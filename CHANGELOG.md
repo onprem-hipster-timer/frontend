@@ -11,7 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Auth
 - 계정 화면: auth(Kratos, Hydra)가 로그인 중에 보내는 로그인(`/account/login`)·회원가입(`/account/registration`)·이메일 인증(`/account/verification`)·비밀번호 재설정(`/account/recovery`)·비밀번호 변경(`/account/settings`)·클라이언트 승인(`/account/consent`)·인증 오류(`/account/error`) 화면을 `site/`에 정적 페이지로 둔다. auth와는 쿠키로만 주고받고, 문구는 앱의 인증 화면과 같다. auth 주소는 빌드 때 `AUTH_PUBLIC_URL`로 받는다(기본값 `https://auth.momeet.date`, 배포에서는 같은 이름의 저장소 변수). 앱의 로그인 화면과 기존 주소(`/login` 등)는 그대로다
-- 계정 화면은 `vercel.json`이 붙이는 `Content-Security-Policy` 헤더로 요청을 auth 주소로만, 스크립트·스타일·글꼴·그림을 이 사이트에서만 받고, 다른 사이트의 프레임 안에 표시되지 않는다. 인라인 스크립트를 허용하지 않으므로 빌드가 시작 스크립트를 `account/<화면>.start.js`로 옮긴다. `noindex`로 검색 결과에서 빠진다. `pnpm build`가 빌드 결과와 `vercel.json`의 헤더 규칙을 확인한다
+- 계정 화면 Google 로그인: auth가 Google을 켜면 로그인·회원가입 화면에 앱과 같은 'Google 계정으로 계속하기' 버튼(로고, Google Sans 글꼴, 밝은·어두운 색, 묻는 중·넘어가는 중)을 둔다. 로그인 플로우에 `oidc`로 내고 Kratos가 준 Google 주소로 가며, 인가 요청은 Google에서 돌아온 뒤 이어진다. Google의 이메일로 이미 가입한 계정이면 그 계정의 비밀번호로 로그인해 Google을 연결한다
+- 계정 화면 게스트 참여: 게스트를 받는 모임에서 시작한 로그인(인가 요청의 `guest_meeting`)이면 로그인 화면에 '게스트로 참여'를 둔다. 닉네임과 비밀번호로 앱과 같은 순서(이름 찾기, 처음이면 생성, 로그인 제출)를 밟고, 단계마다 Turnstile의 새 토큰을 `X-Turnstile-Token`으로 싣는다. 약관 동의는 로그인한 뒤 앱이 받는다. backend 주소는 `API_BASE_URL`, 사이트 키는 `TURNSTILE_SITE_KEY`로 받는다
+- 계정 화면은 `vercel.json`이 붙이는 `Content-Security-Policy` 헤더로 요청을 auth·backend 주소로만, 스크립트·스타일·글꼴·그림을 이 사이트에서만(Turnstile 위젯만 Cloudflare에서) 받고, 다른 사이트의 프레임 안에 표시되지 않는다. 인라인 스크립트를 허용하지 않으므로 빌드가 시작 스크립트를 `account/<화면>.start.js`로 옮긴다. `noindex`로 검색 결과에서 빠진다. `pnpm build`가 빌드 결과와 `vercel.json`의 헤더 규칙을 확인한다
 
 #### Legal
 - 약관 예고: 동의를 마친 회원이 탭 화면에 들어오면 프로필의 `consent_notice` 중 확인하지 않은 예고를 창으로 띄운다(같은 버전은 이번 로그인에서 한 번). 제목은 기기 시간대의 시행일로 'M월 D일부터 약관이 바뀝니다'(시행했으면 '바뀌었습니다'), 본문은 안내 문구와 시행 전에 다시 동의해야 하면 그 안내, 약관 주소가 있으면 '바뀌는 약관 보기' 링크를 둔다. 확인을 누르면 `PUT /v1/users/me/consent-notice`로 본 것을 남기고, 남기지 못해도 알리지 않는다. 예고가 있는 동안 마이페이지 설정의 약관 링크 아래 'M월 D일부터 바뀌는 약관' 줄이 같은 창을 연다

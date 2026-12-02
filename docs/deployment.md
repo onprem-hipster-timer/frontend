@@ -56,7 +56,7 @@ checkout
   → flutter pub get
   → .env 생성 (GitHub vars)
   → build_runner (코드 생성)
-  → 계정 화면 설정 적용 (AUTH_PUBLIC_URL → vercel.json, 사이트 빌드)
+  → 계정 화면 설정 적용 (AUTH_PUBLIC_URL·API_BASE_URL → vercel.json, 사이트 빌드. TURNSTILE_SITE_KEY → 사이트 빌드)
   → tool/build_web.sh --no-pub --wasm --release (앱 빌드 + 웹 페이지 빌드를 build/web에 합침)
   → 랜딩 미리보기 그림 찍기 (build/web/landing/previews/)
   → vercel pull (프로젝트 설정)
@@ -83,7 +83,7 @@ tool/build_web.sh --release
 - `index.html`은 `site/`의 랜딩이 `web/index.html`을 덮어씁니다. 랜딩과 체험하기 페이지는 `flutter_bootstrap.js`로 앱을 `#flutter-host`에 띄웁니다.
 - `web/index.html`은 `flutter run`과 `flutter build web`이 쓰는 앱만의 페이지입니다. `flutter run`에서는 랜딩(`/#/landing`)이 빈 화면입니다.
 - 앱과 같은 페이지에서 도는 스크립트(`site/static/landing/*.js`)는 빌드를 거치지 않고 같은 경로로 나갑니다.
-- 계정 화면은 빌드할 때 환경 변수 `AUTH_PUBLIC_URL`(auth의 외부 주소)을 읽습니다. 값이 없으면 기본 주소(`https://auth.momeet.date`)가 들어갑니다(`site/README.md`의 계정 화면).
+- 계정 화면은 빌드할 때 환경 변수 `AUTH_PUBLIC_URL`(auth의 외부 주소), `API_BASE_URL`(로그인 화면의 게스트 참여가 부르는 backend), `TURNSTILE_SITE_KEY`를 읽습니다. 주소가 없으면 기본 주소(`https://auth.momeet.date`, `https://api.momeet.date`)가 들어갑니다(`site/README.md`의 계정 화면).
 - 계정 화면의 시작 스크립트는 페이지 안이 아니라 `account/<화면>.start.js` 파일에 있습니다. 계정 화면의 `Content-Security-Policy`가 인라인 스크립트를 허용하지 않기 때문입니다.
 
 ---
@@ -199,13 +199,14 @@ Turnstile 위젯에는 쿠키를 쓰는 설정(사전 승인, pre-clearance)을 
 | 지시문 | 값 |
 |--------|----|
 | `default-src` | `'none'` |
-| `script-src` | `'self'` |
+| `script-src` | `'self'`, `https://challenges.cloudflare.com`(Turnstile 위젯) |
 | `style-src` | `'self'`와 계정 화면의 인라인 `style` 속성 두 개의 해시(`'unsafe-hashes'`) |
 | `font-src`, `img-src` | `'self'` |
-| `connect-src` | auth 주소. 기본값 `https://auth.momeet.date`, 저장소 변수 `AUTH_PUBLIC_URL`로 바꾼다 |
+| `connect-src` | auth 주소와 backend 주소. 기본값 `https://auth.momeet.date`, `https://api.momeet.date`이고 저장소 변수 `AUTH_PUBLIC_URL`, `API_BASE_URL`로 바꾼다 |
+| `frame-src` | `https://challenges.cloudflare.com`(Turnstile 위젯) |
 | `base-uri`, `form-action`, `frame-ancestors` | `'none'` |
 
-`site/`의 `pnpm build`가 이 규칙이 계정 화면 주소에만 맞고, `connect-src`가 빌드한 계정 화면의 auth 주소와 같은지 확인합니다.
+`site/`의 `pnpm build`가 이 규칙이 계정 화면 주소에만 맞고, `connect-src`가 빌드한 계정 화면의 auth·backend 주소와 같은지 확인합니다.
 
 Flutter 로더는 `web/flutter_bootstrap.js` 템플릿에 있습니다.
 
@@ -225,9 +226,9 @@ Flutter 로더는 `web/flutter_bootstrap.js` 템플릿에 있습니다.
 
 | Variable | 용도 |
 |----------|------|
-| `API_BASE_URL` | 백엔드 API 서버 URL (인증은 `API_BASE_URL/auth`) |
+| `API_BASE_URL` | 백엔드 API 서버 URL (인증은 `API_BASE_URL/auth`). 계정 화면의 게스트 참여도 이 주소를 부른다. 소스에 적힌 기본 주소 `https://api.momeet.date`와 다르면 빌드 전에 `vercel.json`의 `Content-Security-Policy` 주소를 바꾼다 |
 | `REALTIME_BACKEND` | 타이머 실시간 소켓 모드 (`inprocess` 또는 `cloudflare`, 비우면 `inprocess`) |
-| `TURNSTILE_SITE_KEY` | Cloudflare Turnstile 사이트 키 (infra `terraform output turnstile_site_key`). 비우면 게스트 입장이 없다 |
+| `TURNSTILE_SITE_KEY` | Cloudflare Turnstile 사이트 키 (infra `terraform output turnstile_site_key`). 비우면 앱과 로그인 화면에 게스트 입장이 없다 |
 | `SITE_URL` | 사이트 주소 (끝에 `/` 없이, 예: `https://example.com`). 소스에 적힌 기본 주소는 `https://mo.momeet.date`이고, 다른 값이면 빌드한 `index.html`·`meet.html`·`demo.html`·`timer.html`·`sitemap.xml`·`robots.txt`의 주소와 `twitter:domain`을 이 값으로 바꾼다. 비우면 기본 주소 그대로다 |
 | `AUTH_PUBLIC_URL` | 계정 화면이 요청하는 auth 주소 (끝에 `/` 없이, 예: `https://auth.example.com`). 소스에 적힌 기본 주소는 `https://auth.momeet.date`이고, 다른 값이면 빌드 전에 `vercel.json`의 `Content-Security-Policy` 주소를 이 값으로 바꾸고 사이트를 이 값으로 빌드한다. 비우면 기본 주소 그대로다 |
 | `NAVER_SITE_VERIFICATION` | 네이버 서치어드바이저 HTML 파일 확인의 파일 이름 (확장자 없이, 예: `naver0123abcd`). 값이 있으면 사이트 루트에 `<값>.html`을 만든다. 비우면 만들지 않는다 |

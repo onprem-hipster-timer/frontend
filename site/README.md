@@ -37,18 +37,36 @@ auth(Kratos, Hydra)가 로그인 중에 브라우저를 보내는 화면이다. 
 
 - 화면은 `src/lib/components/*Screen.svelte`, auth 요청과 응답 처리는 `src/lib/account/`에 있다.
 - auth의 `CORS_ALLOWED_ORIGINS`에 이 사이트의 출처를 넣는다.
-- 계정 화면의 `Content-Security-Policy`는 배포한 사이트가 응답 헤더로 붙인다(`../vercel.json`의 `/account/(.*)` 규칙). 요청은 `AUTH_PUBLIC_URL`로만 보내고, 스크립트·스타일·글꼴·그림은 이 사이트에서만 받으며, 다른 사이트의 프레임 안에 표시되지 않는다. 인라인 스크립트는 허용하지 않고, 인라인 `style` 속성은 해시로 지정한 것만 허용한다. 다른 페이지에는 붙이지 않는다.
+- 계정 화면의 `Content-Security-Policy`는 배포한 사이트가 응답 헤더로 붙인다(`../vercel.json`의 `/account/(.*)` 규칙). 요청은 `AUTH_PUBLIC_URL`과 `API_BASE_URL`로만 보내고, 스크립트·스타일·글꼴·그림은 이 사이트에서만 받으며(Turnstile 위젯의 스크립트와 프레임만 `https://challenges.cloudflare.com`), 다른 사이트의 프레임 안에 표시되지 않는다. 인라인 스크립트는 허용하지 않고, 인라인 `style` 속성은 해시로 지정한 것만 허용한다. 다른 페이지에는 붙이지 않는다.
 - 그래서 `pnpm build`는 계정 화면에서 SvelteKit이 넣는 시작 스크립트를 `build/account/<화면>.start.js`로 옮긴다(`tools/account-start.ts`). 개발 서버(`pnpm dev`)와 로컬에서는 이 헤더가 없고 시작 스크립트도 페이지 안에 있다.
 - 계정 화면에는 `<meta name="robots" content="noindex" />`가 들어간다(`src/routes/account/+layout.svelte`).
-- `pnpm build`는 빌드 뒤 `tools/build-output.test.ts`로 위 내용과 `vercel.json`의 헤더 규칙을 확인한다. 헤더의 `connect-src`는 빌드할 때의 `AUTH_PUBLIC_URL`과 같아야 하고, 인라인 `style` 속성의 해시는 계정 화면에 있는 것과 맞아야 한다. SvelteKit을 올린 뒤 이 확인이 실패하면 시작 스크립트나 `style` 속성이 바뀐 것이다.
+- `pnpm build`는 빌드 뒤 `tools/build-output.test.ts`로 위 내용과 `vercel.json`의 헤더 규칙을 확인한다. 헤더의 `connect-src`는 빌드할 때의 `AUTH_PUBLIC_URL`, `API_BASE_URL`과 같아야 하고, 인라인 `style` 속성의 해시는 계정 화면에 있는 것과 맞아야 한다. SvelteKit을 올린 뒤 이 확인이 실패하면 시작 스크립트나 `style` 속성이 바뀐 것이다.
+
+### Google 로그인
+
+auth의 Kratos가 Google을 켜면 로그인 플로우에 Google 버튼(`oidc` 묶음의 `provider`가 `google`)이 생기고, 로그인·회원가입 화면이 'Google 계정으로 계속하기'를 보인다. 플로우를 받는 동안은 같은 자리에 막힌 버튼을 둔다. 버튼은 앱의 버튼(`../lib/features/auth/presentation/widgets/google_sign_in_button_view.dart`)과 같고, 로고(`../assets/google_g_logo.webp`)와 글꼴(`../assets/fonts/GoogleSans-Medium.ttf`)도 앱의 파일이다.
+
+- 누르면 `login_challenge`로 만든 로그인 플로우에 `{"method":"oidc","provider":"google"}`를 내고, Kratos가 422로 준 Google 주소로 간다. 회원가입 화면도 로그인 플로우로 시작한다(처음 쓰는 Google 계정이면 Kratos가 가입으로 잇는다). 가입 플로우는 `login_challenge` 없이 만든다.
+- Google에서 돌아오면 Kratos가 인가 요청을 이어 간다. Google의 이메일로 이미 가입한 계정이 있으면 Kratos가 로그인 화면에 `flow`만 붙여 보내고(메시지 1010016), 화면은 그 계정의 비밀번호를 받아 로그인하면서 Google을 연결한다.
+
+### 게스트 참여
+
+앱이 게스트를 받는 모임에서 로그인을 시작하면 인가 요청 주소에 `guest_meeting=<모임 id>`를 붙인다. 로그인 화면은 로그인 플로우의 `oauth2_login_request.request_url`에서 이 값을 읽고, 값이 하나뿐인 UUID이고 `TURNSTILE_SITE_KEY`가 있을 때만 '게스트로 참여'를 둔다. 화면 주소의 값은 쓰지 않는다.
+
+- 순서는 앱과 같다. 닉네임 칸을 벗어나면 `POST {API_BASE_URL}/v1/guests/lookup`으로 찾고, 들어갈 때 처음 쓰는 닉네임이면 `POST {API_BASE_URL}/v1/guests`로 만든 뒤 받은 handle과 비밀번호로 회원과 같은 로그인 플로우에 낸다.
+- 세 요청에는 Cloudflare Turnstile 위젯의 새 토큰을 하나씩 `X-Turnstile-Token` 헤더로 싣는다(`src/lib/account/turnstile.svelte.ts`의 `send`). 회원 로그인 제출에는 싣지 않는다. 위젯 설정은 앱(`../lib/core/turnstile/turnstile_web.dart`)과 같다.
+- 약관 동의는 받지 않는다. 앱이 로그인한 뒤 `GET /v1/guests/me/consent`로 받는다.
+- backend의 `CORS_ALLOWED_ORIGINS`에도 이 사이트의 출처를 넣는다.
 
 ### 설정
 
-| 환경 변수         | 내용                                                                  | 기본값                     |
-| ----------------- | --------------------------------------------------------------------- | -------------------------- |
-| `AUTH_PUBLIC_URL` | auth의 외부 주소(auth의 `AUTH_PUBLIC_URL`과 같은 값). 끝에 `/`가 없다 | `https://auth.momeet.date` |
+| 환경 변수            | 내용                                                                   | 기본값                                                    |
+| -------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------- |
+| `AUTH_PUBLIC_URL`    | auth의 외부 주소(auth의 `AUTH_PUBLIC_URL`과 같은 값). 끝에 `/`가 없다  | `https://auth.momeet.date`                                |
+| `API_BASE_URL`       | backend 주소(앱의 `API_BASE_URL`과 같은 값). 끝에 `/`가 없다           | `https://api.momeet.date`                                 |
+| `TURNSTILE_SITE_KEY` | Turnstile 사이트 키(앱과 같은 값). 빈 값이면 게스트 참여를 두지 않는다 | `1x00000000000000000000AA`(Cloudflare 테스트 키, 늘 통과) |
 
-빌드할 때 읽어 페이지에 넣는다(`src/env.ts`). 기본값은 운영 주소이고 `../vercel.json`의 헤더에도 같은 주소가 있다. 다른 주소로 배포하면 배포 워크플로가 저장소 변수 `AUTH_PUBLIC_URL`로 둘 다 바꾼다(`../docs/deployment.md`).
+빌드할 때 읽어 페이지에 넣는다(`src/env.ts`). 두 주소의 기본값은 운영 주소이고 `../vercel.json`의 헤더에도 같은 주소가 있다. 다른 주소로 배포하면 배포 워크플로가 같은 이름의 저장소 변수로 둘 다 바꾼다(`../docs/deployment.md`).
 
 ### 로컬 auth와 함께 실행
 
@@ -76,7 +94,7 @@ auth 저장소의 시험 구성(`examples/screens/try`)을 이 사이트의 개�
 3. 이 디렉터리에서 시험 구성의 auth 주소로 개발 서버를 띄운다. 주소는 `localhost`로 연다(auth와 같은 사이트여야 쿠키가 오간다).
 
    ```bash
-   AUTH_PUBLIC_URL=http://localhost:8080 pnpm dev --host localhost --port 5173 --strictPort
+   AUTH_PUBLIC_URL=http://localhost:8080 API_BASE_URL=http://localhost:2614 pnpm dev --host localhost --port 5173 --strictPort
    ```
 
 4. 받은 메일(인증 코드, 복구 코드)은 `http://localhost:8025`에서 본다. 클라이언트를 등록하고 인가 요청을 시작하는 순서는 auth 저장소의 `docs/start/screens.md`에 있다.
