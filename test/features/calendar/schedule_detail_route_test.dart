@@ -382,6 +382,13 @@ void main() {
       expect(schedules.updated.single.$2.title, '주간 회의 2');
     }, variant: webLike);
 
+    testWidgets('회차 상세는 원본 일정 id로 타이머 목록을 읽는다', (tester) async {
+      await openOccurrence(tester, occurrence);
+
+      expect(find.byType(ScheduleDetailPage), findsOneWidget);
+      expect(schedules.timersRead, ['series-1']);
+    }, variant: webLike);
+
     testWidgets('공유받은 회차를 누르면 원본 일정과 회차 시작 시각으로 읽어 보기만 하는 상세를 연다', (
       tester,
     ) async {

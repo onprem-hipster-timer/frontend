@@ -466,6 +466,9 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
   final deleted = <(String, SourceTodoPolicy?, LinkedTimerPolicy?)>[];
   final convertedToTodo = <(String, String?)>[];
 
+  /// 타이머 목록을 읽은 일정 id. 타이머는 없다고 답한다
+  final timersRead = <String>[];
+
   /// 설정하면 조회가 이 오류로 실패한다.
   Object? readError;
 
@@ -606,6 +609,17 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
   }) async {
     _failWrite();
     convertedToTodo.add((scheduleId, todoGroupId));
+  }
+
+  @override
+  Future<List<TimerRead>> getScheduleTimersV1SchedulesScheduleIdTimersGet({
+    required String scheduleId,
+    String? timezone,
+    bool? includeSchedule = false,
+    RequestOptions? options,
+  }) async {
+    timersRead.add(scheduleId);
+    return const [];
   }
 }
 

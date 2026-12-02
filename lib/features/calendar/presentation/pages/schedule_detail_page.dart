@@ -70,7 +70,10 @@ class _ScheduleDetailPageState extends ConsumerState<ScheduleDetailPage> {
                         ?.visibilityLevel,
                     onTap: () => showScheduleVisibilitySheet(context, schedule),
                   ),
-                  timerSection: ScheduleTimerSection(scheduleId: schedule.id),
+                  // 타이머는 원본 일정에 붙으므로 회차는 원본 일정의 타이머를 모두 보인다
+                  timerSection: ScheduleTimerSection(
+                    scheduleId: widget.address.id,
+                  ),
                   converting:
                       _pendingAction == _PendingAction.convert ||
                       _pendingAction == _PendingAction.openLinked,
