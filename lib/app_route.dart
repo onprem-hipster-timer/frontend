@@ -30,9 +30,11 @@ enum AppRoute {
   ),
   landing(path: '/landing', requiresAuth: false),
   loading(path: '/loading', requiresAuth: false),
+  // 막은 주소를 알리는 화면. 누구나(약관 동의 전·탈퇴 대기 포함) 머물고, 버튼은 홈(/)으로 가 다음 규칙을 따른다
   securityWarning(
     path: '/security-warning',
     requiresAuth: false,
+    authNeutral: true,
     allowsGuest: true,
   ),
   // 게스트가 자기 모임 밖으로 가면 보는 안내. 게스트만 머문다
