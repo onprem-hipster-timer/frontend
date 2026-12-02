@@ -360,6 +360,30 @@ void main() {
       expect((await _stored())?.refreshToken, server.lastIssued!.refreshToken);
     });
 
+    test('앞 세션이 있는 채로 다시 로그인하면 앞 세션의 리프레시 토큰을 폐기하고 새 토큰을 쓴다', () async {
+      final session = await start(stored: tokens(const Duration(minutes: 5)));
+      final state = await begin(session);
+
+      await session.completeSignIn(
+        callback({'code': 'code-1', 'state': state}),
+      );
+
+      expect(server.revokeForms.map((f) => f['token']), ['rt-1']);
+      expect((await _stored())?.refreshToken, server.lastIssued!.refreshToken);
+    });
+
+    test('토큰을 꺼내 둔 뒤 다시 로그인하면 꺼낸 리프레시 토큰은 폐기하지 않는다', () async {
+      final session = await start(stored: tokens(const Duration(minutes: 5)));
+      await session.detach();
+      final state = await begin(session);
+
+      await session.completeSignIn(
+        callback({'code': 'code-1', 'state': state}),
+      );
+
+      expect(server.revokeForms, isEmpty);
+    });
+
     test('같은 콜백을 다시 읽으면 코드를 다시 보내지 않고 처음부터 다시 하게 한다', () async {
       final session = await start();
       final state = await begin(session);
@@ -907,6 +931,59 @@ void main() {
         throwsA(isA<OAuthSignInStartFailed>()),
       );
       expect(tab.read(pendingAuthorizationKey), isNull);
+    });
+  });
+
+  group('토큰 꺼내기와 되돌리기', () {
+    test('토큰을 꺼내면 폐기하지 않고 돌려주며 저장소를 비우고 세션이 없어진다', () async {
+      final stored = tokens(const Duration(minutes: 5));
+      final session = await start(stored: stored);
+
+      final taken = await session.detach();
+
+      expect(taken?.refreshToken, 'rt-1');
+      expect(session.hasSession, isFalse);
+      expect(session.accessToken, isNull);
+      expect(await _stored(), isNull);
+      expect(server.revokeForms, isEmpty);
+      expect(await session.freshAccessToken(), isNull);
+      expect(session.endReason, isNull);
+    });
+
+    test('갱신하는 중에 토큰을 꺼내면 갱신이 끝나기를 기다려 새 토큰을 꺼내고 그 토큰은 폐기하지 않는다', () async {
+      final session = await start(stored: tokens(Duration.zero));
+      final release = Completer<void>();
+      server.hold = release.future;
+      final refreshing = session.freshAccessToken();
+      await _settle();
+
+      final taking = session.detach();
+      release.complete();
+      final taken = await taking;
+
+      expect(await refreshing, server.lastIssued!.accessToken);
+      expect(taken?.refreshToken, server.lastIssued!.refreshToken);
+      expect(server.revokeForms, isEmpty);
+      expect(await _stored(), isNull);
+    });
+
+    test('꺼내 둔 토큰을 되돌리면 그 토큰으로 세션을 이어 가고 저장한다', () async {
+      final session = await start(stored: tokens(const Duration(minutes: 5)));
+      final taken = (await session.detach())!;
+
+      await session.adopt(taken);
+
+      expect(session.hasSession, isTrue);
+      expect(session.accessToken, taken.accessToken);
+      expect((await _stored())?.refreshToken, 'rt-1');
+      expect(await session.freshAccessToken(), taken.accessToken);
+    });
+
+    test('지금 액세스 토큰은 만료되었어도 그대로 읽힌다', () async {
+      final stored = tokens(const Duration(minutes: -5));
+      final session = await start(stored: stored);
+
+      expect(session.accessToken, stored.accessToken);
     });
   });
 }

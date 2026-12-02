@@ -138,6 +138,9 @@ class OAuthSession {
         : AccessTokenClaims.tryParse(tokens.accessToken);
   }
 
+  /// 지금 액세스 토큰. 만료되었을 수 있다(인증 서버에 닿지 않을 때 화면에 계정을 보이는 데 쓴다)
+  String? get accessToken => _tokens?.accessToken;
+
   /// [freshAccessToken]·[refresh]가 null을 돌려준 까닭. 로그인하거나 로그아웃하면 지운다
   OAuthSessionEnd? get endReason => _endReason;
 
@@ -215,11 +218,14 @@ class OAuthSession {
     }
     switch (result) {
       case OAuthTokensIssued(credentials: final tokens):
+        // 새 세션이 앞 세션(예: 게스트)을 대신하므로 앞 세션의 리프레시 토큰은 폐기한다
+        final replaced = _tokens?.refreshToken;
         _generation++;
         _endReason = null;
         _spent.clear();
         _tokens = tokens;
         await _persist(tokens);
+        if (replaced != null) await _client.revoke(replaced);
         return OAuthSignedIn(code.returnTo);
       case OAuthTokensRejected(reason: OAuthRejection.accessDenied):
         return OAuthSignInFailed(OAuthSignInFailure.declined, code.returnTo);
@@ -326,6 +332,32 @@ class OAuthSession {
     final claims = AccessTokenClaims.tryParse(accessToken);
     return claims != null &&
         !claims.expiresAt.isBefore(_now().add(refreshMargin));
+  }
+
+  /// 토큰을 폐기하지 않고 꺼내고 저장소를 비운다. 꺼낸 토큰은 부르는 쪽이 따로 두고 쓴다.
+  ///
+  /// 이 탭이 갱신 중이면 끝나기를 기다린다. 기다리지 않으면 갱신이 꺼낸 리프레시 토큰을 써 버린다.
+  Future<oauth2.Credentials?> detach() async {
+    try {
+      await _refreshing;
+    } on Object catch (_) {}
+    final tokens = _tokens;
+    _generation++;
+    _tokens = null;
+    _endReason = null;
+    _spent.clear();
+    _persisted = true;
+    await _store.clear();
+    return tokens;
+  }
+
+  /// 따로 두었던 토큰 [tokens]로 세션을 이어 간다
+  Future<void> adopt(oauth2.Credentials tokens) async {
+    _generation++;
+    _endReason = null;
+    _spent.clear();
+    _tokens = tokens;
+    await _persist(tokens);
   }
 
   /// 로그아웃. 리프레시 토큰을 폐기하고 저장소를 비운다. 폐기가 실패해도 예외 없이 끝난다.
