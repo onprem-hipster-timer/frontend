@@ -30,6 +30,7 @@ void main() {
     harness = await AuthTestHarness.create();
     users = FakeUsersClient(consentRequired: false);
     opened = [];
+    harness.redirect = (url) async => opened.add(url);
   });
 
   Future<void> pumpSettings(
@@ -43,6 +44,8 @@ void main() {
         ),
         overrides: [
           ...harness.overrides,
+          isWebProvider.overrideWithValue(true),
+          appOriginProvider.overrideWithValue('https://app.example.com'),
           analyticsConsentBridgeProvider.overrideWithValue(bridge),
           usersApiProvider.overrideWithValue(users),
           openLinkProvider.overrideWithValue((url) async => opened.add(url)),
@@ -65,6 +68,12 @@ void main() {
     await tester.tap(find.text(text));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('비밀번호 변경은 같은 사이트의 계정 설정 화면으로 현재 탭을 보낸다', (tester) async {
+    await pumpSettings(tester, InMemoryAnalyticsConsentBridge());
+    await tapText(tester, '비밀번호 변경');
+    expect(opened, [Uri.parse('https://app.example.com/account/settings')]);
+  });
 
   group('사용성 분석 허용', () {
     for (final (stored, on) in [

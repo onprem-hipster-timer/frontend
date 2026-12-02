@@ -39,6 +39,7 @@ class SettingsSection extends StatelessWidget {
               const Divider(height: 1),
               const _TimezoneTile(),
               const Divider(height: 1),
+              const _PasswordTile(),
               const _AnalyticsTile(),
               const Divider(height: 1),
               const _LegalTiles(),
@@ -66,6 +67,42 @@ class SettingsSection extends StatelessWidget {
             child: const Text('회원 탈퇴'),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// 같은 사이트의 계정 화면에서 이메일로 본인을 확인하고 비밀번호를 바꾼다.
+class _PasswordTile extends ConsumerWidget {
+  const _PasswordTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(isWebProvider)) return const SizedBox.shrink();
+    return Column(
+      children: [
+        ListTile(
+          leading: const Icon(Icons.lock_outline),
+          title: const Text('비밀번호 변경'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            final url = Uri.parse(
+              ref.read(appOriginProvider),
+            ).resolve('/account/settings');
+            try {
+              await ref.read(browserRedirectProvider)(url);
+            } on Object {
+              if (context.mounted) {
+                showAppSnackBar(
+                  context,
+                  '비밀번호 변경 화면을 열지 못했습니다',
+                  kind: AppNoticeKind.error,
+                );
+              }
+            }
+          },
+        ),
+        const Divider(height: 1),
       ],
     );
   }

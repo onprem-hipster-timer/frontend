@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 #### Auth
+- 마이페이지 설정의 비밀번호 변경은 같은 사이트의 `/account/settings`를 연다. 계정 화면에서 이메일 복구로 본인을 확인한 뒤 비밀번호를 바꾼다(웹).
 - 인증 서버의 인가 코드 Flow(PKCE)로 로그인한다. 로그인 화면(`/login`)은 열리면 인증 서버로 보내고(`redirect`로 돌아갈 곳, `guest_meeting`이면 그 모임의 게스트 로그인), 앞선 로그인이 실패했으면 까닭과 '다시 시도'를 보인다. 웹이 아니면 아직 로그인할 수 없다고 안내한다
 - 로그인 콜백 `/oauth/callback`은 앱이 첫 화면을 그리기 전에 처리하고 주소를 돌아갈 화면으로 바꾼다. 돌아갈 곳은 라우터의 `redirect`와 같이 검사한다. 게스트로 로그인해 모임으로 돌아오면 그 모임을 게스트의 모임으로 적어 둔다
 - 설정에 `AUTH_URL`·`OAUTH_CLIENT_ID`·`OAUTH_AUDIENCE`를 둔다(`docs/deployment.md`의 로그인 연결)
