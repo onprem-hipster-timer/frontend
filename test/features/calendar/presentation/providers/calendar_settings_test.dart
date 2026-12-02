@@ -17,15 +17,16 @@ void main() {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         holidaysProvider.overrideWith(
-          (ref, year) async => [
-            HolidayItem(
-              locdate:
-                  '${DateTime.now().year}${DateTime.now().month.toString().padLeft(2, '0')}15',
-              seq: 1,
-              dateKind: '01',
-              dateName: '쉬는 날',
-              isHoliday: true,
-            ),
+          (ref, arg) async => [
+            if (arg.$1 == DateTime.now().year)
+              HolidayItem(
+                locdate:
+                    '${DateTime.now().year}${DateTime.now().month.toString().padLeft(2, '0')}15',
+                seq: 1,
+                dateKind: '01',
+                dateName: '쉬는 날',
+                isHoliday: true,
+              ),
           ],
         ),
       ],
