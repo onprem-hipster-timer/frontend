@@ -1772,6 +1772,25 @@ describe('메일 링크의 코드', () => {
       .element(screen.getByText('haneul@example.com(으)로 보낸 6자리 코드를 입력해주세요.'))
       .toBeVisible();
   });
+
+  it('링크의 코드를 채운 뒤 인증하기를 누르면 그 코드를 제출한다', async () => {
+    const sent = auth([
+      ['/verification/flows', [{ status: 200, body: flow('v1', [email], 'sent_email') }]],
+      ['/submit', [{ status: 200, body: flow('v1', [email], 'passed_challenge') }]]
+    ]);
+
+    openAt('?flow=v1&code=482915');
+    const screen = await render(VerificationPage);
+
+    await expect.element(screen.getByLabelText('인증 코드')).toHaveValue('482915');
+    await screen.getByRole('button', { name: '인증하기' }).click();
+
+    await vi.waitFor(() => expect(sent.some((s) => s.method === 'POST')).toBe(true));
+    expect(JSON.parse(sent.find((s) => s.method === 'POST')?.body ?? '')).toMatchObject({
+      method: 'code',
+      code: '482915'
+    });
+  });
 });
 
 describe('비밀번호 변경 화면', () => {
