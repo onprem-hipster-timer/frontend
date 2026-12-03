@@ -1673,6 +1673,107 @@ describe('이메일 인증 화면', () => {
   });
 });
 
+describe('메일 링크의 코드', () => {
+  const email = { attributes: { name: 'email', value: 'haneul@example.com' }, messages: [] };
+
+  const fromLink =
+    '메일 링크의 코드를 채웠습니다. 본인이 발급한 코드가 맞다면 인증하기를 눌러주세요.';
+
+  it('flow와 code가 있는 링크로 열면 코드 칸을 채우고 안내를 바꾸며 제출하지 않는다', async () => {
+    const sent = auth([
+      ['/verification/flows', [{ status: 200, body: flow('v1', [email], 'sent_email') }]]
+    ]);
+
+    openAt('?flow=v1&code=482915');
+    const screen = await render(VerificationPage);
+
+    await expect.element(screen.getByLabelText('인증 코드')).toHaveValue('482915');
+    await expect.element(screen.getByText(fromLink)).toBeVisible();
+    expect(sent.filter((s) => s.method === 'POST')).toEqual([]);
+  });
+
+  it('링크로 열면 주소에서 code만 빼고 flow와 login_challenge는 남긴다', async () => {
+    auth([['/verification/flows', [{ status: 200, body: flow('v1', [email], 'sent_email') }]]]);
+
+    openAt('?flow=v1&code=482915&login_challenge=ch-1');
+    const screen = await render(VerificationPage);
+
+    await expect.element(screen.getByLabelText('인증 코드')).toHaveValue('482915');
+    expect(location.search).toBe('?flow=v1&login_challenge=ch-1');
+  });
+
+  it('flow 없이 code만 있으면 주소에서 code를 빼고, 코드를 받아도 칸은 비어 있다', async () => {
+    auth([
+      ['/verification/browser', [{ status: 200, body: flow('v1', [], 'choose_method') }]],
+      ['/submit', [{ status: 200, body: flow('v1', [email], 'sent_email') }]]
+    ]);
+
+    openAt('?code=482915');
+    const screen = await render(VerificationPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect.element(screen.getByLabelText('인증 코드')).toHaveValue('');
+    await expect
+      .element(screen.getByText('haneul@example.com(으)로 보낸 6자리 코드를 입력해주세요.'))
+      .toBeVisible();
+    expect(location.search).toBe('');
+  });
+
+  it('링크의 플로우가 이미 인증을 마쳤으면 코드 칸 없이 인증을 마쳤다고 보인다', async () => {
+    auth([
+      ['/verification/flows', [{ status: 200, body: flow('v1', [email], 'passed_challenge') }]]
+    ]);
+
+    openAt('?flow=v1&code=482915');
+    const screen = await render(VerificationPage);
+
+    await expect
+      .element(screen.getByText('이메일이 인증되었습니다. 로그인해주세요.'))
+      .toBeVisible();
+    await expect.element(screen.getByLabelText('인증 코드')).not.toBeInTheDocument();
+  });
+
+  it('링크의 플로우가 만료되었으면 새 플로우로 이메일부터 받고, 코드를 받아도 칸은 비어 있다', async () => {
+    auth([
+      [
+        '/verification/flows',
+        [{ status: 410, body: { error: { id: 'self_service_flow_expired' } } }]
+      ],
+      ['/verification/browser', [{ status: 200, body: flow('v2', [], 'choose_method') }]],
+      ['/submit', [{ status: 200, body: flow('v2', [email], 'sent_email') }]]
+    ]);
+
+    openAt('?flow=v1&code=482915');
+    const screen = await render(VerificationPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect.element(screen.getByLabelText('인증 코드')).toHaveValue('');
+    await expect.element(screen.getByText(fromLink)).not.toBeInTheDocument();
+  });
+
+  it('링크의 코드를 채운 뒤 코드 다시 받기를 누르면 칸을 비우고 보낸 주소의 안내로 돌아간다', async () => {
+    auth([
+      ['/verification/flows', [{ status: 200, body: flow('v1', [email], 'sent_email') }]],
+      ['/submit', [{ status: 200, body: flow('v1', [email], 'sent_email') }]]
+    ]);
+
+    openAt('?flow=v1&code=482915');
+    const screen = await render(VerificationPage);
+
+    await expect.element(screen.getByText(fromLink)).toBeVisible();
+    await screen.getByRole('button', { name: '코드 다시 받기' }).click();
+
+    await expect.element(screen.getByLabelText('인증 코드')).toHaveValue('');
+    await expect
+      .element(screen.getByText('haneul@example.com(으)로 보낸 6자리 코드를 입력해주세요.'))
+      .toBeVisible();
+  });
+});
+
 describe('비밀번호 변경 화면', () => {
   it('계정 복구로 만든 세션이 없으면 비밀번호 재설정으로 가는 버튼을 보인다', async () => {
     auth([['/settings/browser', [{ status: 401, body: { error: { id: 'session_inactive' } } }]]]);
