@@ -975,6 +975,14 @@ describe('게스트 참여', () => {
       .not.toBeInTheDocument();
   });
 
+  it('게스트 폼은 게스트가 로그인보다 보안이 약하다고 알린다', async () => {
+    const { screen } = await openGuestForm([]);
+
+    await expect
+      .element(screen.getByText('게스트는 로그인보다 보안이 약해요', { exact: true }))
+      .toBeVisible();
+  });
+
   it('처음 쓰는 닉네임이면 찾기, 만들기, 로그인 제출을 차례로 보내고 단계마다 새 토큰을 한 번씩 싣는다', async () => {
     const { sent, screen } = await openGuestForm([
       [guestLookup, [{ status: 200, body: { handle: null } }]],
