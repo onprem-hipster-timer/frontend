@@ -2,20 +2,26 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/core/providers/retry_policy.dart';
+import 'package:momeet/features/calendar/presentation/providers/calendar_providers.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_form_sheet.dart';
 import 'package:momeet/router.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
+import 'package:momeet/shared/providers/friend_providers.dart';
 
 import '../../../../helpers/fake_rest_clients.dart';
 import '../../../../helpers/schedule_fixtures.dart';
 import '../../../../helpers/sheet_host.dart';
+import '../../../../helpers/timer_fixtures.dart';
 
 void main() {
   setUpAll(() async {
@@ -23,7 +29,11 @@ void main() {
   });
 
   late FakeSchedulesClient schedules;
+  late FakeResourceVisibilityClient visibility;
   late GoRouter router;
+
+  /// 달력 일정 목록을 읽은 횟수
+  late int listReads;
 
   // 날짜 고르기 창은 오늘 기준 1년 전~2년 뒤만 받으므로 이번 달 안에서 고른다
   final now = DateTime.now();
@@ -32,7 +42,24 @@ void main() {
 
   setUp(() {
     schedules = FakeSchedulesClient();
+    visibility = FakeResourceVisibilityClient();
+    listReads = 0;
   });
+
+  List<Override> overrides() => [
+    schedulesApiProvider.overrideWithValue(schedules),
+    visibilityApiProvider.overrideWithValue(visibility),
+    friendsProvider.overrideWith(
+      (ref) async => [
+        makeFriend('friend-1', displayName: '영희'),
+        makeFriend('friend-2', displayName: '철수'),
+      ],
+    ),
+    currentSchedulesProvider.overrideWith((ref) async {
+      listReads++;
+      return const [];
+    }),
+  ];
 
   /// 일정 상세 자리. 받은 id를 글자로 보인다
   final detailRoute = GoRoute(
@@ -51,7 +78,7 @@ void main() {
   }) async {
     router = await pumpSheetHost(
       tester,
-      overrides: [schedulesApiProvider.overrideWithValue(schedules)],
+      overrides: overrides(),
       routes: [detailRoute],
       open: (context) => showScheduleFormSheet(
         context,
@@ -67,7 +94,7 @@ void main() {
     schedules.schedules.add(schedule);
     router = await pumpSheetHost(
       tester,
-      overrides: [schedulesApiProvider.overrideWithValue(schedules)],
+      overrides: overrides(),
       routes: [detailRoute],
       open: (context) => showScheduleEditSheet(context, schedule),
     );
@@ -350,7 +377,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           retry: appRetry,
-          overrides: [schedulesApiProvider.overrideWithValue(schedules)],
+          overrides: overrides(),
           child: MaterialApp.router(
             routerConfig: router,
             localizationsDelegates: const [
@@ -377,6 +404,276 @@ void main() {
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/');
       expect(find.text('달력 화면'), findsOneWidget);
+    });
+  });
+
+  group('새 일정의 공유 설정', () {
+    Finder row() => find.widgetWithText(ListTile, '공유 설정');
+
+    /// 공유 설정 시트(폼 위에 올라온 시트)의 저장
+    Finder sheetSave() => find.widgetWithText(FilledButton, '저장').last;
+
+    Future<void> choose(WidgetTester tester, String level) async {
+      await tapVisible(tester, row());
+      await tapVisible(
+        tester,
+        find.widgetWithText(RadioListTile<VisibilityLevel>, level),
+      );
+    }
+
+    /// 달력 일정 목록을 지켜본다(화면에 달력이 있는 것처럼)
+    void watchList(WidgetTester tester) {
+      ProviderScope.containerOf(
+        tester.element(find.byType(ScheduleFormSheet)),
+      ).listen(currentSchedulesProvider, (_, _) {});
+    }
+
+    testWidgets('처음에는 나만 보기이고, 그대로 만들면 공유 설정을 보내지 않는다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+
+      expect(
+        find.descendant(of: row(), matching: find.text('나만 보기')),
+        findsOneWidget,
+      );
+      await tester.enterText(field('제목'), '회의');
+      await tapVisible(tester, find.text('저장'));
+
+      expect(schedules.created, hasLength(1));
+      expect(visibility.calls, isEmpty);
+      expect(find.text('일정이 생성되었습니다'), findsOneWidget);
+    });
+
+    testWidgets('친구 공개를 고르면 줄에 보이고, 알림 없이 시트만 닫히며 아직 보내지 않는다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+
+      expect(find.byType(RadioListTile<VisibilityLevel>), findsNothing);
+      expect(find.text('새 일정'), findsOneWidget);
+      expect(
+        find.descendant(of: row(), matching: find.text('친구 공개')),
+        findsOneWidget,
+      );
+      expect(find.text('공유 설정을 저장했습니다'), findsNothing);
+      expect(visibility.calls, isEmpty);
+      expect(schedules.created, isEmpty);
+    });
+
+    testWidgets('친구 공개를 고르고 만들면 일정을 만든 뒤 그 일정 id로 PUT을 보내고 목록을 다시 읽는다', (
+      tester,
+    ) async {
+      int? createdAtPut;
+      int? readsAtPut;
+      visibility.onWrite = (_, _, _) {
+        createdAtPut = schedules.created.length;
+        readsAtPut = listReads;
+      };
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      watchList(tester);
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('제목'), '회의');
+      await tapVisible(tester, find.text('저장'));
+
+      expect(createdAtPut, 1);
+      expect(visibility.calls, ['put:schedule/schedule-new-1']);
+      expect(visibility.saved.single.toJson(), {'level': 'friends'});
+      expect(listReads, greaterThan(readsAtPut!));
+      expect(find.text('새 일정'), findsNothing);
+      expect(find.text('일정이 생성되었습니다'), findsOneWidget);
+    });
+
+    testWidgets('선택한 친구를 고르고 만들면 고른 친구 id만 보낸다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '선택한 친구');
+      await tapVisible(tester, find.widgetWithText(CheckboxListTile, '철수'));
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('제목'), '회의');
+      await tapVisible(tester, find.text('저장'));
+
+      expect(visibility.saved.single.toJson(), {
+        'level': 'selected',
+        'allowed_user_ids': ['friend-2'],
+      });
+    });
+
+    testWidgets('이메일·도메인 허용을 고르고 만들면 넣은 이메일과 도메인을 보낸다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '이메일·도메인 허용');
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(BottomSheet).last,
+          matching: find.byType(TextField),
+        ),
+        'Kim@Example.com, @school.ac.kr',
+      );
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('제목'), '회의');
+      await tapVisible(tester, find.text('저장'));
+
+      expect(visibility.saved.single.toJson(), {
+        'level': 'allowed_emails',
+        'allowed_emails': ['kim@example.com'],
+        'allowed_domains': ['school.ac.kr'],
+      });
+    });
+
+    testWidgets('공유 설정을 다시 열면 앞서 고른 친구가 골라져 있다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '선택한 친구');
+      await tapVisible(tester, find.widgetWithText(CheckboxListTile, '영희'));
+      await tapVisible(tester, sheetSave());
+      await tapVisible(tester, row());
+
+      expect(
+        tester
+            .widget<RadioGroup<VisibilityLevel>>(
+              find.byType(RadioGroup<VisibilityLevel>),
+            )
+            .groupValue,
+        VisibilityLevel.selected,
+      );
+      expect(
+        tester
+            .widget<CheckboxListTile>(
+              find.widgetWithText(CheckboxListTile, '영희'),
+            )
+            .value,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<CheckboxListTile>(
+              find.widgetWithText(CheckboxListTile, '철수'),
+            )
+            .value,
+        isFalse,
+      );
+    });
+
+    testWidgets('친구 공개를 골랐다가 나만 보기로 되돌리고 만들면 공유 설정을 보내지 않는다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+      await choose(tester, '나만 보기');
+      await tapVisible(tester, sheetSave());
+
+      expect(
+        find.descendant(of: row(), matching: find.text('나만 보기')),
+        findsOneWidget,
+      );
+      await tester.enterText(field('제목'), '회의');
+      await tapVisible(tester, find.text('저장'));
+
+      expect(schedules.created, hasLength(1));
+      expect(visibility.calls, isEmpty);
+    });
+
+    testWidgets('공유 설정을 보내지 못하면 일정은 두고 시트를 닫은 뒤 나만 보기로 만들었다고 알린다', (
+      tester,
+    ) async {
+      visibility.writeError = Exception('서버 오류');
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      watchList(tester);
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('제목'), '회의');
+      final readsBefore = listReads;
+      await tapVisible(tester, find.text('저장'));
+
+      expect(schedules.created, hasLength(1));
+      expect(schedules.schedules.map((s) => s.id), ['schedule-new-1']);
+      expect(schedules.deleted, isEmpty);
+      expect(visibility.calls, ['put:schedule/schedule-new-1']);
+      expect(find.text('새 일정'), findsNothing);
+      expect(find.text('공유 설정을 저장하지 못했습니다. 나만 보기로 만들었습니다'), findsOneWidget);
+      expect(find.text('일정이 생성되었습니다'), findsNothing);
+      expect(listReads, greaterThan(readsBefore));
+    });
+
+    testWidgets('일정을 만들지 못하면 공유 설정을 보내지 않는다', (tester) async {
+      schedules.writeError = Exception('서버 오류');
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('제목'), '회의');
+      await tapVisible(tester, find.text('저장'));
+
+      expect(visibility.calls, isEmpty);
+      expect(find.text('새 일정'), findsOneWidget);
+      expect(find.textContaining('일정 생성에 실패했습니다'), findsOneWidget);
+    });
+
+    testWidgets('저장을 연달아 누르거나 공유 설정을 보내는 중에 다시 눌러도 일정은 하나만 만든다', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      visibility.gate = gate.future;
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('제목'), '회의');
+      final submit = find.widgetWithText(FilledButton, '저장');
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+
+      await tester.tap(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      await tester.pump();
+      expect(visibility.calls, hasLength(1));
+      await tester.tap(find.byType(FilledButton), warnIfMissed: false);
+      await tester.pump();
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(schedules.created, hasLength(1));
+      expect(visibility.calls, hasLength(1));
+      expect(find.text('일정이 생성되었습니다'), findsOneWidget);
+    });
+
+    testWidgets('친구 공개를 고르고 저장하지 않은 채 공유 설정을 닫으면 나만 보기 그대로다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '친구 공개');
+      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+      await tester.pumpAndSettle();
+
+      expect(find.text('새 일정'), findsOneWidget);
+      expect(
+        find.descendant(of: row(), matching: find.text('나만 보기')),
+        findsOneWidget,
+      );
+      await tester.enterText(field('제목'), '회의');
+      await tapVisible(tester, find.text('저장'));
+
+      expect(schedules.created, hasLength(1));
+      expect(visibility.calls, isEmpty);
+    });
+
+    testWidgets('공유 설정을 보내는 중에 폼이 닫혀도 보내기를 마치고 오류 없이 끝난다', (tester) async {
+      final gate = Completer<void>();
+      visibility.gate = gate.future;
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '친구 공개');
+      await tapVisible(tester, sheetSave());
+      await tester.enterText(field('제목'), '회의');
+      final submit = find.widgetWithText(FilledButton, '저장');
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
+      await tester.pump();
+      await tester.pump();
+      expect(visibility.calls, hasLength(1));
+
+      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+      await tester.pump();
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(schedules.created, hasLength(1));
+      expect(find.text('새 일정'), findsNothing);
     });
   });
 
@@ -456,6 +753,13 @@ void main() {
         tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
         isTrue,
       );
+    });
+
+    testWidgets('수정 시트에는 공유 설정 줄이 없다', (tester) async {
+      await openEdit(tester, existing());
+
+      expect(find.text('일정 수정'), findsOneWidget);
+      expect(find.text('공유 설정'), findsNothing);
     });
 
     testWidgets('수정에 실패하면 시트를 두고 오류를 알린다', (tester) async {

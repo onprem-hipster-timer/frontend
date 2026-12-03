@@ -58,6 +58,19 @@ MonthViewSettings calendarMonthViewSettings(
   showTrailingAndLeadingDates: true,
 );
 
+/// 월 보기 오늘 글자 스타일. 날짜 칸은 따로 그리므로(CalendarMonthCellView) 달력이 일정 막대 위에 비우는
+/// 높이(이 줄 높이 + 18)를 날짜 숫자 자리([monthDateRowHeight])에 맞추는 데만 쓴다. 일·주 보기는 오늘 날짜
+/// 머리글을 이 스타일로 그리므로 월 보기에만 넘긴다
+TextStyle calendarMonthTodayTextStyle(TextScaler textScaler) {
+  const fontSize = 10.0;
+  return AppTheme.font.copyWith(
+    fontSize: fontSize,
+    height:
+        (monthDateRowHeight(textScaler.scale(1)) - 18) /
+        textScaler.scale(fontSize),
+  );
+}
+
 /// 한 시간 칸은 글자 배율만큼 높여 큰 글자에서도 한 시간 일정에 제목과 시간이 들어가게 한다
 TimeSlotViewSettings calendarTimeSlotViewSettings(
   ColorScheme colorScheme, {

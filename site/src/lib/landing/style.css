@@ -177,6 +177,33 @@ body.landing-active {
   flex-wrap: wrap;
 }
 
+/* 그림이 있는 첫 화면은 글을 왼쪽, 그림을 오른쪽에 두고, 좁으면 그림을 버튼 아래 가운데에 둔다 */
+.hero-split {
+  max-width: 960px;
+}
+
+.hero-split .hero-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-split .phone-preview {
+  margin: 3rem auto 0;
+}
+
+@media (min-width: 801px) {
+  .hero-split {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    align-items: center;
+    column-gap: 3rem;
+  }
+
+  .hero-split .phone-preview {
+    margin: 0;
+  }
+}
+
 .btn-primary {
   display: inline-block;
   background: var(--ink);
@@ -250,10 +277,17 @@ body.landing-active {
   gap: 1rem;
 }
 
+/* 카드를 한 줄에 셋씩 */
+.bento-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
 /* 유리 카드를 모은 칸(랜딩의 기능 카드, 모임·타이머 소개의 카드·질문·안내).
    뒤에 카드 아이콘의 세 색을 옅게 위·오른쪽·아래에 둬 카드가 쌓여도 저마다 색이 비친다 */
 .bento-grid,
-.meet-modes,
+.bento-row,
 .faq-list,
 .meet-guest .meet-inner {
   position: relative;
@@ -261,7 +295,7 @@ body.landing-active {
 }
 
 .bento-grid::before,
-.meet-modes::before,
+.bento-row::before,
 .faq-list::before,
 .meet-guest .meet-inner::before {
   content: '';
@@ -289,16 +323,15 @@ body.landing-active {
 .bento-card {
   border-radius: var(--radius-md);
   padding: 2rem;
-  opacity: 0;
-  transform: translateY(16px);
   transition:
     opacity 0.5s ease,
     transform 0.5s ease;
 }
 
-.bento-card.visible {
-  opacity: 1;
-  transform: translateY(0);
+/* 스크롤하면 하나씩 보이게 하는 static/landing/script.js는 랜딩(#landing)에서만 돈다. 다른 페이지에서는 처음부터 보인다 */
+#landing .bento-card:not(.visible) {
+  opacity: 0;
+  transform: translateY(16px);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -440,16 +473,15 @@ body.landing-active {
   gap: 1.25rem;
   padding: 1.5rem 0;
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-  opacity: 0;
-  transform: translateY(12px);
   transition:
     opacity 0.4s ease,
     transform 0.4s ease;
 }
 
-.how-item.visible {
-  opacity: 1;
-  transform: translateY(0);
+/* 스크롤하면 하나씩 보이게 하는 static/landing/script.js는 랜딩(#landing)에서만 돈다. 다른 페이지에서는 처음부터 보인다 */
+#landing .how-item:not(.visible) {
+  opacity: 0;
+  transform: translateY(12px);
 }
 
 .how-item:last-child {
@@ -530,6 +562,28 @@ body.landing-active {
   margin-bottom: 2rem;
 }
 
+/* ===== FAQ ===== */
+.faq-list {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+}
+
+.faq-item {
+  border-radius: var(--radius-md);
+  padding: 1.25rem 1.5rem;
+}
+
+.faq-item dt {
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.faq-item dd {
+  margin: 0;
+  color: var(--ink-light);
+}
+
 /* ===== CTA ===== */
 .cta {
   padding: 6rem 2rem;
@@ -541,6 +595,13 @@ body.landing-active {
 .cta-inner {
   max-width: 480px;
   margin: 0 auto;
+}
+
+.cta-mascot {
+  display: block;
+  width: 160px;
+  height: auto;
+  margin: 0 auto 1.5rem;
 }
 
 .cta h2 {
@@ -916,7 +977,8 @@ body.landing-active #flutter-host {
     padding: 3rem 1.5rem 4rem;
   }
 
-  .bento-grid {
+  .bento-grid,
+  .bento-row {
     grid-template-columns: 1fr;
   }
 

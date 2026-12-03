@@ -62,8 +62,8 @@ class _TrialCalendarState extends State<TrialCalendar> {
       holidays: const [],
       onRetry: () {},
       onDisplayDateChanged: (date) => _shown = date,
-      onScheduleTap: (id) {
-        if (id == exam.id) widget.onOpenExam();
+      onScheduleTap: (address) {
+        if (address.id == exam.id) widget.onOpenExam();
       },
       onMoreTap: openDay,
       onDateTap: openDay,

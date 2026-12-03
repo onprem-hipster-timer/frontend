@@ -55,7 +55,10 @@ enum AppRoute {
   accountDeletion(path: '/account-deletion'),
   calendar(path: '/'),
   scheduleDetail(path: '/schedule/:scheduleId'),
+  // 반복 일정의 회차: 원본 일정 id와 회차 시작 시각(UTC ISO 8601)
+  scheduleOccurrenceDetail(path: '/schedule/:scheduleId/:instanceStart'),
   todo(path: '/todo'),
+  sharedTodos(path: '/todo/shared'),
   todoGroupDetail(path: '/todo/:groupId'),
   timer(path: '/timer'),
   timerDetail(path: '/timer/detail'),

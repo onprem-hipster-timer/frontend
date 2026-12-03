@@ -7,6 +7,8 @@ import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/features/timer/presentation/pages/timer_page.dart';
 import 'package:momeet/features/timer/presentation/widgets/timer_dashboard.dart';
 import 'package:momeet/features/timer/presentation/widgets/digital_clock.dart';
+import 'package:momeet/features/timer/presentation/widgets/timer_dial.dart';
+import 'package:momeet/features/timer/presentation/widgets/timer_dial_painter.dart';
 import 'package:momeet/features/timer/presentation/widgets/timer_history_item.dart';
 import 'package:momeet/features/timer/presentation/providers/break_timer_provider.dart';
 import 'package:momeet/features/timer/presentation/providers/timer_providers.dart';
@@ -90,6 +92,19 @@ void main() {
         ),
       )
       .data;
+
+  /// 대시보드 다이얼이 지금 채워 그리는 비율
+  double dialFraction(WidgetTester tester) =>
+      (tester
+                  .widget<CustomPaint>(
+                    find.descendant(
+                      of: find.byType(TimerDial),
+                      matching: find.byType(CustomPaint),
+                    ),
+                  )
+                  .painter!
+              as TimerDialPainter)
+          .fraction;
 
   /// 화면을 내려 1초 틱을 멈춘다
   Future<void> unmount(WidgetTester tester) async {
@@ -200,6 +215,76 @@ void main() {
     tab.value = 0;
     await tester.pump();
     expect(clockText(tester), '00:14:00');
+
+    await unmount(tester);
+  });
+
+  testWidgets('실행 중 5초 동안 프레임마다 원판이 줄어도 시계와 다이얼 위젯은 1초 틱마다 한 번만 다시 만든다', (
+    tester,
+  ) async {
+    setSize(tester, const Size(400, 900));
+    addTearDown(tester.view.reset);
+    repository.listActive = () async => [runningA];
+    await tester.pumpWidget(app(const TimerPage()));
+    await tester.pump();
+    expect(clockText(tester), '00:15:00');
+
+    final builds = <Type, int>{};
+    debugOnRebuildDirtyWidget = (element, _) => builds.update(
+      element.widget.runtimeType,
+      (count) => count + 1,
+      ifAbsent: () => 1,
+    );
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    final fractions = <double>[];
+    for (var second = 0; second < 5; second++) {
+      now = now.add(const Duration(seconds: 1));
+      // 1초를 프레임(20ms) 50개로 흘린다
+      for (var frame = 0; frame < 50; frame++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        // 첫 틱이 온 뒤부터 잰다
+        if (second > 0 && frame % 10 == 5) {
+          fractions.add(dialFraction(tester));
+        }
+      }
+    }
+
+    expect(clockText(tester), '00:14:55');
+    expect(builds[DigitalClock], 5);
+    expect(builds[TimerDial], 5);
+    // 틱 사이에도 원판은 계속 줄어든다
+    for (var i = 1; i < fractions.length; i++) {
+      expect(fractions[i], lessThan(fractions[i - 1]), reason: '$i');
+    }
+
+    debugOnRebuildDirtyWidget = null;
+    await unmount(tester);
+  });
+
+  testWidgets('휴식 중에도 1초 틱 사이에 원판이 고르게 줄어든다', (tester) async {
+    setSize(tester, const Size(400, 900));
+    addTearDown(tester.view.reset);
+    repository.listActive = () async => [];
+    await tester.pumpWidget(app(const TimerPage()));
+    await tester.pump();
+    ProviderScope.containerOf(
+      tester.element(find.byType(TimerPage)),
+    ).read(breakTimerProvider.notifier).start(const Duration(minutes: 5));
+    await tester.pump();
+
+    final fractions = <double>[];
+    for (var second = 0; second < 3; second++) {
+      now = now.add(const Duration(seconds: 1));
+      for (var frame = 0; frame < 4; frame++) {
+        await tester.pump(const Duration(milliseconds: 250));
+        if (second > 0) fractions.add(dialFraction(tester));
+      }
+    }
+
+    expect(clockText(tester), '00:04:57');
+    for (var i = 1; i < fractions.length; i++) {
+      expect(fractions[i], lessThan(fractions[i - 1]), reason: '$i');
+    }
 
     await unmount(tester);
   });

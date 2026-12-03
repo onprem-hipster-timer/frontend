@@ -1,7 +1,12 @@
 <script lang="ts">
   import { jsonLdScript } from '#lib/landing/json-ld.js';
+  import CardSection from '#lib/components/CardSection.svelte';
   import ConsentBanner from '#lib/components/ConsentBanner.svelte';
+  import CtaBand from '#lib/components/CtaBand.svelte';
+  import FeatureCard from '#lib/components/FeatureCard.svelte';
+  import HowItWorks from '#lib/components/HowItWorks.svelte';
   import LoadingScreen from '#lib/components/LoadingScreen.svelte';
+  import PageHero from '#lib/components/PageHero.svelte';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
   import SiteNav from '#lib/components/SiteNav.svelte';
 
@@ -101,197 +106,179 @@
 <div id="landing">
   <SiteNav current="landing" actionHref="/#/login" actionLabel="로그인" />
 
-  <section class="hero">
-    <div class="hero-badge">캘린더 + 투두 + 타이머</div>
-    <h1>흩어진 하루,<br /><span>한 곳에서</span> 모으세요</h1>
-    <p class="hero-desc">
-      일정은 캘린더에, 할 일은 노트앱에, 집중은 또 다른 앱에. 매일 세 개의 앱을 오가는 대신, 모모밋
-      하나로 끝내세요.
-    </p>
-    <div class="hero-actions">
-      <a href="/demo" class="btn-primary btn-enter-app disabled" data-ready-text="체험하기">
-        모모밋을 가져오는 중...
-      </a>
-      <a href="#features" class="btn-ghost">어떻게 다른가요? ↓</a>
-    </div>
-  </section>
+  <main>
+    <PageHero
+      badge="캘린더 + 투두 + 타이머"
+      description="일정은 캘린더에, 할 일은 노트앱에, 집중은 또 다른 앱에. 매일 세 개의 앱을 오가는 대신, 모모밋 하나로 끝내세요."
+    >
+      {#snippet title()}흩어진 하루,<br /><span>한 곳에서</span> 모으세요{/snippet}
+      {#snippet actions()}
+        <a href="/demo" class="btn-primary btn-enter-app disabled" data-ready-text="체험하기">
+          모모밋을 가져오는 중...
+        </a>
+        <a href="#features" class="btn-ghost">어떻게 다른가요? ↓</a>
+      {/snippet}
+    </PageHero>
 
-  <section class="bento" id="features">
-    <p class="bento-label">Features</p>
-    <h2 class="bento-title">각각 따로 쓰던 도구,<br />이제 하나로.</h2>
-    <div class="bento-grid">
-      <div class="bento-card">
-        <div class="bento-card-icon cal">
-          <img src="/landing/svg/icon-calendar.svg" alt="" width="24" height="24" />
-        </div>
-        <h3>캘린더</h3>
-        <p>월간, 주간 뷰를 자유롭게. 일정 추가는 탭 한 번이면 충분합니다.</p>
-        <figure class="bento-preview">
-          <picture>
-            <source
-              media="(max-width: 640px)"
-              srcset="/landing/previews/calendar-narrow.webp"
-              data-preview="calendar"
-              width="304"
-              height="220"
-            />
-            <img
-              src="/landing/previews/calendar.webp"
-              data-preview="calendar"
-              width="360"
-              height="230"
-              alt="어학 시험과 저녁 약속이 놓인 두 주의 달력"
-              loading="lazy"
-              decoding="async"
-            />
-          </picture>
-          <figcaption>시험과 약속이 한 달력에 있어 겹치는 날을 미리 압니다.</figcaption>
-        </figure>
-        <p><a href="/demo">체험하기 →</a></p>
-      </div>
-      <div class="bento-card">
-        <div class="bento-card-icon todo">
-          <img src="/landing/svg/icon-todo.svg" alt="" width="24" height="24" />
-        </div>
-        <h3>투두리스트</h3>
-        <p>태그로 분류해서 놓치는 일 없이.</p>
-        <figure class="bento-preview">
-          <picture>
-            <source
-              media="(max-width: 640px)"
-              srcset="/landing/previews/todo-narrow.webp"
-              data-preview="todo"
-              width="304"
-              height="134"
-            />
-            <img
-              src="/landing/previews/todo.webp"
-              data-preview="todo"
-              width="360"
-              height="134"
-              alt="수험표 출력하기 할 일과 10분째 돌아가는 타이머"
-              loading="lazy"
-              decoding="async"
-            />
-          </picture>
-          <figcaption>얼마나 준비했는지 세지 않아도 압니다.</figcaption>
-        </figure>
-        <p><a href="/demo">체험하기 →</a></p>
-      </div>
-      <div class="bento-card wide">
-        <div class="bento-card-text">
-          <div class="bento-card-icon tmr">
-            <img src="/landing/svg/icon-timer.svg" alt="" width="24" height="24" />
-          </div>
-          <h3>집중 타이머</h3>
-          <p>
-            할 일 옆 재생 버튼으로 바로 시작하고, 얼마나 했는지 기록으로 남깁니다. 다른 기기에서도
-            실시간으로 같이 흐르고, 곧 친구에게도 보여 줄 수 있습니다.
-          </p>
-        </div>
-        <figure class="bento-preview">
-          <picture>
-            <source
-              media="(max-width: 640px)"
-              srcset="/landing/previews/timer-narrow.webp"
-              data-preview="timer"
-              width="304"
-              height="440"
-            />
-            <img
-              src="/landing/previews/timer.webp"
-              data-preview="timer"
-              width="360"
-              height="440"
-              alt="어학 시험 할 일로 돌아가는 집중 타이머"
-              loading="lazy"
-              decoding="async"
-            />
-          </picture>
-          <figcaption>할 일에서 바로 시작해, 앱을 오가다 흐름을 놓치지 않습니다.</figcaption>
-        </figure>
-        <div class="bento-card-links">
-          <p><a href="/timer">타이머 알아보기 →</a></p>
+    <CardSection label="Features" id="features">
+      {#snippet title()}각각 따로 쓰던 도구,<br />이제 하나로.{/snippet}
+      <div class="bento-grid">
+        <FeatureCard
+          title="캘린더"
+          text="월간, 주간 뷰를 자유롭게. 일정 추가는 탭 한 번이면 충분합니다."
+        >
+          {#snippet media()}
+            <div class="bento-card-icon cal">
+              <img src="/landing/svg/icon-calendar.svg" alt="" width="24" height="24" />
+            </div>
+          {/snippet}
+          <figure class="bento-preview">
+            <picture>
+              <source
+                media="(max-width: 640px)"
+                srcset="/landing/previews/calendar-narrow.webp"
+                data-preview="calendar"
+                width="304"
+                height="220"
+              />
+              <img
+                src="/landing/previews/calendar.webp"
+                data-preview="calendar"
+                width="360"
+                height="230"
+                alt="어학 시험과 저녁 약속이 놓인 두 주의 달력"
+                loading="lazy"
+                decoding="async"
+              />
+            </picture>
+            <figcaption>시험과 약속이 한 달력에 있어 겹치는 날을 미리 압니다.</figcaption>
+          </figure>
           <p><a href="/demo">체험하기 →</a></p>
+        </FeatureCard>
+        <FeatureCard title="투두리스트" text="태그로 분류해서 놓치는 일 없이.">
+          {#snippet media()}
+            <div class="bento-card-icon todo">
+              <img src="/landing/svg/icon-todo.svg" alt="" width="24" height="24" />
+            </div>
+          {/snippet}
+          <figure class="bento-preview">
+            <picture>
+              <source
+                media="(max-width: 640px)"
+                srcset="/landing/previews/todo-narrow.webp"
+                data-preview="todo"
+                width="304"
+                height="134"
+              />
+              <img
+                src="/landing/previews/todo.webp"
+                data-preview="todo"
+                width="360"
+                height="134"
+                alt="수험표 출력하기 할 일과 10분째 돌아가는 타이머"
+                loading="lazy"
+                decoding="async"
+              />
+            </picture>
+            <figcaption>얼마나 준비했는지 세지 않아도 압니다.</figcaption>
+          </figure>
+          <p><a href="/demo">체험하기 →</a></p>
+        </FeatureCard>
+        <FeatureCard
+          title="집중 타이머"
+          text="할 일 옆 재생 버튼으로 바로 시작하고, 얼마나 했는지 기록으로 남깁니다. 다른 기기에서도 실시간으로 같이 흐르고, 곧 친구에게도 보여 줄 수 있습니다."
+          wide
+        >
+          {#snippet media()}
+            <div class="bento-card-icon tmr">
+              <img src="/landing/svg/icon-timer.svg" alt="" width="24" height="24" />
+            </div>
+          {/snippet}
+          <figure class="bento-preview">
+            <picture>
+              <source
+                media="(max-width: 640px)"
+                srcset="/landing/previews/timer-narrow.webp"
+                data-preview="timer"
+                width="304"
+                height="440"
+              />
+              <img
+                src="/landing/previews/timer.webp"
+                data-preview="timer"
+                width="360"
+                height="440"
+                alt="어학 시험 할 일로 돌아가는 집중 타이머"
+                loading="lazy"
+                decoding="async"
+              />
+            </picture>
+            <figcaption>할 일에서 바로 시작해, 앱을 오가다 흐름을 놓치지 않습니다.</figcaption>
+          </figure>
+          <div class="bento-card-links">
+            <p><a href="/timer">타이머 알아보기 →</a></p>
+            <p><a href="/demo">체험하기 →</a></p>
+          </div>
+        </FeatureCard>
+      </div>
+    </CardSection>
+
+    <HowItWorks
+      title="3분이면 오늘 하루가 정리됩니다"
+      steps={[
+        { title: '오늘 일정 확인', text: '캘린더를 열면 오늘의 약속이 한눈에 보입니다.' },
+        { title: '할 일 정리', text: '빈 시간에 해야 할 일을 투두리스트에 추가하세요.' },
+        { title: '하나씩 실행', text: '타이머를 켜고 집중하세요. 완료하면 다음 할 일로.' }
+      ]}
+    />
+
+    <section class="meet">
+      <div class="meet-inner meet-split">
+        <div>
+          <p class="bento-label">Meeting</p>
+          <h2 class="bento-title">모임 시간은 링크 하나로 맞추세요</h2>
+          <p class="meet-desc">
+            날짜를 고르고 링크를 보내면 각자 되는 시간을 칠하고, 모두가 되는 시간이 한눈에 보입니다.
+          </p>
+          <a href="/meet" class="btn-primary">모임 만들기</a>
         </div>
+        <figure class="phone-preview">
+          <picture>
+            <source
+              media="(max-width: 640px)"
+              srcset="/landing/previews/meeting-narrow.webp"
+              data-preview="meeting"
+              width="304"
+              height="760"
+            />
+            <img
+              src="/landing/previews/meeting.webp"
+              data-preview="meeting"
+              width="360"
+              height="900"
+              alt="네 사람이 되는 시간을 칠하고, 모두 되는 시간이 추천으로 뜬 모임 화면"
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+          <figcaption>단톡방에서 '언제 돼?'를 몇 번씩 묻지 않습니다.</figcaption>
+        </figure>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section class="how">
-    <div class="how-inner">
-      <p class="bento-label">How it works</p>
-      <h2 class="bento-title">3분이면 오늘 하루가 정리됩니다</h2>
-      <ol class="how-list">
-        <li class="how-item">
-          <div>
-            <h3>오늘 일정 확인</h3>
-            <p>캘린더를 열면 오늘의 약속이 한눈에 보입니다.</p>
-          </div>
-        </li>
-        <li class="how-item">
-          <div>
-            <h3>할 일 정리</h3>
-            <p>빈 시간에 해야 할 일을 투두리스트에 추가하세요.</p>
-          </div>
-        </li>
-        <li class="how-item">
-          <div>
-            <h3>하나씩 실행</h3>
-            <p>타이머를 켜고 집중하세요. 완료하면 다음 할 일로.</p>
-          </div>
-        </li>
-      </ol>
-    </div>
-  </section>
-
-  <section class="meet">
-    <div class="meet-inner meet-split">
-      <div>
-        <p class="bento-label">Meeting</p>
-        <h2 class="bento-title">모임 시간은 링크 하나로 맞추세요</h2>
-        <p class="meet-desc">
-          날짜를 고르고 링크를 보내면 각자 되는 시간을 칠하고, 모두가 되는 시간이 한눈에 보입니다.
-        </p>
-        <a href="/meet" class="btn-primary">모임 만들기</a>
-      </div>
-      <figure class="phone-preview">
-        <picture>
-          <source
-            media="(max-width: 640px)"
-            srcset="/landing/previews/meeting-narrow.webp"
-            data-preview="meeting"
-            width="304"
-            height="760"
-          />
-          <img
-            src="/landing/previews/meeting.webp"
-            data-preview="meeting"
-            width="360"
-            height="900"
-            alt="네 사람이 되는 시간을 칠하고, 모두 되는 시간이 추천으로 뜬 모임 화면"
-            loading="lazy"
-            decoding="async"
-          />
-        </picture>
-        <figcaption>단톡방에서 '언제 돼?'를 몇 번씩 묻지 않습니다.</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section class="cta">
-    <div class="cta-inner">
-      <h2>오늘부터 써보세요</h2>
-      <p>가입은 30초. 복잡한 설정 없이 바로 시작할 수 있습니다.</p>
-      <a
-        href="/#/login"
-        class="btn-primary btn-enter-app disabled"
-        data-ready-text="무료로 시작하기"
-      >
-        모모밋을 가져오는 중...
-      </a>
-    </div>
-  </section>
+    <CtaBand title="오늘부터 써보세요">
+      {#snippet text()}가입은 30초. 복잡한 설정 없이 바로 시작할 수 있습니다.{/snippet}
+      {#snippet action()}
+        <a
+          href="/#/login"
+          class="btn-primary btn-enter-app disabled"
+          data-ready-text="무료로 시작하기"
+        >
+          모모밋을 가져오는 중...
+        </a>
+      {/snippet}
+    </CtaBand>
+  </main>
 
   <SiteFooter />
 

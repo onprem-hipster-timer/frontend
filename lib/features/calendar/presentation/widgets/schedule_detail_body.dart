@@ -1,18 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_detail_info.dart';
+import 'package:momeet/features/calendar/presentation/widgets/schedule_title.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/domain/terms.dart';
 import 'package:momeet/shared/ui/ui.dart';
 
-/// 일정 상세의 본문: 제목, 정보, 타이머 이력([timerSection]), 할 일 변환, 수정·삭제.
+/// 일정 상세의 본문: 제목, 정보, 공유 설정([visibilityTile]), 타이머 이력([timerSection]), 할 일 변환, 수정·삭제.
 /// 일정 상세 화면과 체험하기 흐름이 함께 쓰려고 공개한다.
 ///
 /// 할 일과 이어졌으면(`sourceTodoId`) '연결된 할 일 보기'를, 아니면 '할 일로 변환'을 둔다.
+/// 반복 일정과 그 회차는 할 일로 바꿀 수 없어 '할 일로 변환'을 두지 않는다.
 /// 콜백이 null이면 다른 작업이 진행 중이라 누를 수 없다.
 class ScheduleDetailBody extends StatelessWidget {
   const ScheduleDetailBody({
     super.key,
     required this.schedule,
+    this.visibilityTile,
     required this.timerSection,
     this.converting = false,
     this.deleting = false,
@@ -23,6 +26,9 @@ class ScheduleDetailBody extends StatelessWidget {
   });
 
   final ScheduleRead schedule;
+
+  /// 정보 아래의 공유 설정 줄. null이면 두지 않는다
+  final Widget? visibilityTile;
 
   /// 일정에 연결된 타이머 목록 자리
   final Widget timerSection;
@@ -40,19 +46,27 @@ class ScheduleDetailBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _ScheduleTitle(title: schedule.title),
+        ScheduleTitle(title: schedule.title),
         const SizedBox(height: 24),
         ScheduleDetailInfo(schedule: schedule),
-        const SizedBox(height: 16),
+        if (visibilityTile case final tile?) ...[
+          const SizedBox(height: 8),
+          tile,
+          const SizedBox(height: 8),
+        ] else
+          const SizedBox(height: 16),
         timerSection,
         const SizedBox(height: 16),
-        _TodoConversionButton(
-          linked: schedule.sourceTodoId != null,
-          busy: converting,
-          onOpenLinked: onOpenLinked,
-          onConvert: onConvert,
-        ),
-        const SizedBox(height: 16),
+        if (schedule.sourceTodoId != null ||
+            (schedule.recurrenceRule == null && schedule.parentId == null)) ...[
+          _TodoConversionButton(
+            linked: schedule.sourceTodoId != null,
+            busy: converting,
+            onOpenLinked: onOpenLinked,
+            onConvert: onConvert,
+          ),
+          const SizedBox(height: 16),
+        ],
         _EditDeleteButtons(
           deleting: deleting,
           onEdit: onEdit,
@@ -86,33 +100,6 @@ final _actionButtonStyle = ButtonStyle(
     RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
   ),
 );
-
-/// 일정 제목 줄
-class _ScheduleTitle extends StatelessWidget {
-  const _ScheduleTitle({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Row(
-      children: [
-        Icon(Icons.event, color: theme.colorScheme.primary, size: 28),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            title,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
 
 /// 할 일과 이어졌으면 그 할 일로 가고, 아니면 할 일로 바꾼다
 class _TodoConversionButton extends StatelessWidget {

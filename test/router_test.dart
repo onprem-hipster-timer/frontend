@@ -64,6 +64,18 @@ void main() {
           [AppRoute.scheduleDetail],
         );
       });
+
+      test('반복 일정 회차의 상세 경로는 회차 상세 라우트 하나에만 맞고 보호된 경로다', () {
+        const path = '/schedule/series-1/2026-11-18T05:00:00.000Z';
+        expect(
+          [
+            for (final route in AppRoute.values)
+              if (route.matches(path)) route,
+          ],
+          [AppRoute.scheduleOccurrenceDetail],
+        );
+        expect(AppRoute.isKnownProtectedPath(path), true);
+      });
     });
 
     group('allowsSignedOutPath', () {
