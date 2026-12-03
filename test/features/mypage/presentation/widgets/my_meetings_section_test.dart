@@ -16,7 +16,7 @@ import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 
 import '../../../../helpers/fake_rest_clients.dart';
-import '../../../../helpers/kratos_mocks.dart';
+import '../../../../helpers/auth_harness.dart';
 import '../../../meeting/meeting_fixtures.dart';
 
 /// 2027년 1월 [day]일에 만든 [title] 모임
@@ -34,17 +34,16 @@ MeetingRead made(
 );
 
 void main() {
-  late KratosTestHarness harness;
+  late AuthTestHarness harness;
   late FakeMeetingsClient meetings;
   late GoRouter router;
 
   setUpAll(() async {
-    registerKratosFallbacks();
     await initializeDateFormatting('ko');
   });
 
   setUp(() async {
-    harness = await KratosTestHarness.create();
+    harness = await AuthTestHarness.create();
     meetings = FakeMeetingsClient();
   });
 

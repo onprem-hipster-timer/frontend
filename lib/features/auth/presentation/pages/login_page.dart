@@ -1,353 +1,87 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:momeet/shared/ui/ui.dart';
+// 로그인
+//
+// 앱에는 로그인 폼이 없다. 이 화면은 인증 서버의 로그인 화면(웹 페이지)으로 브라우저를 보낸다.
+// 회원 가입·비밀번호 찾기·게스트 참여도 그 로그인 화면에서 한다.
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:momeet/core/config/legal_links.dart';
-import 'package:momeet/core/exceptions/exceptions.dart';
-import 'package:momeet/core/providers/auth_provider.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:momeet/core/auth/oauth/oauth_session.dart';
 import 'package:momeet/core/providers/browser_provider.dart';
-import 'package:momeet/router.dart';
-import 'package:momeet/features/auth/presentation/widgets/auth_button.dart';
-import 'package:momeet/features/auth/presentation/widgets/auth_heading.dart';
-import 'package:momeet/features/auth/presentation/widgets/auth_switch_prompt.dart';
-import 'package:momeet/features/auth/presentation/widgets/auth_email_field.dart';
-import 'package:momeet/features/auth/presentation/widgets/auth_password_field.dart';
-import 'package:momeet/features/auth/presentation/widgets/google_sign_in_button.dart';
-import 'package:momeet/shared/widgets/error_banner.dart';
+import 'package:momeet/shared/ui/ui.dart';
 
+/// 열리면 바로 로그인을 시작한다. 로그인을 마치면 [redirect]로 돌아온다(없으면 첫 화면).
+///
+/// [guestMeetingId]를 주면 로그인 화면이 그 모임의 게스트로 들어가는 길을 보인다.
+/// [failed]는 앞선 로그인이 실패한 까닭이다. 그때는 바로 시작하지 않고 까닭과 다시 시도를 보인다.
 class LoginPage extends ConsumerStatefulWidget {
-  const LoginPage({
-    super.key,
-    this.initialEmail,
-    this.googleCode,
-    this.accountLinkFlowId,
-  });
+  const LoginPage({super.key, this.redirect, this.guestMeetingId, this.failed});
 
-  /// 회원가입 폼에서 전환해 올 때 이어받는 이메일.
-  ///
-  /// URL이 아닌 라우터 `extra`(인메모리)로 전달돼 재입력 부담을 줄입니다.
-  /// 비밀번호는 보안상 이어받지 않습니다.
-  final String? initialEmail;
-
-  /// Google 로그인을 마치고 돌아올 때 Kratos가 붙여 주는 `code`.
-  ///
-  /// 있으면 이 화면이 로그인을 마친다. 로그인 뒤 이동은 다른 로그인과 같이 라우터가
-  /// `redirect`를 검사해 정한다.
-  final String? googleCode;
-
-  /// Google 이메일로 이미 가입된 계정이 있을 때 Kratos가 넘기는 로그인 플로우 ID.
-  ///
-  /// 있으면 그 계정 이메일을 고정하고 비밀번호를 받아, 로그인하면서 Google을 계정에 연결한다.
-  final String? accountLinkFlowId;
+  final String? redirect;
+  final String? guestMeetingId;
+  final OAuthSignInFailure? failed;
 
   @override
   ConsumerState<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends ConsumerState<LoginPage> {
-  final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  bool _isLoading = false;
-  String? _errorMessage;
-
-  /// Google을 연결할 기존 계정 이메일. 있으면 계정 연결 화면이다.
-  String? _linkEmail;
+  late _Problem? _problem = switch (widget.failed) {
+    null => null,
+    OAuthSignInFailure.declined => _Problem.declined,
+    OAuthSignInFailure.restart => _Problem.restart,
+    OAuthSignInFailure.temporary => _Problem.temporary,
+  };
 
   @override
   void initState() {
     super.initState();
-    _emailController.text = widget.initialEmail ?? '';
-    _emailController.addListener(_clearError);
-    _passwordController.addListener(_clearError);
-    final googleCode = widget.googleCode;
-    if (googleCode != null) {
-      _isLoading = true;
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _completeGoogleSignIn(googleCode),
-      );
-    }
-    final linkFlowId = widget.accountLinkFlowId;
-    if (googleCode == null && linkFlowId != null) {
-      _isLoading = true;
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _loadAccountLink(linkFlowId),
-      );
+    if (!ref.read(isWebProvider)) {
+      _problem = _Problem.unsupported;
+    } else if (_problem == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _start());
     }
   }
 
-  /// 이 브라우저에서 시작한 Google 로그인이 아니면 남이 보낸 링크일 수 있으므로 보안 경고로 보낸다.
-  bool _blockUnstartedGoogleSignIn() {
-    if (ref.read(authProvider.notifier).hasPendingGoogleSignIn) return false;
-    context.goNamed(
-      AppRoute.securityWarning.name,
-      queryParameters: {'blocked': GoRouterState.of(context).uri.toString()},
-    );
-    return true;
-  }
-
-  /// Google에서 돌아온 code로 로그인을 마친다.
-  Future<void> _completeGoogleSignIn(String code) async {
-    final auth = ref.read(authProvider.notifier);
-    if (_blockUnstartedGoogleSignIn()) return;
+  Future<void> _start() async {
+    if (_problem != null) setState(() => _problem = null);
+    final guestMeetingId = widget.guestMeetingId;
     try {
-      await auth.completeGoogleSignIn(code);
-    } catch (e) {
-      if (mounted) setState(() => _errorMessage = e.toString());
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  /// Kratos가 기존 계정 연결을 요청한 플로우를 읽어 연결할 계정 이메일을 보여 준다.
-  Future<void> _loadAccountLink(String flowId) async {
-    if (_blockUnstartedGoogleSignIn()) return;
-    try {
-      final email = await ref
-          .read(authProvider.notifier)
-          .googleAccountLinkEmail(flowId);
-      if (!mounted) return;
-      setState(() {
-        if (email == null) {
-          _errorMessage = '연결 요청이 만료되었거나 올바르지 않습니다. Google로 다시 로그인해주세요.';
-        } else {
-          _linkEmail = email;
-        }
-      });
-    } catch (e) {
-      if (mounted) setState(() => _errorMessage = e.toString());
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  void _clearError() {
-    if (_errorMessage != null) {
-      setState(() => _errorMessage = null);
-    }
-  }
-
-  @override
-  void dispose() {
-    _emailController.removeListener(_clearError);
-    _passwordController.removeListener(_clearError);
-    _emailController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _handleLogin() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    try {
-      final linkEmail = _linkEmail;
-      if (linkEmail != null) {
-        await ref
-            .read(authProvider.notifier)
-            .completeGoogleAccountLink(
-              flowId: widget.accountLinkFlowId!,
-              email: linkEmail,
-              password: _passwordController.text,
-            );
-      } else {
-        await ref
-            .read(authProvider.notifier)
-            .signInWithEmail(
-              email: _emailController.text.trim(),
-              password: _passwordController.text,
-            );
-      }
-    } on EmailNotVerifiedException catch (e) {
-      // 서버가 새 인증 플로우를 만들어 코드를 다시 보냈다. 그 플로우로 인증 화면을 연다
-      if (mounted) {
-        context.goNamed(
-          AppRoute.verification.name,
-          queryParameters: {
-            if (e.verificationFlowId != null) 'flow': e.verificationFlowId!,
-          },
-          extra: _linkEmail ?? _emailController.text.trim(),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _errorMessage = e.toString());
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      await ref
+          .read(oauthSessionProvider)
+          .beginSignIn(
+            returnTo: widget.redirect ?? '/',
+            extraParameters: {'guest_meeting': ?guestMeetingId},
+          );
+    } on OAuthSignInStartFailed {
+      if (mounted) setState(() => _problem = _Problem.notStarted);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final problem = _problem;
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const AuthHeading(
-                title: 'momeet',
-                subtitle: '일상을 계획하고 기록하세요',
-                brand: true,
-              ),
-              const SizedBox(height: 48),
-
-              Form(
-                key: _formKey,
-                child: _LoginFields(
-                  linkEmail: _linkEmail,
-                  email: _emailController,
-                  password: _passwordController,
-                  onSubmit: _handleLogin,
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              const _ForgotPasswordLink(),
-              const SizedBox(height: 8),
-
-              ErrorBanner(message: _errorMessage, onDismiss: _clearError),
-
-              AuthButton(
-                text: _linkEmail == null ? '로그인' : '로그인하고 Google 연결',
-                onPressed: _handleLogin,
-                isLoading: _isLoading,
-              ),
-
-              if (_linkEmail == null)
-                GoogleSignInButton(
-                  onError: (message) => setState(() => _errorMessage = message),
-                ),
-
-              const SizedBox(height: 24),
-              _LoginFooter(email: _emailController),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 비밀번호 재설정으로 가는 오른쪽 정렬 링크
-class _ForgotPasswordLink extends StatelessWidget {
-  const _ForgotPasswordLink();
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerRight,
-      child: TextButton(
-        onPressed: () => context.push(AppRoute.forgotPassword.path),
-        child: const Text('비밀번호를 잊으셨나요?'),
-      ),
-    );
-  }
-}
-
-/// 로그인 아래의 회원가입 줄과, 그 아래 가입 전에도 읽을 수 있는 개인정보 보호 조치 안내 링크(새 탭).
-/// 링크는 로그인·회원가입보다 눈에 덜 띄게 둔다
-class _LoginFooter extends ConsumerWidget {
-  const _LoginFooter({required this.email});
-
-  /// 회원가입으로 넘길 이메일
-  final TextEditingController email;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Column(
-      children: [
-        AuthSwitchPrompt(
-          question: '계정이 없으신가요?',
-          actionLabel: '회원가입',
-          onPressed: () =>
-              context.push(AppRoute.signup.path, extra: email.text.trim()),
-        ),
-        const SizedBox(height: 8),
-        AppTextLink(
-          label: '내 정보는 어떻게 지키나요?',
-          onPressed: () => ref.read(openLinkProvider)(LegalLinks.trust),
-        ),
-      ],
-    );
-  }
-}
-
-/// 이메일·비밀번호 칸. Google 계정 연결 중이면 이메일 칸 대신 연결 안내를 둔다
-class _LoginFields extends StatelessWidget {
-  const _LoginFields({
-    required this.linkEmail,
-    required this.email,
-    required this.password,
-    required this.onSubmit,
-  });
-
-  final String? linkEmail;
-  final TextEditingController email;
-  final TextEditingController password;
-  final VoidCallback onSubmit;
-
-  @override
-  Widget build(BuildContext context) {
-    final linkEmail = this.linkEmail;
-    return Column(
-      children: [
-        if (linkEmail != null)
-          _AccountLinkNotice(email: linkEmail)
-        else
-          AuthEmailField(controller: email),
-        const SizedBox(height: 16),
-        AuthPasswordField(
-          controller: password,
-          label: '비밀번호',
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => onSubmit(),
-          validator: (value) =>
-              (value == null || value.isEmpty) ? '비밀번호를 입력해주세요' : null,
-        ),
-      ],
-    );
-  }
-}
-
-/// 기존 계정 연결 안내: 어느 계정에 Google을 연결하는지 보여 준다 (이메일은 바꿀 수 없다)
-class _AccountLinkNotice extends StatelessWidget {
-  const _AccountLinkNotice({required this.email});
-
-  final String email;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colorScheme.primaryContainer.withAlpha(77),
-        borderRadius: AppRadius.lgAll,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.link_rounded, color: colorScheme.primary),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              '$email(으)로 이미 가입된 계정이 있습니다.\n'
-              '이 계정의 비밀번호로 로그인하면 Google 계정이 연결되고, 다음부터 Google로 로그인할 수 있습니다.',
+      body: problem == null
+          ? const AppLoading()
+          : AppErrorState(
+              title: problem.title,
+              error: problem.detail,
+              onRetry: problem == _Problem.unsupported ? null : _start,
             ),
-          ),
-        ],
-      ),
     );
   }
+}
+
+/// 로그인 화면으로 가지 못했거나 로그인하지 못한 까닭
+enum _Problem {
+  notStarted('로그인을 시작하지 못했습니다', '잠시 후 다시 시도해주세요'),
+  declined('로그인하지 못했습니다', '로그인이 거절되었습니다'),
+  restart('로그인하지 못했습니다', '처음부터 다시 시도해주세요'),
+  temporary('로그인하지 못했습니다', '잠시 후 다시 시도해주세요'),
+  unsupported('이 기기에서는 아직 로그인할 수 없습니다', '웹 브라우저에서 로그인해주세요');
+
+  const _Problem(this.title, this.detail);
+
+  final String title;
+  final String detail;
 }

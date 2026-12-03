@@ -9,18 +9,9 @@ import 'package:momeet_lints/src/paths.dart';
 const _authProviderFile = 'auth_provider.dart';
 
 const _actionMethodNames = {
-  'signInWithEmail',
-  'signUpWithEmail',
-  'sendVerificationCode',
-  'verifyEmail',
+  'freshAccessToken',
+  'refreshAccessToken',
   'signOut',
-  'sendRecoveryCode',
-  'verifyRecoveryCode',
-  'completeRecovery',
-  'startGoogleSignIn',
-  'completeGoogleSignIn',
-  'googleAccountLinkEmail',
-  'completeGoogleAccountLink',
 };
 
 // ============================================================
@@ -64,55 +55,6 @@ class _LoadingVisitor extends SimpleAstVisitor<void> {
       final loadingChecker = _LoadingUsageChecker();
       body.block.accept(loadingChecker);
       loadingChecker.violations.forEach(rule.reportAtNode);
-    }
-  }
-}
-
-// ============================================================
-// 예외 처리 블록에서 AuthErrorType.classify 강제
-// ============================================================
-
-/// AuthNotifier 액션 메서드의 모든 예외 처리 블록(catch / on-only)에서
-/// AuthErrorType.classify를 사용하도록 강제합니다.
-class AuthCatchRequireClassify extends AnalysisRule {
-  AuthCatchRequireClassify()
-    : super(name: code.lowerCaseName, description: code.problemMessage);
-
-  static const code = LintCode(
-    'auth_catch_require_classify',
-    '예외 처리 블록에서 AuthErrorType.classify를 사용해야 합니다. '
-        '직접 에러 메시지를 파싱하는 것은 금지됩니다.',
-    severity: DiagnosticSeverity.WARNING,
-  );
-
-  @override
-  DiagnosticCode get diagnosticCode => code;
-
-  @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
-    registry.addClassDeclaration(this, _ClassifyVisitor(this, context));
-  }
-}
-
-class _ClassifyVisitor extends SimpleAstVisitor<void> {
-  _ClassifyVisitor(this.rule, this.context);
-
-  final AnalysisRule rule;
-  final RuleContext context;
-
-  @override
-  void visitClassDeclaration(ClassDeclaration node) {
-    for (final body in _actionBodies(node, context)) {
-      final catchFinder = _CatchBlockFinder();
-      body.block.accept(catchFinder);
-      for (final catchClause in catchFinder.catchClauses) {
-        final classifyChecker = _ClassifyUsageChecker();
-        catchClause.accept(classifyChecker);
-        if (!classifyChecker.hasClassify) rule.reportAtNode(catchClause);
-      }
     }
   }
 }
@@ -166,32 +108,5 @@ class _LoadingUsageChecker extends RecursiveAstVisitor<void> {
       violations.add(node);
     }
     super.visitPrefixedIdentifier(node);
-  }
-}
-
-/// try-catch 문의 모든 catch 절을 수집하는 방문자
-class _CatchBlockFinder extends RecursiveAstVisitor<void> {
-  final List<CatchClause> catchClauses = [];
-
-  @override
-  void visitTryStatement(TryStatement node) {
-    catchClauses.addAll(node.catchClauses);
-    super.visitTryStatement(node);
-  }
-}
-
-/// catch 블록 내 AuthErrorType.classify 호출 여부를 확인하는 방문자
-class _ClassifyUsageChecker extends RecursiveAstVisitor<void> {
-  bool hasClassify = false;
-
-  @override
-  void visitMethodInvocation(MethodInvocation node) {
-    if (node.methodName.name == 'classify') {
-      final target = node.target;
-      if (target is SimpleIdentifier && target.name == 'AuthErrorType') {
-        hasClassify = true;
-      }
-    }
-    super.visitMethodInvocation(node);
   }
 }

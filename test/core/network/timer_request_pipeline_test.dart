@@ -10,7 +10,7 @@ import 'package:momeet/core/network/timer_request.dart';
 import 'package:momeet/core/network/timezone_interceptor.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 
-import '../../helpers/kratos_mocks.dart';
+import '../../helpers/auth_harness.dart';
 
 /// 첫 응답은 401, 그 뒤는 200과 한 시간 앞선 `Date` 헤더
 class _FakeBackend implements HttpClientAdapter {
@@ -42,10 +42,8 @@ class _FakeBackend implements HttpClientAdapter {
 }
 
 void main() {
-  setUpAll(registerKratosFallbacks);
-
   test('401 재시도를 거쳐도 타이머 요청 표시가 유지된다', () async {
-    final harness = await KratosTestHarness.create();
+    final harness = await AuthTestHarness.create();
     final clock = ServerClock();
     final backend = _FakeBackend();
     final dioProvider = Provider<Dio>((ref) {
@@ -60,7 +58,7 @@ void main() {
     addTearDown(container.dispose);
     container.read(authProvider);
     await pumpEventQueue();
-    harness.accessToken = testJwt();
+    harness.server.nextAccessToken = testJwt();
 
     final response = await container
         .read(dioProvider)

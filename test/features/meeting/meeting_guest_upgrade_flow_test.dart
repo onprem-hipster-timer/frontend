@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:momeet/core/analytics/analytics_consent.dart';
 import 'package:momeet/core/providers/account_scope.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
@@ -17,15 +16,14 @@ import 'package:momeet/core/providers/timezone_provider.dart';
 import 'package:momeet/features/auth/presentation/pages/login_page.dart';
 import 'package:momeet/features/timer/presentation/providers/timer_providers.dart';
 import 'package:momeet/router.dart';
-import 'package:momeet/shared/api/kratos/kratos_client.dart';
-import 'package:momeet/shared/api/kratos/kratos_models.dart';
+import 'package:momeet/core/auth/oauth/oauth_token_store.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 import 'package:timezone/data/latest.dart' as tz;
 
 import '../../helpers/fake_rest_clients.dart';
 import '../../helpers/fake_turnstile.dart';
-import '../../helpers/kratos_mocks.dart';
+import '../../helpers/auth_harness.dart';
 import 'guest_fixtures.dart';
 import 'meeting_fixtures.dart';
 
@@ -76,23 +74,17 @@ class _ServerMeetings extends FakeMeetingsClient {
 }
 
 void main() {
-  late KratosTestHarness harness;
+  late AuthTestHarness harness;
   late _ServerMeetings meetings;
-  const memberToken = 'ory_st_member';
-  const keptKey = '${keptGuestSessionKeyPrefix}meeting-1';
 
   setUpAll(() async {
-    registerKratosFallbacks();
     tz.initializeTimeZones();
     await initializeDateFormatting('ko');
   });
 
   setUp(() async {
-    harness = await KratosTestHarness.create();
-    harness
-      ..stubGuestSession()
-      ..stubCreateFlow(KratosFlowType.login, 'flow-login');
-    when(() => harness.kratos.logout(any())).thenAnswer((_) async {});
+    harness = await AuthTestHarness.create();
+    await harness.stubGuestSession();
     await harness.prefs.setString(guestMeetingKey, 'guest-uid meeting-1');
     meetings =
         _ServerMeetings(meeting: makeMeeting().copyWith(allowGuests: true))
@@ -111,6 +103,14 @@ void main() {
             ),
           ];
   });
+
+  /// 모임에 따로 둔 게스트 토큰의 리프레시 토큰
+  Future<String?> keptRefreshToken(WidgetTester tester) async =>
+      (await tester.runAsync(
+        () => const KeptGuestSessionStore(
+          FlutterSecureStorage(),
+        ).read('meeting-1'),
+      ))?.refreshToken;
 
   Future<void> pumpAWhile(WidgetTester tester) async {
     for (var i = 0; i < 20; i++) {
@@ -174,64 +174,48 @@ void main() {
     await pumpAWhile(tester);
   }
 
-  testWidgets(
-    '게스트가 로그인하고 옮기기를 고르면 로그인 화면이 열리고, 회원으로 로그인해 모임으로 돌아오면 게스트 시간을 한 번 옮겨 '
-    '참여자는 회원 하나다',
-    (tester) async {
-      final semantics = tester.ensureSemantics();
-      await pumpApp(tester);
-      expect(find.text('게스트 민수로 진행 중입니다'), findsOneWidget);
+  testWidgets('게스트가 로그인하고 옮기기를 고르면 게스트 토큰을 따로 두고 로그인으로 가며, 회원으로 로그인해 모임으로 돌아오면 '
+      '게스트 시간을 한 번 옮겨 참여자는 회원 하나다', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpApp(tester);
+    final guestAccess = harness.accessToken;
+    expect(find.text('게스트 민수로 진행 중입니다'), findsOneWidget);
 
-      await tester.tap(find.text('안전한 정규 유저로 바꾸기'));
-      await pumpAWhile(tester);
-      await tester.tap(find.text('로그인하고 옮기기'));
-      await pumpAWhile(tester);
+    await tester.tap(find.text('안전한 정규 유저로 바꾸기'));
+    await pumpAWhile(tester);
+    await tester.tap(find.text('로그인하고 옮기기'));
+    await pumpAWhile(tester);
 
-      expect(find.byType(LoginPage), findsOneWidget);
-      expect(
-        location(tester),
-        '${AppRoute.login.path}?redirect=${Uri.encodeComponent('/meetings/meeting-1')}',
-      );
-      expect(
-        await const FlutterSecureStorage().read(key: keptKey),
-        KratosTestHarness.sessionToken,
-      );
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(
+      location(tester),
+      '${AppRoute.login.path}?redirect=${Uri.encodeComponent('/meetings/meeting-1')}',
+    );
+    expect(await keptRefreshToken(tester), 'rt-guest');
+    expect(await tester.runAsync(harness.storedTokens), isNull);
 
-      // 회원으로 로그인한다. 따로 둔 게스트 세션은 그대로 게스트 세션이다
-      when(() => harness.kratos.whoami(memberToken)).thenAnswer(
-        (_) async => KratosSession(user: testUser, accessToken: testJwt()),
-      );
-      harness.stubSubmit(
-        KratosFlowType.login,
-        const KratosSubmitResult(sessionToken: memberToken),
-      );
-      meetings
-        ..guestName = null
-        ..userId = testUser.id;
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(Router<Object>)),
-      );
-      await tester.runAsync(
-        () => container
-            .read(authProvider.notifier)
-            .signInWithEmail(email: 'user@example.com', password: 'pw'),
-      );
-      await pumpAWhile(tester);
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-      await pumpAWhile(tester);
+    // 회원으로 로그인하고 로그인 콜백이 모임으로 돌려보내 앱이 새로 뜬다. 따로 둔 게스트 토큰은 그대로다
+    await tester.runAsync(
+      () => OAuthTokenStore(
+        const FlutterSecureStorage(),
+      ).save(testTokens(testJwt(), 'rt-member')),
+    );
+    await tester.runAsync(harness.restart);
+    meetings
+      ..guestName = null
+      ..userId = testUser.id;
+    await tester.pumpWidget(const SizedBox());
+    await pumpApp(tester);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await pumpAWhile(tester);
 
-      expect(location(tester), '/meetings/meeting-1');
-      expect(meetings.tokens, [
-        harness.accessToken,
-      ], reason: '따로 둔 게스트 세션의 JWT로 한 번');
-      expect(find.text('게스트로 넣은 시간을 계정으로 옮겼어요'), findsOneWidget);
-      expect(find.bySemanticsLabel('지현, 나'), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp('^민수')), findsNothing);
-      expect(await const FlutterSecureStorage().read(key: keptKey), isNull);
-      verify(
-        () => harness.kratos.logout(KratosTestHarness.sessionToken),
-      ).called(1);
-      semantics.dispose();
-    },
-  );
+    expect(location(tester), '/meetings/meeting-1');
+    expect(meetings.tokens, [guestAccess], reason: '따로 둔 게스트 토큰으로 한 번');
+    expect(find.text('게스트로 넣은 시간을 계정으로 옮겼어요'), findsOneWidget);
+    expect(find.bySemanticsLabel('지현, 나'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^민수')), findsNothing);
+    expect(await keptRefreshToken(tester), isNull);
+    expect(harness.server.revoked, ['rt-guest']);
+    semantics.dispose();
+  });
 }

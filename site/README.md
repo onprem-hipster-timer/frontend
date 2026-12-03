@@ -11,13 +11,14 @@
 | `/meet`                        | `src/routes/(landing)/meet/+page.svelte`  | 모임 소개                       |
 | `/timer`                       | `src/routes/(landing)/timer/+page.svelte` | 집중 타이머 안내                |
 | `/privacy`, `/terms`, `/trust` | `src/routes/[doc]/+page.svelte`           | Gist의 마크다운을 불러와 그린다 |
+| `/account/…`                   | `src/routes/account/`                     | 계정 화면(아래 표)              |
 
 - `(landing)`의 페이지는 SvelteKit 클라이언트를 싣지 않는다(`csr = false`). 앱이 같은 페이지에서 주소와 방문 기록을 다루기 때문이다.
 - 이 페이지들의 동작은 `static/landing/*.js`가 맡는다. 앱도 이 스크립트가 둔 `window.__momeet`, `window.__momeetAnalytics`를 쓴다.
 - `static/`의 파일은 같은 경로로 그대로 내보낸다. prettier·eslint·oxlint는 `static/`을 검사하지 않는다.
 - 약관·방침·보호 조치 안내의 Gist 번호는 `src/lib/legal/documents.ts`에 있다.
 - 스타일은 `src/lib/landing/style.css`, `src/lib/landing/meet.css`, `src/lib/legal/legal.css`다. `/meet`, `/timer`의 `body`에는 `src/hooks.server.ts`가 `meet-page` 클래스를 붙인다.
-- Tailwind(`src/routes/layout.css`)는 Storybook과 shadcn 컴포넌트에만 쓰고 페이지에는 싣지 않는다.
+- Tailwind(`src/routes/layout.css`)는 Storybook, shadcn 컴포넌트, 계정 화면에만 쓴다. 랜딩·약관 페이지에는 싣지 않는다.
 - 랜딩·모임 소개의 미리보기 그림(`/landing/previews/`)은 배포 때 찍는다(`../docs/deployment.md`).
 
 ## 페이지 섹션
@@ -40,12 +41,94 @@
 - 카드와 단계는 랜딩(`#landing`)에서만 스크롤하면 하나씩 나타난다(`static/landing/script.js`). 다른 페이지에서는 처음부터 보인다.
 - 페이지의 h1·구조화 데이터·주 동작·섹션 순서는 `src/routes/(landing)/pages.test.ts`가 확인한다.
 
+## 계정 화면
+
+auth(Kratos, Hydra)가 로그인 중에 브라우저를 보내는 화면이다. 요구 사항은 auth 저장소의 `docs/integrate/screens/`에 있다. 화면은 쿠키로 auth와만 주고받고 토큰을 다루지 않는다.
+
+| 주소                    | auth 설정                    | 화면            |
+| ----------------------- | ---------------------------- | --------------- |
+| `/account/login`        | `KRATOS_LOGIN_UI_URL`        | 로그인          |
+| `/account/registration` | `KRATOS_REGISTRATION_UI_URL` | 회원가입        |
+| `/account/verification` | `KRATOS_VERIFICATION_UI_URL` | 이메일 인증     |
+| `/account/recovery`     | `KRATOS_RECOVERY_UI_URL`     | 비밀번호 재설정 |
+| `/account/settings`     | `KRATOS_SETTINGS_UI_URL`     | 비밀번호 변경   |
+| `/account/consent`      | `CONSENT_UI_URL`             | 클라이언트 승인 |
+| `/account/error`        | `KRATOS_ERROR_UI_URL`        | 인증 오류       |
+
+- 화면은 `src/lib/components/*Screen.svelte`, auth 요청과 응답 처리는 `src/lib/account/`에 있다.
+- `/account/login`을 `login_challenge`와 `flow` 없이 열면 앱의 `/#/login`으로 주소를 바꾼다. 로그인은 앱이 시작한다.
+- 로그인·게스트 로그인 제출과 클라이언트 승인을 마치고 auth가 준 주소로 갈 때는 `location.replace`를 쓴다. 쓴 화면은 방문 기록에 남지 않는다. Google로 가거나 계정 화면 사이를 오갈 때는 `location.assign`을 쓴다.
+- auth의 `CORS_ALLOWED_ORIGINS`에 이 사이트의 출처를 넣는다.
+- 계정 화면의 `Content-Security-Policy`는 배포한 사이트가 응답 헤더로 붙인다(`../vercel.json`의 `/account/(.*)` 규칙). 요청은 `AUTH_PUBLIC_URL`과 `API_BASE_URL`로만 보내고, 스크립트·스타일·글꼴·그림은 이 사이트에서만 받으며(Turnstile 위젯의 스크립트와 프레임만 `https://challenges.cloudflare.com`), 다른 사이트의 프레임 안에 표시되지 않는다. 인라인 스크립트는 허용하지 않고, 인라인 `style` 속성은 해시로 지정한 것만 허용한다. 다른 페이지에는 붙이지 않는다.
+- 그래서 `pnpm build`는 계정 화면에서 SvelteKit이 넣는 시작 스크립트를 `build/account/<화면>.start.js`로 옮긴다(`tools/account-start.ts`). 개발 서버(`pnpm dev`)와 로컬에서는 이 헤더가 없고 시작 스크립트도 페이지 안에 있다.
+- 계정 화면에는 `<meta name="robots" content="noindex" />`가 들어간다(`src/routes/account/+layout.svelte`).
+- `pnpm build`는 빌드 뒤 `tools/build-output.test.ts`로 위 내용과 `vercel.json`의 헤더 규칙을 확인한다. 헤더의 `connect-src`는 빌드할 때의 `AUTH_PUBLIC_URL`, `API_BASE_URL`과 같아야 하고, 인라인 `style` 속성의 해시는 계정 화면에 있는 것과 맞아야 한다. SvelteKit을 올린 뒤 이 확인이 실패하면 시작 스크립트나 `style` 속성이 바뀐 것이다.
+
+메일의 인증·복구 링크에는 `flow`만 실릴 수 있다. 같은 탭에서 앱의 OAuth 요청이 진행 중이면 저장한 `login_challenge`를 10분 안에서 복원한다. 이어 갈 요청이 없으면 로그인 링크는 `/#/login`에서 앱의 PKCE 로그인을 새로 시작한다. 인가 요청 없이 auth 로그인만 끝난 화면에는 “모두모두 모여라!”와 “모모밋 이용하러 가기 →” 버튼을 두어 앱 로그인을 이어 갈 수 있게 한다. 앱으로 가는 링크는 `data-sveltekit-reload`로 문서를 다시 불러와 Flutter의 시작 스크립트를 실행한다.
+
+### Google 로그인
+
+auth의 Kratos가 Google을 켜면 로그인 플로우에 Google 버튼(`oidc` 묶음의 `provider`가 `google`)이 생기고, 로그인·회원가입 화면이 'Google 계정으로 계속하기'를 보인다. 플로우를 받는 동안은 같은 자리에 막힌 버튼을 둔다. 버튼은 기존 앱의 모양과 문구를 유지하며, 저장소의 로고(`../assets/google_g_logo.webp`)와 글꼴(`../assets/fonts/GoogleSans-Medium.ttf`)을 쓴다.
+
+- 누르면 `login_challenge`로 만든 로그인 플로우에 `{"method":"oidc","provider":"google"}`를 내고, Kratos가 422로 준 Google 주소로 간다. 회원가입 화면도 로그인 플로우로 시작한다(처음 쓰는 Google 계정이면 Kratos가 가입으로 잇는다). 가입 플로우는 `login_challenge` 없이 만든다.
+- Google에서 돌아오면 Kratos가 인가 요청을 이어 간다. Google의 이메일로 이미 가입한 계정이 있으면 Kratos가 로그인 화면에 `flow`만 붙여 보내고(메시지 1010016), 화면은 그 계정의 비밀번호를 받아 로그인하면서 Google을 연결한다.
+
+### 게스트 참여
+
+앱이 게스트를 받는 모임에서 로그인을 시작하면 인가 요청 주소에 `guest_meeting=<모임 id>`를 붙인다. 로그인 화면은 로그인 플로우의 `oauth2_login_request.request_url`에서 이 값을 읽고, 값이 하나뿐인 UUID이고 `TURNSTILE_SITE_KEY`가 있을 때만 '게스트로 참여'를 둔다. 화면 주소의 값은 쓰지 않는다.
+
+- 순서는 앱과 같다. 닉네임 칸을 벗어나면 `POST {API_BASE_URL}/v1/guests/lookup`으로 찾고, 들어갈 때 처음 쓰는 닉네임이면 `POST {API_BASE_URL}/v1/guests`로 만든 뒤 받은 handle과 비밀번호로 회원과 같은 로그인 플로우에 낸다.
+- 세 요청에는 Cloudflare Turnstile 위젯의 새 토큰을 하나씩 `X-Turnstile-Token` 헤더로 싣는다(`src/lib/account/turnstile.svelte.ts`의 `send`). 회원 로그인 제출에는 싣지 않는다. 위젯 설정은 앱(`../lib/core/turnstile/turnstile_web.dart`)과 같다.
+- 약관 동의는 받지 않는다. 앱이 로그인한 뒤 `GET /v1/guests/me/consent`로 받는다.
+- backend의 `CORS_ALLOWED_ORIGINS`에도 이 사이트의 출처를 넣는다.
+
+### 설정
+
+| 환경 변수            | 내용                                                                   | 기본값                                                    |
+| -------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------- |
+| `AUTH_PUBLIC_URL`    | auth의 외부 주소(auth의 `AUTH_PUBLIC_URL`과 같은 값). 끝에 `/`가 없다  | `https://auth.momeet.date`                                |
+| `API_BASE_URL`       | backend 주소(앱의 `API_BASE_URL`과 같은 값). 끝에 `/`가 없다           | `https://api.momeet.date`                                 |
+| `TURNSTILE_SITE_KEY` | Turnstile 사이트 키(앱과 같은 값). 빈 값이면 게스트 참여를 두지 않는다 | `1x00000000000000000000AA`(Cloudflare 테스트 키, 늘 통과) |
+
+빌드할 때 읽어 페이지에 넣는다(`src/env.ts`). 두 주소의 기본값은 운영 주소이고 `../vercel.json`의 헤더에도 같은 주소가 있다. 다른 주소로 배포하면 배포 워크플로가 같은 이름의 저장소 변수로 둘 다 바꾼다(`../docs/deployment.md`).
+
+### 로컬 auth와 함께 실행
+
+auth 저장소의 시험 구성(`examples/screens/try`)을 이 사이트의 개발 서버(`http://localhost:5173`)에 연결한다.
+
+1. auth 저장소의 `examples/screens/try/try.env`에서 화면 주소와 출처를 바꾼다.
+
+   ```
+   KRATOS_LOGIN_UI_URL=http://localhost:5173/account/login
+   KRATOS_REGISTRATION_UI_URL=http://localhost:5173/account/registration
+   KRATOS_VERIFICATION_UI_URL=http://localhost:5173/account/verification
+   KRATOS_RECOVERY_UI_URL=http://localhost:5173/account/recovery
+   KRATOS_SETTINGS_UI_URL=http://localhost:5173/account/settings
+   KRATOS_ERROR_UI_URL=http://localhost:5173/account/error
+   CONSENT_UI_URL=http://localhost:5173/account/consent
+   CORS_ALLOWED_ORIGINS=http://localhost:5173
+   ```
+
+2. auth 저장소에서 시험 구성을 띄운다.
+
+   ```bash
+   docker compose -f examples/screens/try/compose.yaml up -d --wait
+   ```
+
+3. 이 디렉터리에서 시험 구성의 auth 주소로 개발 서버를 띄운다. 주소는 `localhost`로 연다(auth와 같은 사이트여야 쿠키가 오간다).
+
+   ```bash
+   AUTH_PUBLIC_URL=http://localhost:8080 API_BASE_URL=http://localhost:2614 pnpm dev --host localhost --port 5173 --strictPort
+   ```
+
+4. 받은 메일(인증 코드, 복구 코드)은 `http://localhost:8025`에서 본다. 클라이언트를 등록하고 인가 요청을 시작하는 순서는 auth 저장소의 `docs/start/screens.md`에 있다.
+
 ## 명령
 
 ```bash
 pnpm install
 pnpm dev            # 개발 서버
-pnpm build          # build/ 에 정적 파일 생성
+pnpm build          # build/ 에 정적 파일 생성 + 계정 화면 시작 스크립트 분리 + 빌드 결과 확인
 pnpm format         # prettier 적용
 pnpm lint           # prettier 검사 + eslint + oxlint(anti-slop) + 스토리 검사
 pnpm check          # 타입 검사
@@ -68,6 +151,8 @@ pnpm exec playwright install chromium
 ```bash
 tool/build_web.sh --release
 ```
+
+`pnpm dev`는 `../build/web/landing/previews/`에 생성된 미리보기 그림을 `/landing/previews/`로 제공한다. 그림은 개발 서버가 요청마다 읽으므로 다시 찍은 뒤 페이지를 새로고침하면 반영된다. 아직 그림을 만들지 않았다면 위의 합친 빌드 뒤 저장소 맨 위에서 `node tool/landing_previews/capture.mjs build/web`을 실행한다(필요한 도구와 의존성은 `../docs/deployment.md`). 그림이 없으면 그 그림 영역은 숨겨진다.
 
 ## 컴포넌트와 스토리
 

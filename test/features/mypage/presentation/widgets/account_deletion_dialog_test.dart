@@ -3,29 +3,25 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/core/providers/my_profile_provider.dart';
 import 'package:momeet/features/mypage/presentation/widgets/account_deletion_dialog.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 
 import '../../../../helpers/fake_rest_clients.dart';
-import '../../../../helpers/kratos_mocks.dart';
+import '../../../../helpers/auth_harness.dart';
 import '../../../../helpers/pump_app.dart';
 
 const _acknowledge = '위 내용을 확인했습니다';
 const _submit = '탈퇴 신청';
 
 void main() {
-  late KratosTestHarness harness;
+  late AuthTestHarness harness;
   late FakeUsersClient users;
 
-  setUpAll(registerKratosFallbacks);
-
   setUp(() async {
-    harness = await KratosTestHarness.create();
+    harness = await AuthTestHarness.create();
     users = FakeUsersClient(consentRequired: false);
-    when(() => harness.kratos.logout(any())).thenAnswer((_) async {});
   });
 
   /// 다이얼로그를 열고 컨테이너를 돌려준다.
@@ -112,7 +108,11 @@ void main() {
       await tapText(tester, _submit);
 
       expect(users.deletionRequests, 1);
-      verify(() => harness.kratos.logout(KratosTestHarness.sessionToken));
+      expect(harness.server.revoked, ['rt-0']);
+      expect(harness.server.browserPaths, [
+        '/identity/self-service/logout/browser',
+        '/identity/self-service/logout',
+      ]);
       expect(container.read(isAuthenticatedProvider), isFalse);
       expect(find.byType(AccountDeletionDialog), findsNothing);
       expect(find.textContaining('탈퇴를 신청했습니다'), findsOneWidget);
@@ -137,7 +137,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(users.deletionRequests, 1);
-      verify(() => harness.kratos.logout(any())).called(1);
+      expect(harness.server.revoked, hasLength(1));
     });
 
     testWidgets('이미 신청한 계정이어도 그대로 로그아웃한다', (tester) async {
@@ -165,28 +165,13 @@ void main() {
       expect(find.byType(AccountDeletionDialog), findsOneWidget);
       expect(container.read(isAuthenticatedProvider), isTrue);
       expect(container.read(deletionPendingProvider), isFalse);
-      verifyNever(() => harness.kratos.logout(any()));
+      expect(harness.server.revoked, isEmpty);
       expect(submitEnabled(tester), isTrue);
 
       users.deletionError = null;
       await tapText(tester, _submit);
       expect(users.deletionRequests, 2);
       expect(container.read(isAuthenticatedProvider), isFalse);
-    });
-
-    testWidgets('신청한 뒤 로그아웃하지 못하면 알리고 탈퇴 대기 상태가 된다', (tester) async {
-      when(
-        () => harness.kratos.logout(any()),
-      ).thenThrow(httpError('/self-service/logout/api', 500));
-      final container = await open(tester);
-      await tapText(tester, _acknowledge);
-
-      await tapText(tester, _submit);
-
-      expect(find.textContaining('로그아웃하지 못했습니다'), findsOneWidget);
-      expect(container.read(isAuthenticatedProvider), isTrue);
-      expect(container.read(deletionPendingProvider), isTrue);
-      expect(find.byType(AccountDeletionDialog), findsNothing);
     });
   });
 }

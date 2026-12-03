@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/features/mypage/domain/my_page_models.dart';
 import 'package:momeet/shared/ui/ui.dart';
@@ -39,11 +38,7 @@ class ProfileSectionView extends StatelessWidget {
             Expanded(
               child: profile.when(
                 data: (profile) => profile != null
-                    ? _ProfileLines(
-                        title: profile.email,
-                        subtitle:
-                            '가입일: ${DateFormat('yyyy년 M월 d일', 'ko').format(profile.createdAt)}',
-                      )
+                    ? _ProfileLines(title: profile.email)
                     : const _ProfileLines(
                         title: '사용자 정보 없음',
                         subtitle: '로그인이 필요합니다',
@@ -61,10 +56,12 @@ class ProfileSectionView extends StatelessWidget {
 
 /// 굵은 제목 줄과 흐린 설명 줄
 class _ProfileLines extends StatelessWidget {
-  const _ProfileLines({required this.title, required this.subtitle});
+  const _ProfileLines({required this.title, this.subtitle});
 
   final String title;
-  final String subtitle;
+
+  /// 없으면 제목 한 줄이다
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -78,13 +75,15 @@ class _ProfileLines extends StatelessWidget {
             fontWeight: FontWeight.bold,
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          subtitle,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        if (subtitle case final subtitle?) ...[
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

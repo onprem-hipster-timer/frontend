@@ -1,0 +1,193 @@
+// 빌드한 페이지(build/)와 그 응답 헤더(../vercel.json)를 확인한다. pnpm build가 빌드 뒤에 실행한다.
+//
+//   node --test tools/build-output.test.ts
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { variables } from '../src/env.ts';
+
+const build = path.resolve(import.meta.dirname, '../build');
+
+const accountPages = readdirSync(path.join(build, 'account')).filter((file) =>
+  file.endsWith('.html')
+);
+
+const otherPages = readdirSync(build).filter((file) => file.endsWith('.html'));
+
+const noindex = '<meta name="robots" content="noindex"';
+
+// SvelteKit이 페이지가 뜬 뒤 붙이는 화면 읽기 프로그램용 알림 영역의 style. 설치한 SvelteKit의 파일에서 읽는다
+const announcerStyle =
+  /<div[^>]*id="svelte-announcer"[\s\S]*?style="([^"]+)"/.exec(
+    readFileSync(
+      path.resolve(
+        import.meta.dirname,
+        '../node_modules/@sveltejs/kit/src/runtime/components/root.svelte'
+      ),
+      'utf8'
+    )
+  )?.[1] ?? '';
+
+// Turnstile 위젯의 스크립트와 프레임(Cloudflare 문서의 Content-Security-Policy)
+const turnstile = 'https://challenges.cloudflare.com';
+
+type Route = { src?: string; headers?: Record<string, string> };
+
+const routes: Route[] = JSON.parse(
+  readFileSync(path.resolve(import.meta.dirname, '../../vercel.json'), 'utf8')
+).routes;
+
+const cspRoutes = routes.filter((route) => route.headers?.['Content-Security-Policy']);
+
+const policy = cspRoutes[0]?.headers?.['Content-Security-Policy'] ?? '';
+
+// Vercel은 src를 주소 전체에 맞춰 본다
+function matches(route: Route, pathname: string): boolean {
+  return new RegExp(`^${route.src}$`).test(pathname);
+}
+
+function directive(name: string): string[] {
+  const found = policy
+    .split(';')
+    .map((part) => part.trim().split(/\s+/))
+    .find(([key]) => key === name);
+
+  return found?.slice(1) ?? [];
+}
+
+function read(page: string): string {
+  return readFileSync(path.join(build, page), 'utf8');
+}
+
+function sha256(text: string): string {
+  return `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
+}
+
+async function configured(name: keyof typeof variables): Promise<string> {
+  const result = await variables[name].schema['~standard'].validate(process.env[name]);
+
+  assert.ok('value' in result);
+
+  return String(result.value);
+}
+
+describe('계정 화면', () => {
+  it('일곱 화면을 모두 만든다', () => {
+    assert.deepEqual(
+      accountPages.toSorted(),
+      [
+        'consent.html',
+        'error.html',
+        'login.html',
+        'registration.html',
+        'recovery.html',
+        'settings.html',
+        'verification.html'
+      ].toSorted()
+    );
+  });
+
+  for (const page of accountPages) {
+    it(`account/${page}에는 인라인 스크립트가 없고 시작 스크립트 파일과 noindex가 있다`, () => {
+      const html = read(`account/${page}`);
+
+      const name = path.basename(page, '.html');
+
+      assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)[^>]*>/);
+      assert.ok(html.includes(`<script src="/account/${name}.start.js"></script>`));
+      assert.ok(existsSync(path.join(build, 'account', `${name}.start.js`)));
+      assert.ok(html.includes(noindex));
+      assert.doesNotMatch(html, /http-equiv="Content-Security-Policy"/);
+    });
+  }
+});
+
+describe('계정 화면의 스타일', () => {
+  it('계정 화면이 싣는 CSS는 data: 주소로 글꼴이나 그림을 넣지 않는다', () => {
+    const sheets = new Set(
+      accountPages.flatMap((page) =>
+        [...read(`account/${page}`).matchAll(/href="(\/_app\/[^"]+\.css)"/g)].map(
+          ([, href]) => href
+        )
+      )
+    );
+
+    assert.ok(sheets.size > 0);
+
+    for (const sheet of sheets) assert.doesNotMatch(read(sheet), /url\(\s*["']?data:/);
+  });
+});
+
+describe('계정 화면이 아닌 페이지', () => {
+  it('랜딩과 약관 페이지를 찾는다', () => {
+    assert.ok(otherPages.includes('index.html') && otherPages.includes('privacy.html'));
+  });
+
+  for (const page of otherPages) {
+    it(`${page}에는 noindex와 시작 스크립트 파일이 없다`, () => {
+      const html = read(page);
+
+      assert.ok(!html.includes(noindex));
+      assert.ok(!html.includes('.start.js'));
+      assert.doesNotMatch(html, /http-equiv="Content-Security-Policy"/);
+    });
+  }
+});
+
+describe('계정 화면의 Content-Security-Policy 헤더(vercel.json)', () => {
+  it('정책을 붙이는 규칙은 하나다', () => {
+    assert.equal(cspRoutes.length, 1);
+  });
+
+  it('계정 화면과 그 시작 스크립트에만 붙는다', () => {
+    const [route] = cspRoutes;
+
+    for (const page of accountPages) {
+      const name = path.basename(page, '.html');
+
+      assert.ok(matches(route, `/account/${name}`));
+      assert.ok(matches(route, `/account/${name}.start.js`));
+    }
+
+    for (const pathname of ['/', '/demo', '/meet', '/privacy', '/accounting', '/x/account/login']) {
+      assert.ok(!matches(route, pathname), pathname);
+    }
+  });
+
+  it('스크립트는 이 사이트의 파일과 Turnstile 위젯만 허용한다', () => {
+    assert.deepEqual(directive('default-src'), ["'none'"]);
+    assert.deepEqual(directive('script-src'), ["'self'", turnstile]);
+    assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/);
+  });
+
+  it('프레임은 Turnstile 위젯만 허용한다', () => {
+    assert.deepEqual(directive('frame-src'), [turnstile]);
+  });
+
+  it('인라인 style 속성은 계정 화면에 있는 것과 SvelteKit의 알림 영역 것만 해시로 허용한다', () => {
+    const styles = new Set<string>();
+
+    for (const page of accountPages) {
+      for (const [, style] of read(`account/${page}`).matchAll(/\sstyle="([^"]*)"/g)) {
+        styles.add(sha256(style));
+      }
+    }
+
+    styles.add(sha256(announcerStyle));
+
+    assert.deepEqual(directive('style-src'), ["'self'", "'unsafe-hashes'", ...styles]);
+  });
+
+  it('요청은 빌드한 계정 화면이 쓰는 auth 주소와 backend 주소로만 보낸다', async () => {
+    assert.deepEqual(directive('connect-src'), [
+      await configured('AUTH_PUBLIC_URL'),
+      await configured('API_BASE_URL')
+    ]);
+  });
+
+  it('다른 사이트의 프레임 안에 표시되지 않는다', () => {
+    assert.deepEqual(directive('frame-ancestors'), ["'none'"]);
+  });
+});

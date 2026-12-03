@@ -9,9 +9,8 @@
 /// 마이페이지용 사용자 프로필 데이터
 class UserProfile {
   final String email;
-  final DateTime createdAt;
 
-  const UserProfile({required this.email, required this.createdAt});
+  const UserProfile({required this.email});
 }
 
 // ============================================================

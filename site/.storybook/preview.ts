@@ -38,9 +38,10 @@ const preview: Preview = {
   },
 
   decorators: [
-    // layout.css uses `.dark` class-based dark mode (`@custom-variant dark`).
+    // layout.css follows the system theme unless <html> has `.dark` or `.light` (`@custom-variant dark`).
     (story, context) => {
       document.documentElement.classList.toggle('dark', context.globals.theme === 'dark');
+      document.documentElement.classList.toggle('light', context.globals.theme === 'light');
       return story();
     }
   ]

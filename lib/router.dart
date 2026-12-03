@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:momeet/shared/ui/ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:momeet/core/auth/oauth/oauth_session.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/core/providers/browser_provider.dart';
 import 'package:momeet/core/providers/my_profile_provider.dart';
@@ -102,41 +103,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoute.login.path,
         name: AppRoute.login.name,
-        // extra: 로그인↔회원가입 폼 전환 시 이어받는 이메일(인메모리)
-        // code: Google 로그인에서 돌아올 때 Kratos가 붙이는 값
-        // flow: Google 이메일로 이미 가입된 계정이 있어 Kratos가 연결을 요청한 로그인 플로우
-        builder: (context, state) => LoginPage(
-          initialEmail: state.extra is String ? state.extra as String : null,
-          googleCode: state.uri.queryParameters['code'],
-          accountLinkFlowId: state.uri.queryParameters['flow'],
-        ),
-      ),
-
-      GoRoute(
-        path: AppRoute.signup.path,
-        name: AppRoute.signup.name,
-        // extra: 로그인↔회원가입 폼 전환 시 이어받는 이메일(인메모리)
-        builder: (context, state) => SignupPage(
-          initialEmail: state.extra is String ? state.extra as String : null,
-        ),
-      ),
-
-      GoRoute(
-        path: AppRoute.forgotPassword.path,
-        name: AppRoute.forgotPassword.name,
-        builder: (context, state) => const ForgotPasswordPage(),
-      ),
-
-      GoRoute(
-        path: AppRoute.verification.path,
-        name: AppRoute.verification.name,
-        // flow: 가입 화면이나 인증 메일 링크가 넘기는 인증 플로우 ID, code: 인증 메일 링크의 코드
-        // extra: 가입 화면이 넘기는 이메일(인메모리)
-        builder: (context, state) => VerificationPage(
-          flowId: state.uri.queryParameters['flow'],
-          email: state.extra is String ? state.extra as String : null,
-          code: state.uri.queryParameters['code'],
-        ),
+        // redirect: 로그인 뒤 돌아갈 곳, guest_meeting: 게스트로 들어갈 모임, failed: 앞선 로그인이 실패한 까닭
+        builder: (context, state) {
+          final query = state.uri.queryParameters;
+          return LoginPage(
+            redirect: query['redirect'],
+            guestMeetingId: query['guest_meeting'],
+            failed: OAuthSignInFailure.values.asNameMap()[query['failed']],
+          );
+        },
       ),
 
       GoRoute(
@@ -149,12 +124,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoute.accountDeletion.path,
         name: AppRoute.accountDeletion.name,
         builder: (context, state) => const AccountDeletionPendingPage(),
-      ),
-
-      GoRoute(
-        path: AppRoute.authError.path,
-        name: AppRoute.authError.name,
-        builder: (context, state) => const AuthErrorPage(),
       ),
 
       // ============================================================

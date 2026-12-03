@@ -23,7 +23,7 @@
 <Story name="마스코트 없이(랜딩)" exportName="Landing" asChild>
   <CtaBand title="오늘부터 써보세요">
     {#snippet text()}가입은 30초. 복잡한 설정 없이 바로 시작할 수 있습니다.{/snippet}
-    {#snippet action()}<a href="/#/signup" class="btn-primary">무료로 시작하기</a>{/snippet}
+    {#snippet action()}<a href="/#/login" class="btn-primary">무료로 시작하기</a>{/snippet}
   </CtaBand>
 </Story>
 
@@ -33,7 +33,7 @@
     {#snippet text()}가입은 30초. 복잡한 설정 없이 바로 시작할 수 있습니다.{/snippet}
     {#snippet action()}
       <a
-        href="/#/signup"
+        href="/#/login"
         class="btn-primary btn-enter-app disabled"
         data-ready-text="무료로 시작하기"
       >

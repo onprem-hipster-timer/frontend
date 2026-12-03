@@ -9,23 +9,22 @@ import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 
 import '../../../../helpers/fake_rest_clients.dart';
-import '../../../../helpers/kratos_mocks.dart';
+import '../../../../helpers/auth_harness.dart';
 import '../../../../helpers/pump_app.dart';
 
 const _reconsent = '그날부터 계속 쓰려면 바뀐 약관에 다시 동의해야 합니다.';
 
 void main() {
-  late KratosTestHarness harness;
+  late AuthTestHarness harness;
   late FakeUsersClient users;
   late List<Uri> opened;
 
   setUpAll(() async {
-    registerKratosFallbacks();
     await initializeDateFormatting('ko');
   });
 
   setUp(() async {
-    harness = await KratosTestHarness.create();
+    harness = await AuthTestHarness.create();
     users = FakeUsersClient(consentRequired: false);
     opened = [];
   });

@@ -33,12 +33,8 @@ class _SignedIn extends Notifier<AuthUser?> {
 
 final _signedIn = NotifierProvider<_SignedIn, AuthUser?>(_SignedIn.new);
 
-AuthUser _user(String id) => AuthUser(
-  id: id,
-  email: '$id@example.com',
-  emailVerified: true,
-  createdAt: DateTime.utc(2026),
-);
+AuthUser _user(String id) =>
+    AuthUser(id: id, email: '$id@example.com', emailVerified: true);
 
 /// 서버 기준 지금
 final _now = DateTime.utc(2026, 11, 6, 10, 5);

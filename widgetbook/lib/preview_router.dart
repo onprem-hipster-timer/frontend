@@ -102,14 +102,10 @@ Widget catalogRouter(BuildContext context, Widget child) {
 /// 앱에서 [route]가 여는 화면의 이름
 String _screenName(AppRoute route) => switch (route) {
   AppRoute.login => '로그인',
-  AppRoute.signup => '회원가입',
-  AppRoute.forgotPassword => '비밀번호 찾기',
   AppRoute.landing => '서비스 소개',
   AppRoute.loading => '불러오는 중',
   AppRoute.securityWarning => '보안 경고',
   AppRoute.guestSession => '게스트 안내',
-  AppRoute.verification => '이메일 인증',
-  AppRoute.authError => '인증 오류',
   AppRoute.trial => '체험하기',
   AppRoute.trialPreview => '랜딩 미리보기',
   AppRoute.consent => '약관 동의',

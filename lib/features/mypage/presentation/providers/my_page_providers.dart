@@ -18,7 +18,7 @@ export 'package:momeet/features/mypage/domain/my_page_models.dart';
 
 /// 사용자 프로필 데이터 프로바이더
 ///
-/// 현재 로그인한 사용자의 이메일과 가입일 정보를 제공합니다.
+/// 현재 로그인한 사용자의 이메일을 제공합니다.
 final userProfileProvider = FutureProvider<UserProfile?>((ref) async {
   final user = ref.watch(currentUserProvider);
 
@@ -26,7 +26,7 @@ final userProfileProvider = FutureProvider<UserProfile?>((ref) async {
     return null;
   }
 
-  return UserProfile(email: user.email, createdAt: user.createdAt);
+  return UserProfile(email: user.email);
 });
 
 /// 할 일 통계 데이터 프로바이더

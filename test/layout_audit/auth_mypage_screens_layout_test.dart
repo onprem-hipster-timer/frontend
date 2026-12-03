@@ -6,14 +6,9 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart' show Tags, setUpAll;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:layout_audit/layout_audit.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:momeet/features/auth/presentation/pages/account_deletion_pending_page.dart';
-import 'package:momeet/features/auth/presentation/pages/auth_error_page.dart';
 import 'package:momeet/features/auth/presentation/pages/consent_page.dart';
-import 'package:momeet/features/auth/presentation/pages/forgot_password_page.dart';
 import 'package:momeet/features/auth/presentation/pages/login_page.dart';
-import 'package:momeet/features/auth/presentation/pages/signup_page.dart';
-import 'package:momeet/features/auth/presentation/pages/verification_page.dart';
 import 'package:momeet/features/auth/presentation/widgets/consent_notice_dialog.dart';
 import 'package:momeet/features/calendar/presentation/widgets/calendar_settings_drawer.dart';
 import 'package:momeet/features/meeting/presentation/providers/meeting_providers.dart';
@@ -22,66 +17,41 @@ import 'package:momeet/features/mypage/presentation/pages/mypage_page.dart';
 import 'package:momeet/features/mypage/presentation/providers/my_page_providers.dart';
 import 'package:momeet/features/mypage/presentation/widgets/account_deletion_dialog.dart';
 import 'package:momeet/features/settings/presentation/widgets/timezone_selection_sheet.dart';
-import 'package:momeet/shared/api/kratos/kratos_client.dart';
+import 'package:momeet/core/auth/oauth/oauth_session.dart';
+import 'package:momeet/core/providers/browser_provider.dart';
 import 'package:momeet/shared/pages/security_warning_page.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 
 import '../features/meeting/meeting_fixtures.dart';
 import '../helpers/fake_rest_clients.dart';
-import '../helpers/kratos_mocks.dart';
+import '../helpers/auth_harness.dart';
 import '../helpers/layout_audit_app.dart';
 
 /// 인증·마이페이지·설정·보안 경고 화면을 화면 크기 × 글자 배율 × 긴 문구로 점검한다.
 ///
 /// 사용자가 넣는 글자(이메일, 태그 이름)와 주소창 경로에 [StressText]를 넣는다.
 void main() {
-  late KratosTestHarness signedOut;
-  late KratosTestHarness signedIn;
+  late AuthTestHarness signedOut;
+  late AuthTestHarness signedIn;
 
   setUpAll(() async {
-    registerKratosFallbacks();
-    signedOut = await KratosTestHarness.create(authenticated: false);
-    signedOut.stubCreateFlow(KratosFlowType.login, 'flow-login');
-    signedIn = await KratosTestHarness.create();
+    signedOut = await AuthTestHarness.create(authenticated: false);
+    signedIn = await AuthTestHarness.create();
     await initializeDateFormatting('ko');
   });
 
-  Widget signedOutApp(Widget child) =>
-      wrapWithApp(overrides: signedOut.overrides)(child);
-
   testLayoutAudit(
     'login_page',
-    subject: '입력한 이메일',
-    build: (text) => signedOutApp(LoginPage(initialEmail: text.value)),
-  );
-
-  testLayoutAudit(
-    'signup_page',
-    subject: '입력한 이메일',
-    build: (text) => signedOutApp(SignupPage(initialEmail: text.value)),
-  );
-
-  testLayoutAudit(
-    'forgot_password_page',
     subject: '안내',
     texts: const [StressTexts.koreanLong],
-    build: (text) => signedOutApp(const ForgotPasswordPage()),
-  );
-
-  testLayoutAudit(
-    'verification_page',
-    subject: '코드를 보낸 이메일',
-    build: (text) => signedOutApp(
-      VerificationPage(flowId: 'flow-verify', email: text.value),
-    ),
-  );
-
-  testLayoutAudit(
-    'auth_error_page',
-    subject: '안내',
-    texts: const [StressTexts.koreanLong],
-    build: (text) => signedOutApp(const AuthErrorPage()),
+    build: (text) => wrapWithApp(
+      overrides: [
+        ...signedOut.overrides,
+        isWebProvider.overrideWithValue(true),
+        appOriginProvider.overrideWithValue('https://app.example.com'),
+      ],
+    )(const LoginPage(failed: OAuthSignInFailure.restart)),
   );
 
   testLayoutAudit(

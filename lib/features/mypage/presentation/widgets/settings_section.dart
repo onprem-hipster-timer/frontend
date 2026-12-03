@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:momeet/core/analytics/analytics_consent.dart';
 import 'package:momeet/core/providers/my_profile_provider.dart';
 import 'package:momeet/shared/ui/ui.dart';
@@ -12,7 +11,6 @@ import 'package:momeet/features/auth/presentation/widgets/consent_notice_dialog.
 import 'package:momeet/core/providers/timezone_provider.dart';
 import 'package:momeet/features/mypage/presentation/widgets/account_deletion_dialog.dart';
 import 'package:momeet/features/settings/settings.dart';
-import 'package:momeet/router.dart';
 
 /// 마이페이지 설정 섹션
 class SettingsSection extends StatelessWidget {
@@ -41,21 +39,8 @@ class SettingsSection extends StatelessWidget {
               const Divider(height: 1),
               const _TimezoneTile(),
               const Divider(height: 1),
+              const _PasswordTile(),
               const _AnalyticsTile(),
-              const Divider(height: 1),
-              ListTile(
-                leading: Icon(
-                  Icons.lock_outline,
-                  color: theme.colorScheme.onSurface,
-                ),
-                title: const Text('비밀번호 변경'),
-                trailing: Icon(
-                  Icons.chevron_right,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                // 메일로 받은 코드로만 바꾼다 (비밀번호 재설정 화면을 그대로 쓴다)
-                onTap: () => context.pushNamed(AppRoute.forgotPassword.name),
-              ),
               const Divider(height: 1),
               const _LegalTiles(),
               const Divider(height: 1),
@@ -82,6 +67,42 @@ class SettingsSection extends StatelessWidget {
             child: const Text('회원 탈퇴'),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// 같은 사이트의 계정 화면에서 이메일로 본인을 확인하고 비밀번호를 바꾼다.
+class _PasswordTile extends ConsumerWidget {
+  const _PasswordTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(isWebProvider)) return const SizedBox.shrink();
+    return Column(
+      children: [
+        ListTile(
+          leading: const Icon(Icons.lock_outline),
+          title: const Text('비밀번호 변경'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            final url = Uri.parse(
+              ref.read(appOriginProvider),
+            ).resolve('/account/recovery');
+            try {
+              await ref.read(browserRedirectProvider)(url);
+            } on Object {
+              if (context.mounted) {
+                showAppSnackBar(
+                  context,
+                  '비밀번호 변경 화면을 열지 못했습니다',
+                  kind: AppNoticeKind.error,
+                );
+              }
+            }
+          },
+        ),
+        const Divider(height: 1),
       ],
     );
   }
