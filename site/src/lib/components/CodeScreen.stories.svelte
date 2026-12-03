@@ -29,6 +29,13 @@
   args={{ sentTo: 'haneul@example.com' }}
 />
 
+<!-- 메일 링크로 열면 링크의 코드를 칸에 채워 두고, 인증하기는 직접 누른다 -->
+<Story
+  name="이메일 인증, 메일 링크의 코드를 채움"
+  exportName="VerificationCodeFromLink"
+  args={{ sentTo: 'haneul@example.com', code: '482915', codeFromLink: true }}
+/>
+
 <Story
   name="이메일 인증, 코드가 틀림"
   exportName="VerificationWrongCode"

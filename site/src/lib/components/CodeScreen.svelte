@@ -11,6 +11,8 @@
     step: 'choose_method' | 'sent_email' | 'passed_challenge';
     email: string;
     code: string;
+    // 이메일 인증의 코드 칸을 메일 링크의 코드로 채웠으면 true
+    codeFromLink?: boolean;
     // 코드를 보낸 주소. 모르면 빈 문자열
     sentTo?: string;
     fieldErrors?: FieldErrors;
@@ -29,6 +31,7 @@
     step,
     email = $bindable(),
     code = $bindable(),
+    codeFromLink = false,
     sentTo = '',
     fieldErrors = {},
     notice = null,
@@ -61,9 +64,11 @@
     step === 'passed_challenge'
       ? '이메일이 인증되었습니다. 로그인해주세요.'
       : step === 'sent_email'
-        ? sentTo
-          ? `${sentTo}(으)로 보낸 6자리 코드를 입력해주세요.`
-          : '메일로 받은 6자리 코드를 입력해주세요.'
+        ? codeFromLink
+          ? '메일 링크의 코드를 채웠습니다. 본인이 발급한 코드가 맞다면 인증하기를 눌러주세요.'
+          : sentTo
+            ? `${sentTo}(으)로 보낸 6자리 코드를 입력해주세요.`
+            : '메일로 받은 6자리 코드를 입력해주세요.'
         : account
           ? `${account}\n이 주소로 비밀번호 변경 코드를 보냅니다.`
           : text.chooseLead
