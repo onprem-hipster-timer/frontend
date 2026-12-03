@@ -876,6 +876,15 @@ function challengedFlow(id: string, query = `guest_meeting=${meeting}`): Flow {
   return challenged;
 }
 
+// 게스트를 받는 모임에서 시작한 로그인 플로우
+function meetingFlow(id: string, nodes: Flow['ui']['nodes'] = []): Flow {
+  const meetingLogin = challengedFlow(id);
+
+  meetingLogin.ui.nodes.push(...nodes);
+
+  return meetingLogin;
+}
+
 type Widget = { callback?: (token: string) => void; 'error-callback'?: (code: string) => void };
 
 // Cloudflare의 window.turnstile 대신 쓰는 위젯. 그리거나 다시 확인할 때마다 새 토큰(token-1, token-2, …)을 준다. failing이면 다시 해도 안 되는 오류를 낸다
@@ -936,15 +945,163 @@ describe('게스트 참여', () => {
     Reflect.deleteProperty(window, 'turnstile');
   });
 
-  it('게스트를 받는 모임에서 시작한 로그인이면 회원 로그인 아래에 게스트 참여를 둔다', async () => {
-    openAt('?login_challenge=ch-1');
-    auth([['/login/browser', [{ status: 200, body: challengedFlow('l1') }]]]);
+  it('게스트를 받는 모임에서 시작한 로그인이면 입력 칸 없이 게스트, Google, 이메일 중 참여 방법만 보인다', async () => {
+    auth([['/login/browser', [{ status: 200, body: meetingFlow('l1', [googleNode]) }]]]);
 
     const screen = await render(LoginPage);
 
-    await expect.element(screen.getByRole('button', { name: '게스트로 참여' })).toBeVisible();
-    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeVisible();
+    await expect.element(screen.getByRole('heading', { name: '모임 참여' })).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: '게스트로 참여' })).toBeEnabled();
+    await expect
+      .element(screen.getByText('가입 없이 닉네임과 비밀번호만 있으면 돼요', { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole('button', { name: 'Google 계정으로 계속하기' }))
+      .toBeVisible();
+    await expect.element(screen.getByRole('button', { name: '이메일로 로그인' })).toBeVisible();
+    expect(screen.container.querySelectorAll('input')).toHaveLength(0);
+    await expect.element(screen.getByRole('button', { name: '로그인' })).not.toBeInTheDocument();
+  });
+
+  it('참여 방법에서 이메일로 로그인을 누르면 이메일 폼을 열고, 돌아가기를 누르면 입력한 값을 둔 채 참여 방법으로 돌아간다', async () => {
+    auth([['/login/browser', [{ status: 200, body: meetingFlow('l1', [googleNode]) }]]]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByRole('button', { name: '이메일로 로그인' }).click();
+    await expect.element(screen.getByLabelText('이메일')).toHaveFocus();
+    await expect
+      .element(screen.getByRole('link', { name: '비밀번호를 잊으셨나요?' }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole('button', { name: 'Google 계정으로 계속하기' }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole('button', { name: '게스트로 참여' }))
+      .not.toBeInTheDocument();
+    await expect.element(screen.getByRole('link', { name: '회원가입' })).not.toBeInTheDocument();
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+
+    await screen.getByRole('button', { name: '돌아가기' }).click();
+    await expect.element(screen.getByRole('heading', { name: '모임 참여' })).toBeVisible();
+    await expect.element(screen.getByLabelText('이메일')).not.toBeInTheDocument();
+
+    await screen.getByRole('button', { name: '이메일로 로그인' }).click();
+    await expect.element(screen.getByLabelText('이메일')).toHaveValue('haneul@example.com');
+  });
+
+  it('Google이 없는 모임 로그인이면 참여 방법에 Google 버튼 없이 이메일로 로그인을 둔다', async () => {
+    auth([['/login/browser', [{ status: 200, body: meetingFlow('l1') }]]]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '이메일로 로그인' })).toBeEnabled();
+    await expect
+      .element(screen.getByRole('button', { name: 'Google 계정으로 계속하기' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('모임 없이 시작한 로그인이면 이메일 폼과 Google 버튼을 바로 보이고 참여 방법 버튼은 두지 않는다', async () => {
+    auth([['/login/browser', [{ status: 200, body: flow('l1', [googleNode]) }]]]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('heading', { name: '로그인' })).toBeVisible();
     await expect.element(screen.getByLabelText('이메일')).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    await expect
+      .element(screen.getByRole('button', { name: 'Google 계정으로 계속하기' }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole('button', { name: '이메일로 로그인' }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole('button', { name: '게스트로 참여' }))
+      .not.toBeInTheDocument();
+    await expect.element(screen.getByRole('button', { name: '돌아가기' })).not.toBeInTheDocument();
+  });
+
+  it('모임 로그인에서 Google 계정 연결을 요청받으면 참여 방법 대신 비밀번호 폼을 바로 보인다', async () => {
+    const linking = accountLinkFlow('l7');
+
+    linking.oauth2_login_request = meetingFlow('l7').oauth2_login_request;
+    auth([['/login/flows', [{ status: 200, body: linking }]]]);
+
+    openAt('?flow=l7');
+    const screen = await render(LoginPage);
+
+    await expect
+      .element(screen.getByRole('button', { name: '로그인하고 Google 연결' }))
+      .toBeEnabled();
+    await expect.element(screen.getByLabelText('비밀번호', { exact: true })).toBeVisible();
+    await expect
+      .element(screen.getByRole('button', { name: '이메일로 로그인' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('모임 로그인의 이메일 폼에서 비밀번호가 틀리면 이메일 폼에 남아 알린다', async () => {
+    const wrong = meetingFlow('l1');
+
+    wrong.active = 'password';
+    wrong.ui.messages = [{ id: 4000006, text: 'invalid', type: 'error' }];
+    auth([
+      ['/login/browser', [{ status: 200, body: meetingFlow('l1') }]],
+      ['/submit', [{ status: 400, body: wrong }]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByRole('button', { name: '이메일로 로그인' }).click();
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('wrong-password');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('이메일 또는 비밀번호가 올바르지 않습니다');
+    await expect.element(screen.getByLabelText('이메일')).toHaveValue('haneul@example.com');
+  });
+
+  it('비밀번호 로그인의 오류가 담긴 모임 로그인 플로우를 열면 이메일 폼부터 보이고 오류를 알린다', async () => {
+    const wrong = meetingFlow('l9', [
+      {
+        attributes: { name: 'password' },
+        messages: [{ id: 4000002, text: 'Property password is missing.', type: 'error' }]
+      }
+    ]);
+
+    wrong.active = 'password';
+    wrong.ui.messages = [{ id: 4000006, text: 'invalid', type: 'error' }];
+    auth([['/login/flows', [{ status: 200, body: wrong }]]]);
+
+    openAt('?flow=l9');
+    const screen = await render(LoginPage);
+
+    await expect
+      .element(screen.getByText('이메일 또는 비밀번호가 올바르지 않습니다'))
+      .toBeVisible();
+    await expect.element(screen.getByLabelText('이메일')).toBeVisible();
+    await expect
+      .element(screen.getByLabelText('비밀번호', { exact: true }))
+      .toHaveAccessibleDescription('필수 항목을 입력해주세요');
+  });
+
+  it('Google 로그인의 오류가 담긴 모임 로그인 플로우를 열면 참여 방법에서 오류를 알린다', async () => {
+    const taken = meetingFlow('l9', [googleNode]);
+
+    taken.active = 'oidc';
+    taken.ui.messages = [
+      { id: 4000027, text: 'An account with the same identifier exists already.', type: 'error' }
+    ];
+    auth([['/login/flows', [{ status: 200, body: taken }]]]);
+
+    openAt('?flow=l9');
+    const screen = await render(LoginPage);
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('이미 가입된 이메일입니다. 처음 가입한 방법으로 로그인해주세요');
+    await expect.element(screen.getByRole('button', { name: '이메일로 로그인' })).toBeVisible();
   });
 
   it.each([
@@ -1129,6 +1286,7 @@ describe('게스트 참여', () => {
     await screen.getByLabelText('비밀번호', { exact: true }).click();
     await vi.waitFor(() => expect(sent.some((s) => s.url === guestLookup)).toBe(true));
     await screen.getByRole('button', { name: '로그인' }).click();
+    await screen.getByRole('button', { name: '이메일로 로그인' }).click();
 
     await screen.getByLabelText('이메일').fill('haneul@example.com');
     await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
@@ -1304,13 +1462,13 @@ describe('게스트 참여', () => {
     expect(sent.filter((s) => s.method === 'POST')).toHaveLength(0);
   });
 
-  it('회원 로그인으로 돌아가면 이메일 칸을 보이고, 다시 열면 입력한 닉네임이 남아 있다', async () => {
+  it('게스트 폼에서 로그인을 누르면 참여 방법으로 돌아가고, 다시 열면 입력한 닉네임이 남아 있다', async () => {
     const { screen } = await openGuestForm([]);
 
     await screen.getByLabelText('닉네임').fill('민수');
     await screen.getByLabelText('비밀번호', { exact: true }).click();
     await screen.getByRole('button', { name: '로그인' }).click();
-    await expect.element(screen.getByLabelText('이메일')).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: '이메일로 로그인' })).toBeVisible();
     await screen.getByRole('button', { name: '게스트로 참여' }).click();
     await expect.element(screen.getByLabelText('닉네임')).toHaveValue('민수');
   });
@@ -1915,6 +2073,30 @@ describe('좁은 화면', () => {
     await expect.element(screen.getByRole('button', { name: '로그인' })).toBeVisible();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
   });
+});
+
+describe('작은 휴대폰 화면', () => {
+  it.each([
+    [360, 640],
+    [375, 667]
+  ])(
+    '%i×%i 화면에서 모임 로그인의 참여 방법과 이메일 폼은 세로로 넘치지 않는다',
+    async (width, height) => {
+      await page.viewport(width, height);
+      openAt('?login_challenge=ch-1');
+      auth([['/login/browser', [{ status: 200, body: meetingFlow('l1', [googleNode]) }]]]);
+
+      const screen = await render(LoginPage);
+
+      await expect.element(screen.getByRole('button', { name: '이메일로 로그인' })).toBeEnabled();
+      await document.fonts.ready;
+      expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(height);
+
+      await screen.getByRole('button', { name: '이메일로 로그인' }).click();
+      await expect.element(screen.getByLabelText('이메일')).toBeVisible();
+      expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(height);
+    }
+  );
 });
 
 describe('메일 링크로 인증한 뒤 앱 로그인', () => {

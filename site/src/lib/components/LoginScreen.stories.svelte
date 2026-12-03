@@ -64,7 +64,7 @@
   args={{ disabled: true, google: 'starting', ongoogle: fn() }}
 />
 
-<!-- 게스트를 받는 모임에서 시작한 로그인. 회원 로그인이 먼저이고, 게스트 참여는 Google 아래에 둔다 -->
+<!-- 게스트를 받는 모임에서 시작한 로그인. 입력 칸 없이 참여 방법부터 고른다. 게스트 참여가 맨 위이고, 계정이 있으면 Google이나 이메일로 로그인한다 -->
 <Story
   name="게스트를 받는 모임에서 시작함"
   exportName="WithGuest"
@@ -72,6 +72,34 @@
 />
 
 <Story name="게스트를 받는 모임, Google 없음" exportName="WithGuestOnly" args={{ onguest: fn() }} />
+
+<!-- 참여 방법에서 이메일로 로그인을 골랐을 때. 돌아가기를 누르면 참여 방법으로 돌아간다 -->
+<Story
+  name="게스트를 받는 모임, 이메일로 로그인"
+  exportName="WithGuestEmail"
+  args={{
+    google: 'idle',
+    ongoogle: fn(),
+    onguest: fn(),
+    emailOpen: true,
+    email: 'haneul@example.com',
+    password: 'momeet-2026'
+  }}
+/>
+
+<Story
+  name="게스트를 받는 모임, 이메일이나 비밀번호가 틀림"
+  exportName="WithGuestEmailWrongPassword"
+  args={{
+    google: 'idle',
+    ongoogle: fn(),
+    onguest: fn(),
+    emailOpen: true,
+    email: 'haneul@example.com',
+    password: 'momeet-2025',
+    notice: { text: '이메일 또는 비밀번호가 올바르지 않습니다', tone: 'error' }
+  }}
+/>
 
 <!-- Google의 이메일로 이미 가입한 계정이 있을 때. 그 계정의 비밀번호로 로그인하면 Google이 연결된다 -->
 <Story

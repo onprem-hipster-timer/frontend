@@ -45,6 +45,9 @@
 
   let guestOpen = $state(false);
 
+  // 게스트를 받는 모임에서 시작한 로그인에서 이메일 폼을 열었다
+  let emailOpen = $state(false);
+
   // refresh=true를 붙이면 세션 쿠키가 남은 브라우저에서도 로그인 플로우가 만들어진다
   async function start(id: string | null) {
     const res = await loadFlow(fetch, 'login', id, {
@@ -56,6 +59,9 @@
 
     if (outcome.kind === 'request-expired') requestExpired = true;
     else await screen.apply(outcome);
+
+    // 비밀번호로 로그인하던 플로우면 그 오류가 보이게 이메일 폼부터 연다
+    if (screen.flow?.active === 'password') emailOpen = true;
   }
 
   function submit() {
@@ -170,6 +176,7 @@
     google={screen.google}
     ongoogle={google}
     onguest={meeting && !linkEmail ? openGuest : undefined}
+    bind:emailOpen
     onsubmit={submit}
   />
 {/if}
