@@ -885,19 +885,24 @@ function meetingFlow(id: string, nodes: Flow['ui']['nodes'] = []): Flow {
   return meetingLogin;
 }
 
-type Widget = { callback?: (token: string) => void; 'error-callback'?: (code: string) => void };
+type Widget = {
+  callback?: (token: string) => void;
+  'error-callback'?: (code: string) => void;
+  'before-interactive-callback'?: () => void;
+};
 
-// Cloudflare의 window.turnstile 대신 쓰는 위젯. 그리거나 다시 확인할 때마다 새 토큰(token-1, token-2, …)을 준다. failing이면 다시 해도 안 되는 오류를 낸다
-function fakeTurnstile(options: { failing?: boolean } = {}) {
+// Cloudflare의 window.turnstile 대신 쓰는 위젯. 그리거나 다시 확인할 때마다 새 토큰(token-1, token-2, …)을 준다.
+// failing이면 다시 해도 안 되는 오류를 내고, interactive면 토큰 대신 사람이 상자를 눌러야 한다고 알린다
+function fakeTurnstile(options: { failing?: boolean; interactive?: boolean } = {}) {
   let issued = 0;
   const widgets: Widget[] = [];
 
   const issue = (widget: Widget) =>
-    queueMicrotask(() =>
-      options.failing
-        ? widget['error-callback']?.('110100')
-        : widget.callback?.(`token-${++issued}`)
-    );
+    queueMicrotask(() => {
+      if (options.failing) widget['error-callback']?.('110100');
+      else if (options.interactive) widget['before-interactive-callback']?.();
+      else widget.callback?.(`token-${++issued}`);
+    });
 
   Object.assign(window, {
     turnstile: {
@@ -1156,6 +1161,31 @@ describe('게스트 참여', () => {
     await expect
       .element(screen.getByText('게스트는 로그인보다 보안이 약해요', { exact: true }))
       .toBeVisible();
+  });
+
+  // 비밀번호 칸 아래부터 들어가기 버튼 위까지의 높이
+  function spaceAboveSubmit(screen: Awaited<ReturnType<typeof render>>) {
+    const password = screen.getByLabelText('비밀번호', { exact: true }).element();
+    const submit = screen.getByRole('button', { name: /^(들어가기|참여하기)$/ }).element();
+
+    return submit.getBoundingClientRect().top - password.getBoundingClientRect().bottom;
+  }
+
+  it('사람 확인이 눌러야 할 일 없이 끝나면 확인 상자의 자리를 비워 두지 않는다', async () => {
+    const { screen } = await openGuestForm([]);
+
+    await expect.element(screen.getByLabelText('닉네임')).toBeVisible();
+    expect(spaceAboveSubmit(screen)).toBeLessThan(65);
+    await expect.element(screen.getByText('확인 상자를 눌러 주세요')).not.toBeInTheDocument();
+  });
+
+  it('사람 확인에서 상자를 눌러야 하면 상자 자리와 눌러 달라는 안내를 보인다', async () => {
+    fakeTurnstile({ interactive: true });
+
+    const { screen } = await openGuestForm([]);
+
+    await expect.element(screen.getByText('확인 상자를 눌러 주세요')).toBeVisible();
+    expect(spaceAboveSubmit(screen)).toBeGreaterThanOrEqual(65);
   });
 
   it('처음 쓰는 닉네임이면 찾기, 만들기, 로그인 제출을 차례로 보내고 단계마다 새 토큰을 한 번씩 싣는다', async () => {
