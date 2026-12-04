@@ -154,6 +154,8 @@ Turnstile 위젯에는 쿠키를 쓰는 설정(사전 승인, pre-clearance)을 
 | `scope` | `openid offline_access` |
 | `audience` | `OAUTH_AUDIENCE`와 같은 값 |
 
+앱이 보내는 인가 요청에는 언제나 `prompt=login`이 붙는다. 인증 서버가 기억한 로그인 대신 로그인 화면에서 계정을 정한다.
+
 인증 서버의 `CORS_ALLOWED_ORIGINS`에 앱 주소(예: `https://mo.momeet.date`)를 넣는다. 앱이 토큰 요청을 브라우저에서 보내기 때문이다.
 
 토큰은 브라우저의 보안 저장소(`localStorage`의 `FlutterSecureStorage.momeet.oauth_tokens`, 암호화)에 두고, 로그인·로그아웃 요청(state·code_verifier)은 탭의 `sessionStorage`에 둔다. 웹 페이지는 토큰 키가 있는지로 첫 화면을 정한다(`site/static/landing/state.js`).
