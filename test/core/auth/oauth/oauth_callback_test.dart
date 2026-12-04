@@ -103,6 +103,16 @@ void main() {
     );
   });
 
+  test('남긴 요청이 로그아웃 요청이면 state가 맞는 code가 와도 멈춘다', () {
+    expect(
+      readOAuthCallback(
+        _callback('code=code-1&state=state-1'),
+        const PendingAuthorization.signOut(state: 'state-1', returnTo: '/'),
+      ),
+      _failed(OAuthCallbackFailure.noPendingAuthorization),
+    );
+  });
+
   test('error=access_denied면 거부로 돌려주고 돌아갈 위치를 함께 준다', () {
     expect(
       readOAuthCallback(
