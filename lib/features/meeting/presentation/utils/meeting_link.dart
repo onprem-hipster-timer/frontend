@@ -67,7 +67,14 @@ void goToLoginForMeeting(
   BuildContext context,
   String meetingId, {
   bool guest = false,
-}) => context.goNamed(
+}) => context.go(meetingLoginLocation(context, meetingId, guest: guest));
+
+/// [goToLoginForMeeting]이 여는 로그인 화면의 앱 경로
+String meetingLoginLocation(
+  BuildContext context,
+  String meetingId, {
+  bool guest = false,
+}) => context.namedLocation(
   AppRoute.login.name,
   queryParameters: {
     'redirect': context.namedLocation(

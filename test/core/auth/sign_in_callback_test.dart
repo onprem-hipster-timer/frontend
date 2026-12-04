@@ -11,6 +11,9 @@ import 'package:momeet/core/providers/kept_guest_session_store.dart';
 
 import '../../helpers/auth_harness.dart';
 
+/// 모임 meeting-1로 돌아오는 로그인 화면의 앱 경로
+const meetingLogin = '/login?redirect=%2Fmeetings%2Fmeeting-1';
+
 void main() {
   late AuthTestHarness harness;
   late ProviderContainer container;
@@ -253,7 +256,7 @@ void main() {
     final auth = container.read(authProvider.notifier);
     container.read(authProvider);
     await pumpEventQueue();
-    await auth.keepGuestForImport();
+    await auth.keepGuestForImport(login: meetingLogin);
     harness.server.issueAccessToken = testJwt;
     final state = await begin('/meetings/abc');
 
@@ -306,5 +309,44 @@ void main() {
       expect(harness.server.tokenForms, isEmpty);
       expect(await harness.storedTokens(), isNotNull);
     });
+
+    test(
+      '게스트가 정규 유저로 바꾸면 로그아웃 주소를 거쳐 돌아와 모임으로 돌아오는 로그인 화면을 열고, 따로 둔 게스트 토큰은 그대로다',
+      () async {
+        await setUpHarness(authenticated: true);
+        await harness.stubGuestSession();
+        await harness.addIdToken('guest-id-token');
+        await harness.prefs.setString(guestMeetingKey, 'guest-uid abc');
+        await reload();
+        container.read(authProvider);
+        await pumpEventQueue();
+
+        final goNow = await container
+            .read(authProvider.notifier)
+            .keepGuestForImport(login: meetingLogin);
+
+        expect(goNow, isFalse, reason: '로그아웃 주소를 거쳐 로그인으로 간다');
+        final out = harness.redirects.single;
+        expect(out.path, '/oauth2/sessions/logout');
+        expect(out.queryParameters['id_token_hint'], 'guest-id-token');
+
+        final next = await open(
+          callback({'state': out.queryParameters['state']!}),
+        );
+
+        expect(next, meetingLogin);
+        expect(
+          Uri.parse(next!).queryParameters,
+          isNot(contains('guest_meeting')),
+        );
+        expect(
+          (await const KeptGuestSessionStore(
+            FlutterSecureStorage(),
+          ).read('abc'))?.refreshToken,
+          'rt-guest',
+        );
+        expect(harness.server.revoked, isEmpty);
+      },
+    );
   });
 }
