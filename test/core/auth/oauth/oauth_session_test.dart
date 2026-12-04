@@ -1145,14 +1145,14 @@ void main() {
       expect(await _stored(), isNull);
     });
 
-    test('앱 밖 주소를 돌아갈 위치로 주면 첫 화면으로 돌아오게 남긴다', () async {
+    test('돌아갈 위치는 받은 값 그대로 남긴다(열 곳은 돌아온 뒤에 정한다)', () async {
       final session = await start(
         stored: tokens(const Duration(minutes: 5), id: 'id-1'),
       );
 
       await session.signOut(returnTo: 'https://other.example.com/');
 
-      expect(pending()['return_to'], '/');
+      expect(pending()['return_to'], 'https://other.example.com/');
     });
 
     group('돌아온 뒤', () {

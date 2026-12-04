@@ -19,7 +19,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// - 로그인했으면 남긴 돌아갈 위치다. 라우터가 로그인 뒤 `redirect`를 검사하는 것과 같이 검사한다.
 ///   게스트로 로그인했고 돌아갈 위치가 모임 화면이면 그 모임을 게스트의 모임으로 적어 둔다.
 /// - 실패했으면 로그인 화면이 그 까닭을 보이고 다시 로그인하게 한다(`failed`).
-/// - 로그아웃에서 돌아왔으면 로그아웃한 채로 남긴 위치(로그아웃을 마치지 못했으면 첫 화면)다.
+/// - 로그아웃에서 돌아왔으면 로그아웃한 채로 남긴 위치(로그아웃을 마치지 못했으면 첫 화면)다. 로딩 화면이
+///   기억한 주소로 돌아갈 때와 같이 검사한다([resumeLocation]).
 Future<String?> completeSignInCallback(
   Uri page,
   OAuthSession Function() session,
@@ -41,7 +42,7 @@ Future<String?> completeSignInCallback(
       }
       return destinationAfterSignIn(returnTo);
     case OAuthSignedOut(:final returnTo):
-      return returnTo;
+      return resumeLocation(returnTo) ?? AppRoute.landing.path;
     case OAuthSignInFailed(:final reason, :final returnTo):
       return Uri(
         path: AppRoute.login.path,

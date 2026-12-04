@@ -3,6 +3,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:momeet/app_route.dart';
 import 'package:momeet/core/auth/oauth/oauth_session.dart';
 import 'package:momeet/core/auth/oauth/pending_authorization.dart';
 import 'package:momeet/core/auth/sign_in_callback.dart';
@@ -289,6 +290,52 @@ void main() {
       expect(next, '/meetings/abc');
       expect(harness.server.tokenForms, isEmpty);
       expect(await harness.storedTokens(), isNull);
+    });
+
+    String warning(String blocked) =>
+        '${AppRoute.securityWarning.path}?blocked=${Uri.encodeComponent(blocked)}';
+
+    for (final (label, stored, opened) in [
+      ('모임 화면', '/meetings/abc', '/meetings/abc'),
+      ('첫 화면', '/', '/'),
+      ('모임으로 돌아오는 로그인 화면', meetingLogin, meetingLogin),
+      ('로그인해야 보이는 화면', '/mypage', '/mypage'),
+      ('앱에 없는 경로', '/no-such-page', AppRoute.landing.path),
+      (
+        '//로 시작하는 주소',
+        '//other.example.com/x',
+        warning('//other.example.com/x'),
+      ),
+      (
+        '앱 밖 주소',
+        'https://other.example.com/',
+        warning('https://other.example.com/'),
+      ),
+      ('\\가 든 경로', r'/meetings/a\b', AppRoute.landing.path),
+      ('빈 값', '', AppRoute.landing.path),
+    ]) {
+      test('남긴 위치가 $label이면 돌아와서 로딩 화면이 기억한 주소와 같은 규칙으로 $opened을 연다', () async {
+        final state = await signOut(stored);
+
+        final next = await open(callback({'state': state}));
+
+        expect(next, opened);
+      });
+    }
+
+    test(
+      '남긴 위치의 모임 번호에 제어 문자가 있어도 로딩 화면이 기억한 주소와 같은 규칙으로 그 모임 화면 주소를 연다',
+      () async {
+        final state = await signOut('/meetings/a\u0007b');
+
+        expect(await open(callback({'state': state})), '/meetings/a\u0007b');
+      },
+    );
+
+    test('state가 다르게 돌아오면 남긴 위치가 모임으로 돌아오는 로그인 화면이어도 첫 화면을 연다', () async {
+      await signOut(meetingLogin);
+
+      expect(await open(callback({'state': 'other'})), '/');
     });
 
     test('state가 다르게 돌아오면 로그아웃한 채로 첫 화면을 연다', () async {

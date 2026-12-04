@@ -43,10 +43,7 @@ extension OAuthSignOut on OAuthSession {
     final state = generateState();
     try {
       _pending.save(
-        PendingAuthorization.signOut(
-          state: state,
-          returnTo: OAuthSession._inAppPath(returnTo),
-        ),
+        PendingAuthorization.signOut(state: state, returnTo: returnTo),
       );
       await _redirect(
         _client.logoutUri(
