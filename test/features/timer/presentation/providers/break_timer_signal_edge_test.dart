@@ -61,12 +61,7 @@ void main() {
         timerRepositoryProvider.overrideWithValue(repository),
         timerWsClientProvider.overrideWithValue(client),
         currentUserProvider.overrideWithValue(
-          AuthUser(
-            id: 'me',
-            email: 'me@example.com',
-            emailVerified: true,
-            createdAt: DateTime.utc(2026),
-          ),
+          AuthUser(id: 'me', email: 'me@example.com', emailVerified: true),
         ),
         timerHistoryProvider.overrideWith((ref) async => <TimerRead>[]),
         todosProvider.overrideWith((ref, groupId) async => <TodoRead>[]),

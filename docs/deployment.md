@@ -56,6 +56,7 @@ checkout
   → flutter pub get
   → .env 생성 (GitHub vars)
   → build_runner (코드 생성)
+  → 계정 화면 설정 적용 (AUTH_PUBLIC_URL·API_BASE_URL → vercel.json, 사이트 빌드. TURNSTILE_SITE_KEY → 사이트 빌드)
   → tool/build_web.sh --no-pub --wasm --release (앱 빌드 + 웹 페이지 빌드를 build/web에 합침)
   → 랜딩 미리보기 그림 찍기 (build/web/landing/previews/)
   → vercel pull (프로젝트 설정)
@@ -71,7 +72,7 @@ checkout
 
 ## 웹 페이지와 앱 빌드
 
-랜딩(`/`)·체험하기(`/demo`)·모임 소개(`/meet`)·타이머 안내(`/timer`)·약관과 방침(`/privacy`·`/terms`·`/trust`)은 `site/`의 SvelteKit 프로젝트가 정적 HTML로 만듭니다. `web/`에는 앱(Flutter)이 쓰는 파일만 있습니다.
+랜딩(`/`)·체험하기(`/demo`)·모임 소개(`/meet`)·타이머 안내(`/timer`)·약관과 방침(`/privacy`·`/terms`·`/trust`)·계정 화면(`/account/…`)은 `site/`의 SvelteKit 프로젝트가 정적 HTML로 만듭니다. `web/`에는 앱(Flutter)이 쓰는 파일만 있습니다.
 
 `tool/build_web.sh`가 `flutter build web`으로 `build/web`을 만든 뒤 `site/`를 빌드해 그 결과(`site/build/`)를 `build/web`에 덮어씁니다. 인자는 `flutter build web`에 그대로 넘기고, `fvm`이 있으면 `fvm flutter`로 빌드합니다.
 
@@ -82,6 +83,8 @@ tool/build_web.sh --release
 - `index.html`은 `site/`의 랜딩이 `web/index.html`을 덮어씁니다. 랜딩과 체험하기 페이지는 `flutter_bootstrap.js`로 앱을 `#flutter-host`에 띄웁니다.
 - `web/index.html`은 `flutter run`과 `flutter build web`이 쓰는 앱만의 페이지입니다. `flutter run`에서는 랜딩(`/#/landing`)이 빈 화면입니다.
 - 앱과 같은 페이지에서 도는 스크립트(`site/static/landing/*.js`)는 빌드를 거치지 않고 같은 경로로 나갑니다.
+- 계정 화면은 빌드할 때 환경 변수 `AUTH_PUBLIC_URL`(auth의 외부 주소), `API_BASE_URL`(로그인 화면의 게스트 참여가 부르는 backend), `TURNSTILE_SITE_KEY`를 읽습니다. 주소가 없으면 기본 주소(`https://auth.momeet.date`, `https://api.momeet.date`)가 들어갑니다(`site/README.md`의 계정 화면).
+- 계정 화면의 시작 스크립트는 페이지 안이 아니라 `account/<화면>.start.js` 파일에 있습니다. 계정 화면의 `Content-Security-Policy`가 인라인 스크립트를 허용하지 않기 때문입니다.
 
 ---
 
@@ -126,13 +129,35 @@ docker run --rm -u $(id -u):$(id -g) -e CHROME_PATH=/usr/bin/chromium-browser \
 
 | 변수 | 용도 | 공개 여부 |
 |------|------|-----------|
-| `API_BASE_URL` | 백엔드 API 서버 URL. 인증(Ory Kratos)도 `API_BASE_URL/auth`로 부른다 | 클라이언트 공개 값 |
+| `API_BASE_URL` | 백엔드 API 서버 URL | 클라이언트 공개 값 |
+| `AUTH_URL` | 인증 서버 주소(끝에 `/` 없이). 인증 서버의 `AUTH_PUBLIC_URL`과 같다 | 클라이언트 공개 값 |
+| `OAUTH_CLIENT_ID` | 인증 서버에 등록한 이 앱의 `client_id` | 클라이언트 공개 값 |
+| `OAUTH_AUDIENCE` | 인가 요청의 `audience`. backend의 `OIDC_AUDIENCE`와 같은 값 | 클라이언트 공개 값 |
 | `REALTIME_BACKEND` | 타이머 실시간 소켓 모드. backend의 `REALTIME_BACKEND`와 같은 값을 넣는다. `inprocess`(기본): `/v1/ws/timers`, `cloudflare`: `/realtime/ws` | 클라이언트 공개 값 |
-| `TURNSTILE_SITE_KEY` | 게스트로 모임에 들어갈 때 띄우는 Cloudflare Turnstile 위젯의 사이트 키. 비우면 게스트 입장을 두지 않는다 | 클라이언트 공개 값 |
+| `TURNSTILE_SITE_KEY` | 게스트가 약관에 다시 동의하거나 게스트 계정을 지울 때 띄우는 Cloudflare Turnstile 위젯의 사이트 키. 비우면 두 기능을 두지 않는다 | 클라이언트 공개 값 |
 
 로컬에서는 `assets/.env.example`을 `assets/.env`로 복사해 쓴다. 예시의 `TURNSTILE_SITE_KEY`는 Cloudflare의 테스트 사이트 키(늘 통과)이고, backend의 테스트 비밀 키(`TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`)와 함께 쓴다.
 
 Turnstile 위젯에는 쿠키를 쓰는 설정(사전 승인, pre-clearance)을 켜지 않는다. 앱은 쿠키 없이 토큰만 보낸다.
+
+### 로그인 연결
+
+앱은 인증 서버의 인가 코드 Flow(PKCE)로 로그인한다. 로그인·회원 가입·비밀번호 찾기·게스트 참여 화면은 인증 서버가 보내는 웹 페이지에 있고, 앱에는 없다. 연결 방법은 auth 저장소의 `docs/integrate/client.md`에 있다.
+
+인증 서버에 이 앱을 클라이언트로 등록할 때 다음 값을 쓴다.
+
+| 항목 | 값 |
+| --- | --- |
+| `redirect_uri` | `<앱 주소>/oauth/callback` (예: `https://mo.momeet.date/oauth/callback`) |
+| 인증 방식 | 공개 클라이언트(`token_endpoint_auth_method`가 `none`) |
+| `scope` | `openid offline_access` |
+| `audience` | `OAUTH_AUDIENCE`와 같은 값 |
+
+인증 서버의 `CORS_ALLOWED_ORIGINS`에 앱 주소(예: `https://mo.momeet.date`)를 넣는다. 앱이 토큰 요청을 브라우저에서 보내기 때문이다.
+
+토큰은 브라우저의 보안 저장소(`localStorage`의 `FlutterSecureStorage.momeet.oauth_tokens`, 암호화)에 두고, 로그인 요청(state·code_verifier)은 탭의 `sessionStorage`에 둔다. 웹 페이지는 토큰 키가 있는지로 첫 화면을 정한다(`site/static/landing/state.js`).
+
+웹이 아닌 빌드(Android, iOS)에서는 아직 로그인할 수 없다. 로그인 화면은 웹에서 로그인하라고 안내한다.
 
 ### 레포에 커밋하지 않는 이유
 
@@ -172,8 +197,10 @@ Turnstile 위젯에는 쿠키를 쓰는 설정(사전 승인, pre-clearance)을 
 `/privacy`·`/terms`·`/trust`(개인정보 보호 조치 안내)·`/meet`(모임 소개)·`/timer`(집중 타이머 안내)·`/demo`(체험하기)는 `site/`가 만든 정적 페이지 `privacy.html`·`terms.html`·`trust.html`·`meet.html`·`timer.html`·`demo.html`로 보냅니다.
 `demo.html`은 랜딩 없이 체험하기의 제목·설명과 앱을 담은 페이지이고, `site/static/landing/kratos-paths.js`가 주소를 `/#/demo`로 바꿔
 체험하기 화면을 바로 엽니다. 랜딩과 체험하기 페이지는 `<base href="/">`를 적습니다.
+계정 화면 `/account/login`·`/account/registration`·`/account/verification`·`/account/recovery`·`/account/settings`·`/account/consent`·`/account/error`는 `account/<화면>.html`로 보냅니다. 이 페이지들은 `noindex`를 적어 검색 결과에 넣지 않습니다.
 그 밖의 경로는 SPA(Single Page Application) 라우팅을 위해 파일이 없으면 `index.html`로 폴백합니다.
 `index.html`의 canonical은 `https://mo.momeet.date/`이므로, `index.html`로 응답하는 앱 경로(`/login`, `/meetings/<모임 번호>`, 없는 경로 등)는 검색 엔진에 랜딩과 같은 주소로 잡힙니다.
+로그인 콜백 `/oauth/callback?code=…&state=…`도 `index.html`로 응답하고, `site/static/landing/kratos-paths.js`가 주소를 `/#/oauth/callback?…`로 바꿔 앱을 띄웁니다. 앱은 첫 화면을 그리기 전에 로그인을 마치고 주소를 돌아갈 화면으로 바꿉니다.
 검색 엔진용 `sitemap.xml`은 사이트 빌드가 빌드한 페이지를 훑어 만듭니다(`svelte-sitemap`, `site/vite.config.ts`). 공개 페이지를 더하면 따로 적지 않아도 들어가고, 계정 화면(`account/`)은 빠집니다. `robots.txt`는 `site/static/`에 있는 파일 그대로 내보냅니다.
 `index.html`·`meet.html`·`demo.html`·`timer.html`의 `<head>`에 있는 구조화 데이터(`application/ld+json`, 소스는 각 `+page.svelte`의 `jsonLd`)는 그 페이지의 제목·설명과 같은 글을 쓰므로, 제목이나 설명을 고치면 함께 고칩니다. 자주 묻는 질문(`FAQPage`)도 화면에 보이는 질문·답과 같은 글입니다.
 앱의 해시 라우트로 쓴 모임 소개(`/#/meet`, 끝의 `/`·쿼리 포함)는 `site/static/landing/kratos-paths.js`가 앱이 뜨기 전이나 주소의
@@ -189,6 +216,20 @@ Turnstile 위젯에는 쿠키를 쓰는 설정(사전 승인, pre-clearance)을 
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin`. 다른 출처로는 origin만 보내므로 경로·쿼리(일회용 코드 등)가 나가지 않는다 |
 | `X-Frame-Options` | `DENY` |
+
+둘째 항목(`"src": "/account/(.*)"`)은 계정 화면과 그 시작 스크립트에만 `Content-Security-Policy`를 붙입니다.
+
+| 지시문 | 값 |
+|--------|----|
+| `default-src` | `'none'` |
+| `script-src` | `'self'`, `https://challenges.cloudflare.com`(Turnstile 위젯) |
+| `style-src` | `'self'`와 계정 화면의 인라인 `style` 속성 두 개의 해시(`'unsafe-hashes'`) |
+| `font-src`, `img-src` | `'self'` |
+| `connect-src` | auth 주소와 backend 주소. 기본값 `https://auth.momeet.date`, `https://api.momeet.date`이고 저장소 변수 `AUTH_PUBLIC_URL`, `API_BASE_URL`로 바꾼다 |
+| `frame-src` | `https://challenges.cloudflare.com`(Turnstile 위젯) |
+| `base-uri`, `form-action`, `frame-ancestors` | `'none'` |
+
+`site/`의 `pnpm build`가 이 규칙이 계정 화면 주소에만 맞고, `connect-src`가 빌드한 계정 화면의 auth·backend 주소와 같은지 확인합니다.
 
 Flutter 로더는 `web/flutter_bootstrap.js` 템플릿에 있습니다.
 
@@ -208,10 +249,14 @@ Flutter 로더는 `web/flutter_bootstrap.js` 템플릿에 있습니다.
 
 | Variable | 용도 |
 |----------|------|
-| `API_BASE_URL` | 백엔드 API 서버 URL (인증은 `API_BASE_URL/auth`) |
+| `API_BASE_URL` | 백엔드 API 서버 URL. 계정 화면의 게스트 참여도 이 주소를 부른다. 기본 주소 `https://api.momeet.date`와 다르면 빌드 전에 `vercel.json`의 `Content-Security-Policy` 주소도 바꾼다 |
+| `AUTH_URL` | 앱이 OAuth 요청을 보내는 인증 서버 주소. 계정 화면의 `AUTH_PUBLIC_URL`과 같은 주소를 넣는다(끝에 `/` 없이) |
+| `OAUTH_CLIENT_ID` | 인증 서버에 등록한 앱의 `client_id` |
+| `OAUTH_AUDIENCE` | 인가 요청의 `audience` (backend의 `OIDC_AUDIENCE`) |
 | `REALTIME_BACKEND` | 타이머 실시간 소켓 모드 (`inprocess` 또는 `cloudflare`, 비우면 `inprocess`) |
-| `TURNSTILE_SITE_KEY` | Cloudflare Turnstile 사이트 키 (infra `terraform output turnstile_site_key`). 비우면 게스트 입장이 없다 |
+| `TURNSTILE_SITE_KEY` | Cloudflare Turnstile 사이트 키. 계정 화면의 게스트 참여와 앱의 게스트 다시 동의·계정 삭제에 쓴다. 빈 값이면 해당 기능을 두지 않는다 |
 | `SITE_URL` | 사이트 주소 (끝에 `/` 없이, 예: `https://example.com`). 소스에 적힌 기본 주소는 `https://mo.momeet.date`이고, 다른 값이면 빌드한 `index.html`·`meet.html`·`demo.html`·`timer.html`·`sitemap.xml`·`robots.txt`의 주소와 `twitter:domain`을 이 값으로 바꾼다. 비우면 기본 주소 그대로다 |
+| `AUTH_PUBLIC_URL` | 계정 화면이 요청하는 auth 주소 (끝에 `/` 없이, 예: `https://auth.example.com`). 소스에 적힌 기본 주소는 `https://auth.momeet.date`이고, 다른 값이면 빌드 전에 `vercel.json`의 `Content-Security-Policy` 주소를 이 값으로 바꾸고 사이트를 이 값으로 빌드한다. 비우면 기본 주소 그대로다 |
 | `NAVER_SITE_VERIFICATION` | 네이버 서치어드바이저 HTML 파일 확인의 파일 이름 (확장자 없이, 예: `naver0123abcd`). 값이 있으면 사이트 루트에 `<값>.html`을 만든다. 비우면 만들지 않는다 |
 
 !!! tip "환경변수 변경 시 재배포"

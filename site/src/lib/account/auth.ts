@@ -1,0 +1,268 @@
+// 계정 화면이 auth(Kratos, 클라이언트 승인 서비스)와 주고받는 요청. 쿠키를 함께 보내고, 토큰은 다루지 않는다.
+// 요구 사항은 auth 저장소의 docs/integrate/screens/common.md에 있다
+import { AUTH_PUBLIC_URL } from '$app/env/public';
+import { accountLinkMessage } from './outcome';
+
+const selfService = `${AUTH_PUBLIC_URL}/identity/self-service`;
+
+export type UiText = { id: number; text: string; type: string };
+
+export type UiNode = {
+  group?: string;
+  attributes: { name?: string; value?: string };
+  messages: UiText[];
+};
+
+export type Flow = {
+  id: string;
+  // Hydra의 인가 요청. 로그인 플로우를 login_challenge로 만들었을 때만 있다
+  oauth2_login_request?: { request_url?: string };
+  state?: string;
+  ui: { action: string; messages?: UiText[]; nodes: UiNode[] };
+  identity?: { traits?: { email?: string } };
+  // 로그인 화면이 아닌 곳(Google 로그인 등)에서 Kratos가 보낸 플로우에도 인가 요청의 login_challenge가 남는다
+  oauth2_login_challenge?: string;
+};
+
+type ContinueWith = { action: string; flow?: { id: string } };
+
+// auth가 돌려주는 JSON 중 화면이 읽는 필드. 응답마다 일부만 온다
+export type AuthBody = Partial<Flow> & {
+  error?: {
+    id?: string;
+    code?: number;
+    message?: string;
+    reason?: string;
+    details?: { continue_with?: ContinueWith[] };
+  };
+  redirect_browser_to?: string;
+  redirect_to?: string;
+  logout_url?: string;
+  session?: { id: string };
+  continue_with?: ContinueWith[];
+  client_id?: string;
+  client_name?: string;
+  requested_scope?: string[];
+};
+
+// status 0은 연결하지 못한 것이다
+export type AuthResponse = { status: number; body: AuthBody; retryAfter: string | null };
+
+export type SubmitValues = {
+  method: 'password' | 'code' | 'oidc';
+  provider?: string;
+  identifier?: string;
+  password?: string;
+  traits?: { email: string };
+  email?: string;
+  code?: string;
+  csrf_token?: string;
+};
+
+export type FlowName = 'login' | 'registration' | 'recovery' | 'verification' | 'settings';
+
+export type Screen = FlowName | 'consent' | 'error';
+
+// 게스트 단계의 요청(backend의 이름 찾기·생성, 게스트 로그인 제출)에 Cloudflare Turnstile 토큰을 싣는 헤더. 토큰은 한 번만 쓸 수 있다
+export function turnstileHeader(token: string) {
+  return { 'X-Turnstile-Token': token };
+}
+
+// auth에 JSON으로 요청한다. 연결하지 못하면 status 0을 돌려준다
+export async function call(
+  fetcher: typeof fetch,
+  url: string,
+  body?: SubmitValues | { consent_challenge: string; accept: boolean },
+  turnstileToken?: string
+): Promise<AuthResponse> {
+  let response: Response;
+
+  try {
+    response = await fetcher(url, {
+      method: body ? 'POST' : 'GET',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        ...(body && { 'Content-Type': 'application/json' }),
+        ...(turnstileToken && turnstileHeader(turnstileToken))
+      },
+      body: body && JSON.stringify(body)
+    });
+  } catch {
+    return { status: 0, body: {}, retryAfter: null };
+  }
+
+  // SAFETY: auth의 JSON 응답이다. 화면은 필드마다 있는지 확인하고 읽는다
+  const json = (await response.json().catch(() => ({}))) as AuthBody;
+
+  return { status: response.status, body: json, retryAfter: response.headers.get('Retry-After') };
+}
+
+// id가 있으면 그 플로우를 읽고, 없거나 읽지 못하면 params로 새로 만든다
+export async function loadFlow(
+  fetcher: typeof fetch,
+  name: FlowName,
+  id: string | null,
+  params: Record<string, string | null> = {}
+): Promise<AuthResponse> {
+  if (id) {
+    const res = await getFlow(fetcher, name, id);
+
+    if (res.status === 200) return res;
+  }
+
+  return call(fetcher, `${selfService}/${name}/browser${query(params)}`);
+}
+
+export function getFlow(fetcher: typeof fetch, name: FlowName, id: string): Promise<AuthResponse> {
+  return call(fetcher, `${selfService}/${name}/flows?id=${encodeURIComponent(id)}`);
+}
+
+// 플로우의 ui.action에 값과 그 플로우의 csrf_token을 보낸다. 게스트 로그인 제출만 turnstileToken을 싣는다
+export function submitFlow(
+  fetcher: typeof fetch,
+  flow: Flow,
+  values: SubmitValues,
+  turnstileToken?: string
+): Promise<AuthResponse> {
+  const csrf = nodeValue(flow, 'csrf_token');
+
+  return call(fetcher, flow.ui.action, { ...values, csrf_token: csrf }, turnstileToken);
+}
+
+// 플로우가 Google 로그인을 제공하는지. auth의 Kratos가 Google을 켰을 때만 oidc 버튼 node가 있다
+export function offersGoogle(flow: Flow): boolean {
+  return flow.ui.nodes.some(
+    (node) =>
+      node.group === 'oidc' &&
+      node.attributes.name === 'provider' &&
+      node.attributes.value === 'google'
+  );
+}
+
+// Google 계정을 연결할 기존 계정의 이메일. 연결을 요청한 로그인 플로우가 아니면 null
+export function accountLinkEmail(flow: Flow): string | null {
+  if (!flow.ui.messages?.some((message) => message.id === accountLinkMessage)) return null;
+
+  return nodeValue(flow, 'identifier') || null;
+}
+
+export function nodeValue(flow: Flow, name: string): string {
+  return flow.ui.nodes.find((node) => node.attributes.name === name)?.attributes.value ?? '';
+}
+
+// 브라우저의 Kratos 세션을 끝낸다
+export async function logout(fetcher: typeof fetch): Promise<AuthResponse> {
+  const res = await call(fetcher, `${selfService}/logout/browser`);
+
+  if (res.status !== 200 || !res.body.logout_url) return res;
+
+  return call(fetcher, res.body.logout_url);
+}
+
+// 이 브라우저의 앱이 로그인되어 있는지. 토큰은 암호화되어 있어 키만 본다(lib/core/auth/oauth/oauth_token_store.dart의 oauthTokensKey).
+// 저장소를 쓸 수 없으면 로그인하지 않은 것으로 본다
+export function appSignedIn(): boolean {
+  try {
+    return localStorage.getItem('FlutterSecureStorage.momeet.oauth_tokens') !== null;
+  } catch {
+    return false;
+  }
+}
+
+// 브라우저 세션 계정의 이메일. 세션을 읽지 못하면 null
+export async function sessionEmail(fetcher: typeof fetch): Promise<string | null> {
+  const res = await call(fetcher, `${AUTH_PUBLIC_URL}/identity/sessions/whoami`);
+
+  return (res.status === 200 && res.body.identity?.traits?.email) || null;
+}
+
+export function readConsentRequest(
+  fetcher: typeof fetch,
+  challenge: string
+): Promise<AuthResponse> {
+  return call(
+    fetcher,
+    `${AUTH_PUBLIC_URL}/consent/request?consent_challenge=${encodeURIComponent(challenge)}`
+  );
+}
+
+export function decideConsent(
+  fetcher: typeof fetch,
+  challenge: string,
+  accept: boolean
+): Promise<AuthResponse> {
+  return call(fetcher, `${AUTH_PUBLIC_URL}/consent`, { consent_challenge: challenge, accept });
+}
+
+export function readFlowError(fetcher: typeof fetch, id: string): Promise<AuthResponse> {
+  return call(fetcher, `${selfService}/errors?id=${encodeURIComponent(id)}`);
+}
+
+// 화면 사이에 주소로 넘기는 값은 flow와 login_challenge뿐이다
+export function accountHref(
+  screen: Screen,
+  flow: string | null | undefined,
+  loginChallenge: string | null
+): string {
+  // 인가 요청이 없으면 앱이 PKCE 로그인을 먼저 시작해야 토큰을 받을 수 있다.
+  if (screen === 'login' && !flow && !loginChallenge) return '/#/login';
+
+  return `/account/${screen}${query({ flow: flow ?? null, login_challenge: loginChallenge })}`;
+}
+
+// auth가 준 주소 중 http, https만 따른다. 상대 주소(이 사이트의 화면)는 현재 주소를 기준으로 푼다
+export function safeTarget(url: string, base: string): string | null {
+  let target: URL;
+
+  try {
+    target = new URL(url, base);
+  } catch {
+    return null;
+  }
+
+  return target.protocol === 'https:' || target.protocol === 'http:' ? target.href : null;
+}
+
+export function continueFlowId(
+  items: ContinueWith[] | undefined,
+  action: 'show_verification_ui' | 'show_settings_ui'
+): string | null {
+  return items?.find((item) => item.action === action)?.flow?.id ?? null;
+}
+
+// 값이 없는 매개변수를 뺀 쿼리 문자열. 하나도 없으면 빈 문자열
+function query(params: Record<string, string | null>): string {
+  const search = new URLSearchParams(
+    Object.entries(params).flatMap(([key, value]) => (value ? [[key, value]] : []))
+  ).toString();
+
+  return search ? `?${search}` : '';
+}
+
+// 메일의 인증·복구 링크에는 flow만 있다. 같은 탭에서 앱의 OAuth 요청이 진행 중일 때만 그 요청을 잇는다.
+// 앱이 콜백을 처리하면 momeet.oauth_pending을 지우므로 끝난 요청은 복원하지 않는다.
+export function accountLoginChallenge(
+  fromUrl: string | null,
+  storage?: Pick<Storage, 'getItem' | 'setItem'>
+): string | null {
+  const key = 'momeet.account_login_challenge';
+
+  try {
+    storage ??= sessionStorage;
+
+    if (fromUrl) {
+      storage.setItem(key, fromUrl);
+      storage.setItem(`${key}.at`, String(Date.now()));
+    } else if (storage.getItem('momeet.oauth_pending')) {
+      const saved = storage.getItem(key);
+      const age = Date.now() - Number(storage.getItem(`${key}.at`));
+
+      if (saved && age >= 0 && age < 10 * 60 * 1000) return saved;
+    }
+  } catch {
+    // 저장소를 쓸 수 없어도 주소의 challenge로 계속한다. 없으면 로그인 링크가 앱에서 다시 시작한다.
+  }
+
+  return fromUrl;
+}

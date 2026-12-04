@@ -1,7 +1,7 @@
 // Cloudflare Turnstile 확인 위젯 (게스트 단계의 토큰)
 //
 // 웹에서는 Cloudflare 스크립트를 불러와 플랫폼 뷰에 위젯을 그린다(turnstile_web.dart). 웹이 아니거나
-// 사이트 키가 없으면 위젯이 없고 게스트 입장을 두지 않는다. 테스트는 [turnstileFactoryProvider]를 가짜로 바꾼다.
+// 사이트 키가 없으면 위젯이 없고 게스트의 다시 동의와 게스트 계정 지우기를 두지 않는다. 테스트는 [turnstileFactoryProvider]를 가짜로 바꾼다.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

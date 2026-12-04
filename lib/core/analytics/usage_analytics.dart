@@ -26,12 +26,6 @@ enum UsageEvent {
   /// 로그인한 회원이 모임 화면을 열었다(모임 화면 하나에 한 번)
   meetingMemberArrived('meeting_member_arrived'),
 
-  /// 처음 쓰는 이름으로 게스트가 되어 들어갔다
-  meetingGuestEnteredNew('meeting_guest_entered_new'),
-
-  /// 이미 있는 게스트 이름으로 들어갔다
-  meetingGuestEnteredReturning('meeting_guest_entered_returning'),
-
   /// 게스트로 넣은 시간을 회원 계정으로 옮겼다
   meetingGuestConverted('meeting_guest_converted');
 

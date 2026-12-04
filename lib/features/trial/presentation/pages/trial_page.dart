@@ -44,7 +44,7 @@ const _stageHeight = 440.0;
 /// 다음에 누를 컨트롤은 [TrialSpotlight]로 강조한다([trialSpotlightOf]). 방금 누른 것으로 얻은 것을 말하는
 /// 앞 줄은 보상 줄로 먼저 보이고 큰 한 줄이 그 뒤에 온다([TrialPrompt], [trialLeadRewards]).
 ///
-/// 끝 전까지 머리띠 오른쪽에 단계 표시와 '건너뛰기'(가입 화면으로 간다)를 둔다. 끝에는 가입하기와, 누르면 모임
+/// 끝 전까지 머리띠 오른쪽에 단계 표시와 '건너뛰기'(로그인으로 간다. 가입은 로그인 화면에서 한다)를 둔다. 끝에는 가입하기와, 누르면 모임
 /// 만들기와 견본 모임([trialMeeting])의 모임 화면 그림이 펼쳐지는 물음을 둔다([TrialEnd]). 끝이 화면보다 길면(가로로
 /// 눕힌 휴대폰) 첫머리(앞 줄과 한 줄)가 보이게 굴린다.
 ///
@@ -143,7 +143,7 @@ class _TrialState extends State<_Trial> with SingleTickerProviderStateMixin {
     );
   }
 
-  void _signUp() => context.goNamed(AppRoute.signup.name);
+  void _signUp() => context.goNamed(AppRoute.login.name);
 
   @override
   Widget build(BuildContext context) {

@@ -12,21 +12,20 @@ import 'package:momeet/router.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 
 import '../../helpers/fake_rest_clients.dart';
-import '../../helpers/kratos_mocks.dart';
+import '../../helpers/auth_harness.dart';
 import '../meeting/meeting_fixtures.dart';
 
 /// 실제 라우터(routerProvider)로 마이페이지에서 내 모임 전체 목록을 열고 닫을 때 브라우저에 알리는 주소를 본다.
 void main() {
-  late KratosTestHarness harness;
+  late AuthTestHarness harness;
   late FakeMeetingsClient meetings;
 
   setUpAll(() async {
-    registerKratosFallbacks();
     await initializeDateFormatting('ko');
   });
 
   setUp(() async {
-    harness = await KratosTestHarness.create();
+    harness = await AuthTestHarness.create();
     meetings = FakeMeetingsClient()
       ..mine = [
         for (var day = 1; day <= 7; day++)

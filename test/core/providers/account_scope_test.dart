@@ -17,17 +17,12 @@ class _Auth extends AuthNotifier {
   AuthStatus build() => const AuthStatus.unauthenticated();
 
   void signIn(String id) => state = AuthStatus.authenticated(
-    user: AuthUser(
-      id: id,
-      email: '$id@example.com',
-      emailVerified: true,
-      createdAt: DateTime.utc(2024, 1, 1),
-    ),
+    user: AuthUser(id: id, email: '$id@example.com', emailVerified: true),
     accessToken: 'jwt-${++_jwts}',
   );
 
   void enterAsGuest() => state = AuthStatus.guest(
-    guest: const GuestUser(id: 'g', handle: 'g@guest.invalid', name: '민수'),
+    guest: const GuestUser(id: 'g', name: '민수'),
     accessToken: 'jwt-${++_jwts}',
   );
 

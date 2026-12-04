@@ -4,30 +4,28 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/core/providers/my_profile_provider.dart';
 import 'package:momeet/features/auth/presentation/pages/account_deletion_pending_page.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 
 import '../../../../helpers/fake_rest_clients.dart';
-import '../../../../helpers/kratos_mocks.dart';
+import '../../../../helpers/auth_harness.dart';
 import '../../../../helpers/pump_app.dart';
 
 const _cancel = '탈퇴 취소하고 계속 이용';
 const _logout = '로그아웃';
 
 void main() {
-  late KratosTestHarness harness;
+  late AuthTestHarness harness;
   late FakeUsersClient users;
 
   setUpAll(() async {
-    registerKratosFallbacks();
     await initializeDateFormatting('ko_KR');
   });
 
   setUp(() async {
-    harness = await KratosTestHarness.create();
+    harness = await AuthTestHarness.create();
     users = FakeUsersClient(consentRequired: false, deletionPending: true);
   });
 
@@ -129,29 +127,15 @@ void main() {
 
   group('로그아웃', () {
     testWidgets('누르면 탈퇴를 취소하지 않고 로그아웃한다', (tester) async {
-      when(() => harness.kratos.logout(any())).thenAnswer((_) async {});
       final container = await pumpPage(tester);
 
       await tester.tap(find.text(_logout));
       await tester.pump();
       await tester.pump();
 
-      verify(() => harness.kratos.logout(KratosTestHarness.sessionToken));
+      expect(harness.server.revoked, ['rt-0']);
       expect(container.read(isAuthenticatedProvider), isFalse);
       expect(users.deletionCancels, 0);
-    });
-
-    testWidgets('로그아웃하지 못하면 알리고 로그인 상태로 남는다', (tester) async {
-      when(
-        () => harness.kratos.logout(any()),
-      ).thenThrow(httpError('/self-service/logout/api', 500));
-      final container = await pumpPage(tester);
-
-      await tapText(tester, _logout);
-
-      expect(find.textContaining('로그아웃 실패'), findsOneWidget);
-      expect(container.read(isAuthenticatedProvider), isTrue);
-      expect(enabled(tester, _logout), isTrue);
     });
   });
 
@@ -170,7 +154,6 @@ void main() {
     });
 
     testWidgets('로그아웃할 수 있다', (tester) async {
-      when(() => harness.kratos.logout(any())).thenAnswer((_) async {});
       users.readError = httpError('/v1/users/me', 500);
       final container = await pumpPage(tester);
 

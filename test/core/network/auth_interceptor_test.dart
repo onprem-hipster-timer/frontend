@@ -4,15 +4,13 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:momeet/core/network/dio_provider.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/core/providers/my_profile_provider.dart';
-import 'package:momeet/shared/api/kratos/kratos_models.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 
 import '../../helpers/fake_rest_clients.dart';
-import '../../helpers/kratos_mocks.dart';
+import '../../helpers/auth_harness.dart';
 
 /// 백엔드 역할: 요청을 기록하고 [statuses] 순서대로 [body]로 응답한다 (마지막 값은 반복)
 class _FakeBackend implements HttpClientAdapter {
@@ -43,6 +41,34 @@ class _FakeBackend implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// 백엔드 역할: [token]과 같은 Authorization만 200, 나머지는 401
+class _TokenBackend implements HttpClientAdapter {
+  _TokenBackend(this.token);
+
+  final String token;
+  var accepted = 0;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final ok = options.headers['Authorization'] == token;
+    if (ok) accepted++;
+    return ResponseBody.fromString(
+      '{}',
+      ok ? 200 : 401,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 final _testDioProvider = Provider<Dio>((ref) {
   final dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'));
   dio.interceptors.add(AuthInterceptor(ref, dio));
@@ -50,9 +76,7 @@ final _testDioProvider = Provider<Dio>((ref) {
 });
 
 void main() {
-  late KratosTestHarness harness;
-
-  setUpAll(registerKratosFallbacks);
+  late AuthTestHarness harness;
 
   Future<(ProviderContainer, Dio)> boot(
     _FakeBackend backend, {
@@ -74,8 +98,8 @@ void main() {
   String? authorization(RequestOptions options) =>
       options.headers['Authorization'] as String?;
 
-  test('요청에 지금 JWT를 붙인다', () async {
-    harness = await KratosTestHarness.create();
+  test('요청에 지금 토큰을 붙인다', () async {
+    harness = await AuthTestHarness.create();
     final backend = _FakeBackend([200]);
     final (_, dio) = await boot(backend);
 
@@ -87,8 +111,8 @@ void main() {
     );
   });
 
-  test('요청이 직접 담은 JWT는 지금 JWT로 바꾸지 않는다', () async {
-    harness = await KratosTestHarness.create();
+  test('요청이 직접 담은 토큰은 지금 토큰으로 바꾸지 않는다', () async {
+    harness = await AuthTestHarness.create();
     final backend = _FakeBackend([200]);
     final (_, dio) = await boot(backend);
 
@@ -100,14 +124,13 @@ void main() {
     expect(authorization(backend.requests.single), 'Bearer entering');
   });
 
-  test('만료가 가까운 JWT는 요청 전에 새로 받는다', () async {
-    harness = await KratosTestHarness.create(
-      accessTokenExpiresIn: const Duration(seconds: 30),
-    );
+  test('만료가 가까운 토큰은 요청 전에 새로 받는다', () async {
+    harness = await AuthTestHarness.create();
     final backend = _FakeBackend([200]);
-    final (_, dio) = await boot(backend);
+    final (container, dio) = await boot(backend);
+    await _expireSoon(harness, container);
     final renewed = testJwt();
-    harness.accessToken = renewed;
+    harness.server.nextAccessToken = renewed;
 
     await dio.get<dynamic>('/v1/users/me');
 
@@ -115,7 +138,7 @@ void main() {
   });
 
   test('미인증이면 Authorization 없이 보낸다', () async {
-    harness = await KratosTestHarness.create(authenticated: false);
+    harness = await AuthTestHarness.create(authenticated: false);
     final backend = _FakeBackend([200]);
     final (_, dio) = await boot(backend);
 
@@ -124,12 +147,12 @@ void main() {
     expect(authorization(backend.requests.single), isNull);
   });
 
-  test('401이면 JWT를 한 번 새로 받아 재시도한다', () async {
-    harness = await KratosTestHarness.create();
+  test('401이면 토큰을 한 번 새로 받아 재시도한다', () async {
+    harness = await AuthTestHarness.create();
     final backend = _FakeBackend([401, 200]);
     final (_, dio) = await boot(backend);
     final renewed = testJwt();
-    harness.accessToken = renewed;
+    harness.server.nextAccessToken = renewed;
 
     final response = await dio.get<dynamic>('/v1/users/me');
 
@@ -139,7 +162,7 @@ void main() {
   });
 
   test('재시도도 401이면 더 시도하지 않고 오류를 낸다', () async {
-    harness = await KratosTestHarness.create();
+    harness = await AuthTestHarness.create();
     final backend = _FakeBackend([401, 401]);
     final (container, dio) = await boot(backend);
 
@@ -158,10 +181,10 @@ void main() {
   });
 
   test('세션이 끝났으면 재시도하지 않고 미인증이 된다', () async {
-    harness = await KratosTestHarness.create();
+    harness = await AuthTestHarness.create();
     final backend = _FakeBackend([401]);
     final (container, dio) = await boot(backend);
-    when(() => harness.kratos.whoami(any())).thenAnswer((_) async => null);
+    harness.server.reply = TokenReply.invalidGrant;
 
     await expectLater(
       dio.get<dynamic>('/v1/users/me'),
@@ -171,18 +194,12 @@ void main() {
     expect(container.read(isAuthenticatedProvider), isFalse);
   });
 
-  test('JWT를 받지 못하면 요청을 보내지 않는다', () async {
-    harness = await KratosTestHarness.create(
-      accessTokenExpiresIn: const Duration(seconds: 30),
-    );
+  test('토큰을 받지 못하면 요청을 보내지 않는다', () async {
+    harness = await AuthTestHarness.create();
     final backend = _FakeBackend([200]);
-    final (_, dio) = await boot(backend);
-    when(() => harness.kratos.whoami(any())).thenThrow(
-      DioException(
-        requestOptions: RequestOptions(path: '/sessions/whoami'),
-        type: DioExceptionType.connectionError,
-      ),
-    );
+    final (container, dio) = await boot(backend);
+    await _expireSoon(harness, container);
+    harness.server.reply = TokenReply.unavailable;
 
     await expectLater(
       dio.get<dynamic>('/v1/users/me'),
@@ -197,13 +214,68 @@ void main() {
     expect(backend.requests, isEmpty);
   });
 
+  test('여러 요청이 한꺼번에 401을 받아도 토큰은 한 번만 갱신하고 모두 새 토큰으로 다시 보낸다', () async {
+    harness = await AuthTestHarness.create();
+    final renewed = testJwt();
+    final backend = _TokenBackend('Bearer $renewed');
+    final (_, dio) = await boot(_FakeBackend([200]));
+    dio.httpClientAdapter = backend;
+    harness.server.nextAccessToken = renewed;
+
+    final responses = await Future.wait([
+      for (var i = 0; i < 10; i++) dio.get<dynamic>('/v1/todos'),
+    ]);
+
+    expect(responses.every((r) => r.statusCode == 200), isTrue);
+    expect(harness.server.tokenForms, hasLength(1));
+    expect(backend.accepted, 10);
+  });
+
+  test('401 뒤 갱신하려는데 인증 서버에 닿지 않으면 세션을 두고 401 오류를 그대로 낸다', () async {
+    harness = await AuthTestHarness.create();
+    final backend = _FakeBackend([401]);
+    final (container, dio) = await boot(backend);
+    harness.server.reply = TokenReply.unavailable;
+
+    await expectLater(
+      dio.get<dynamic>('/v1/users/me'),
+      throwsA(
+        isA<DioException>().having(
+          (e) => e.response?.statusCode,
+          'status',
+          401,
+        ),
+      ),
+    );
+    expect(backend.requests, hasLength(1));
+    expect(container.read(isAuthenticatedProvider), isTrue);
+    expect(await harness.storedTokens(), isNotNull);
+  });
+
+  test('401로 갱신하는 사이 로그아웃하면 늦게 온 토큰으로 다시 보내지 않고 미인증이다', () async {
+    harness = await AuthTestHarness.create();
+    final backend = _FakeBackend([401, 200]);
+    final (container, dio) = await boot(backend);
+    final release = Completer<void>();
+    harness.server.hold = release.future;
+
+    final request = dio.get<dynamic>('/v1/users/me');
+    await pumpEventQueue();
+    await container.read(authProvider.notifier).signOut();
+    release.complete();
+
+    await expectLater(request, throwsA(isA<DioException>()));
+    expect(backend.requests, hasLength(1));
+    expect(container.read(authProvider), isA<AuthUnauthenticated>());
+  });
+
   group('탈퇴 대기 중이라 거절되면', () {
     const pendingBody = '{"message": "account_deletion_pending"}';
     late FakeUsersClient users;
 
     /// 탈퇴 전 프로필을 받아 둔 뒤, 다른 곳에서 탈퇴를 신청한 상태로 만든다.
     Future<(ProviderContainer, Dio)> bootSignedIn(_FakeBackend backend) async {
-      harness = await KratosTestHarness.create();
+      harness = await AuthTestHarness.create();
       users = FakeUsersClient(consentRequired: false);
       final (container, dio) = await boot(backend, users: users);
       await container.read(myProfileProvider.future);
@@ -295,7 +367,7 @@ void main() {
 
     /// 동의한 프로필을 받아 둔 뒤, 약관 버전이 바뀌어 다시 동의가 필요한 상태로 만든다.
     Future<(ProviderContainer, Dio)> bootSignedIn(_FakeBackend backend) async {
-      harness = await KratosTestHarness.create();
+      harness = await AuthTestHarness.create();
       users = FakeUsersClient(consentRequired: false);
       final (container, dio) = await boot(backend, users: users);
       await container.read(myProfileProvider.future);
@@ -400,13 +472,13 @@ void main() {
     late FakeUsersClient users;
 
     Future<(ProviderContainer, Dio)> bootGuest(_FakeBackend backend) async {
-      harness = await KratosTestHarness.create();
-      harness.stubGuestSession();
+      harness = await AuthTestHarness.create();
+      await harness.stubGuestSession();
       users = FakeUsersClient(consentRequired: false);
       return boot(backend, users: users);
     }
 
-    test('게스트 요청에는 게스트 JWT를 붙이고 회원 프로필은 받지 않는다', () async {
+    test('게스트 요청에는 게스트 토큰을 붙이고 회원 프로필은 받지 않는다', () async {
       final backend = _FakeBackend([200]);
       final (container, dio) = await bootGuest(backend);
 
@@ -457,7 +529,7 @@ void main() {
     test('거절(403)돼도 세션이 남았으면 게스트 상태에 지금은 게스트를 받지 않는다고 적고 오류를 그대로 낸다', () async {
       final backend = _FakeBackend([403]);
       final (container, dio) = await bootGuest(backend);
-      clearInteractions(harness.kratos);
+      harness.server.tokenForms.clear();
 
       await expectLater(
         dio.get<dynamic>('/v1/meetings/meeting-1'),
@@ -471,14 +543,14 @@ void main() {
         container.read(currentGuestDenialProvider),
         GuestDenial.notAcceptingGuests,
       );
-      verify(() => harness.kratos.whoami(any())).called(1);
+      expect(harness.server.tokenForms, hasLength(1));
       expect(backend.requests, hasLength(1), reason: '다시 보내지 않는다');
     });
 
     test('거절(403)됐는데 세션이 끝났으면 미인증이 되고 그 까닭은 지워진 게스트다', () async {
       final backend = _FakeBackend([403]);
       final (container, dio) = await bootGuest(backend);
-      when(() => harness.kratos.whoami(any())).thenAnswer((_) async => null);
+      harness.server.reply = TokenReply.invalidGrant;
 
       await expectLater(
         dio.get<dynamic>('/v1/meetings/meeting-1'),
@@ -489,7 +561,7 @@ void main() {
         container.read(authProvider),
         const AuthStatus.unauthenticated(reason: AuthEndReason.guestRemoved),
       );
-      expect(await harness.storedSessionToken(), isNull);
+      expect(await harness.storedTokens(), isNull);
     });
 
     test('여러 요청이 한꺼번에 거절(403)돼도 세션은 한 번만 확인한다', () async {
@@ -497,14 +569,8 @@ void main() {
       final (container, dio) = await bootGuest(backend);
       // 확인이 끝나기 전에 세 거절이 모두 닿는다
       final gate = Completer<void>();
-      when(() => harness.kratos.whoami(any())).thenAnswer((_) async {
-        await gate.future;
-        return KratosSession.guest(
-          guest: testGuest,
-          accessToken: harness.accessToken,
-        );
-      });
-      clearInteractions(harness.kratos);
+      harness.server.hold = gate.future;
+      harness.server.tokenForms.clear();
 
       final requests = Future.wait([
         for (var i = 0; i < 3; i++)
@@ -517,7 +583,7 @@ void main() {
       gate.complete();
       await requests;
 
-      verify(() => harness.kratos.whoami(any())).called(1);
+      expect(harness.server.tokenForms, hasLength(1));
       expect(
         container.read(currentGuestDenialProvider),
         GuestDenial.notAcceptingGuests,
@@ -527,7 +593,7 @@ void main() {
     test('약관 동의가 필요해 거절(428)되면 게스트 상태에 적고, 동의를 남기면 지운다', () async {
       final backend = _FakeBackend([428]);
       final (container, dio) = await bootGuest(backend);
-      clearInteractions(harness.kratos);
+      harness.server.tokenForms.clear();
 
       await expectLater(
         dio.post<dynamic>('/v1/meetings/meeting-1/participate'),
@@ -537,14 +603,14 @@ void main() {
         container.read(currentGuestDenialProvider),
         GuestDenial.consentRequired,
       );
-      verifyNever(() => harness.kratos.whoami(any()));
+      expect(harness.server.tokenForms, isEmpty);
 
       container.read(authProvider.notifier).guestDenialCleared();
       expect(container.read(currentGuestDenialProvider), isNull);
       expect(container.read(authProvider), isA<AuthGuest>());
     });
 
-    test('JWT를 새로 받아도 같은 게스트의 거절 까닭은 남는다', () async {
+    test('토큰을 새로 받아도 같은 게스트의 거절 까닭은 남는다', () async {
       final backend = _FakeBackend([428, 401, 200]);
       final (container, dio) = await bootGuest(backend);
 
@@ -552,7 +618,7 @@ void main() {
         dio.post<dynamic>('/v1/meetings/meeting-1/participate'),
         refusedWith(428),
       );
-      harness.accessToken = testJwt();
+      harness.server.nextAccessToken = guestJwt(testGuest);
       await dio.get<dynamic>('/v1/meetings/meeting-1');
 
       expect(
@@ -564,20 +630,32 @@ void main() {
 
   group('회원 요청의 거절은 게스트 경로를 타지 않는다', () {
     test('회원 요청이 403이면 세션을 확인하지 않고 상태도 그대로다', () async {
-      harness = await KratosTestHarness.create();
+      harness = await AuthTestHarness.create();
       final backend = _FakeBackend([403]);
       final (container, dio) = await boot(backend);
       final before = container.read(authProvider);
-      clearInteractions(harness.kratos);
+      harness.server.tokenForms.clear();
 
       await expectLater(
         dio.get<dynamic>('/v1/users/me'),
         throwsA(isA<DioException>()),
       );
 
-      verifyNever(() => harness.kratos.whoami(any()));
+      expect(harness.server.tokenForms, isEmpty);
       expect(container.read(authProvider), before);
       expect(container.read(currentGuestDenialProvider), isNull);
     });
   });
+}
+
+/// 로그인 상태의 토큰을 곧 만료되는 토큰으로 바꾼다(한 번 갱신해 곧 만료되는 토큰을 받는다)
+Future<void> _expireSoon(
+  AuthTestHarness harness,
+  ProviderContainer container,
+) async {
+  harness.server.nextAccessToken = testJwt(
+    expiresIn: const Duration(seconds: 30),
+  );
+  await container.read(authProvider.notifier).refreshAccessToken();
+  harness.server.tokenForms.clear();
 }

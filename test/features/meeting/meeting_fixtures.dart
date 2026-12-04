@@ -515,13 +515,7 @@ class FixedTimezone extends TimezoneNotifier {
 AuthUser meetingUser({
   String? name = '지현',
   String email = 'user@example.com',
-}) => AuthUser(
-  id: 'user-1',
-  email: email,
-  emailVerified: true,
-  createdAt: _at,
-  name: name,
-);
+}) => AuthUser(id: 'user-1', email: email, emailVerified: true, name: name);
 
 /// 모임 화면을 띄울 때 바꿔 끼우는 것. 로그인한 사람의 이름은 [name]이고, [signedIn]이 false면 로그인하지
 /// 않은 방문자다. [session]을 주면 그 값이 바뀔 때 로그인 상태가 바뀐다(세션이 끝나는 경우). [guest]를 주면

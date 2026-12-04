@@ -2,6 +2,8 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:momeet/core/auth/oauth/browser_location_stub.dart'
+    if (dart.library.js_interop) 'package:momeet/core/auth/oauth/browser_location_web.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// 웹에서 실행 중인지
@@ -15,10 +17,9 @@ final browserRouteProvider = Provider<String?>(
   (ref) => kIsWeb ? Uri.base.fragment : null,
 );
 
-/// 현재 탭을 [url]로 이동시킨다 (소셜 로그인 제공자로 보낼 때)
+/// 현재 탭을 [url]로 보낸다(로그인 화면으로 보낼 때). 지금 주소는 방문 기록에 남기지 않는다
 final browserRedirectProvider = Provider<Future<void> Function(Uri url)>(
-  (ref) =>
-      (url) => launchUrl(url, webOnlyWindowName: '_self'),
+  (ref) => leaveTo,
 );
 
 /// [url]을 새 탭(앱이면 외부 브라우저)으로 연다 (약관 보기)

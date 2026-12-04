@@ -270,7 +270,7 @@
       {#snippet text()}가입은 30초. 복잡한 설정 없이 바로 시작할 수 있습니다.{/snippet}
       {#snippet action()}
         <a
-          href="/#/signup"
+          href="/#/login"
           class="btn-primary btn-enter-app disabled"
           data-ready-text="무료로 시작하기"
         >

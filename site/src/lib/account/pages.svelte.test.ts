@@ -1,0 +1,2250 @@
+// 계정 화면(src/routes/account)을 브라우저에서 그리고, auth 대신 정해 둔 응답을 돌려주며 동작을 확인한다
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import { API_BASE_URL, AUTH_PUBLIC_URL } from '$app/env/public';
+import ConsentPage from '../../routes/account/consent/+page.svelte';
+import ErrorPage from '../../routes/account/error/+page.svelte';
+import LoginPage from '../../routes/account/login/+page.svelte';
+import RecoveryPage from '../../routes/account/recovery/+page.svelte';
+import RegistrationPage from '../../routes/account/registration/+page.svelte';
+import SettingsPage from '../../routes/account/settings/+page.svelte';
+import VerificationPage from '../../routes/account/verification/+page.svelte';
+import ClientApprovalScreen from '#lib/components/ClientApprovalScreen.svelte';
+import LoginScreen from '#lib/components/LoginScreen.svelte';
+import { accountLoginChallenge, type AuthBody, type Flow } from './auth';
+import type { GuestResponse } from './guest';
+import '../../routes/layout.css';
+
+// SvelteKit 앱 밖에서 그리므로 $app/env/public이 읽는 개발용 전역 값을 먼저 둔다
+vi.hoisted(() => {
+  Object.assign(globalThis, { __sveltekit_dev: { env: {} } });
+});
+
+// auth의 응답 본문이나 backend의 게스트 응답 본문
+type Reply = { status: number; body: AuthBody | GuestResponse['body'] };
+
+type Answer = Reply | Promise<Reply>;
+
+type Sent = { method: string; url: string; body: string; headers: Headers };
+
+// 주소에 path가 들어간 요청에 정해 둔 응답을 차례로 돌려준다. 받은 요청은 sent에 남는다
+function auth(routes: Array<[string, Answer[]]>): Sent[] {
+  const sent: Sent[] = [];
+  const queues = routes.map(([path, answers]) => ({ path, answers: [...answers] }));
+
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+
+    sent.push({
+      method: init?.method ?? 'GET',
+      url,
+      body: String(init?.body ?? ''),
+      headers: new Headers(init?.headers)
+    });
+
+    const queue = queues.find((q) => url.includes(q.path));
+    const answer = await (queue?.answers.length === 1 ? queue.answers[0] : queue?.answers.shift());
+
+    if (!answer) throw new TypeError('Failed to fetch');
+
+    // 204에는 본문을 실을 수 없다
+    return new Response(answer.status === 204 ? null : JSON.stringify(answer.body), {
+      status: answer.status
+    });
+  });
+
+  return sent;
+}
+
+function flow(id: string, nodes: Flow['ui']['nodes'] = [], state?: string): Flow {
+  return {
+    id,
+    state,
+    ui: {
+      action: `${AUTH_PUBLIC_URL}/identity/self-service/submit?flow=${id}`,
+      messages: [],
+      nodes: [{ attributes: { name: 'csrf_token', value: `csrf-${id}` }, messages: [] }, ...nodes]
+    }
+  };
+}
+
+function openAt(search: string) {
+  history.replaceState(null, '', `${location.pathname}${search}`);
+}
+
+type Visit = { url: string; type: NavigationType };
+
+let stopWatching = () => {};
+
+// 화면이 브라우저를 보낸 주소와 방식(push는 방문 기록에 남기고, replace는 지금 주소를 바꾼다).
+// 테스트 화면이 바뀌지 않게 해시만 바꾸는 이동만 따른다. 주소를 연 뒤에 부른다
+function watchNavigation(): Visit[] {
+  const visits: Visit[] = [];
+
+  const record = (event: NavigateEvent) => {
+    visits.push({ url: event.destination.url, type: event.navigationType });
+
+    if (!event.hashChange) event.preventDefault();
+  };
+
+  navigation.addEventListener('navigate', record);
+  stopWatching = () => navigation.removeEventListener('navigate', record);
+
+  return visits;
+}
+
+let originalSearch = '';
+
+beforeEach(() => {
+  originalSearch = location.search;
+  sessionStorage.removeItem('momeet.account_login_challenge');
+  sessionStorage.removeItem('momeet.oauth_pending');
+  localStorage.removeItem('FlutterSecureStorage.momeet.oauth_tokens');
+});
+
+afterEach(() => {
+  stopWatching();
+  vi.unstubAllGlobals();
+  history.replaceState(null, '', `${location.pathname}${originalSearch}`);
+});
+
+describe('로그인 화면', () => {
+  // Hydra가 login_challenge를 붙여 연다
+  beforeEach(() => openAt('?login_challenge=ch-1'));
+
+  it('Hydra가 보낸 login_challenge와 refresh=true로 로그인 플로우를 만든다', async () => {
+    const sent = auth([['/login/browser', [{ status: 200, body: flow('l1') }]]]);
+
+    openAt('?login_challenge=ch-1');
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    expect(sent[0].url).toBe(
+      `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&login_challenge=ch-1`
+    );
+  });
+
+  it('주소에 login_challenge도 flow도 없으면 플로우를 만들지 않고 앱의 로그인으로 주소를 바꾼다', async () => {
+    const sent = auth([['/login/browser', [{ status: 200, body: flow('l1') }]]]);
+
+    openAt('');
+    const visits = watchNavigation();
+
+    await render(LoginPage);
+
+    await vi.waitFor(() =>
+      expect(visits).toEqual([{ url: new URL('/#/login', location.href).href, type: 'replace' }])
+    );
+    expect(sent).toEqual([]);
+  });
+
+  it('주소에 login_challenge가 없어도 같은 탭의 앱 요청에서 복원하면 그 인가 요청으로 플로우를 만든다', async () => {
+    sessionStorage.setItem('momeet.oauth_pending', 'pending');
+    accountLoginChallenge('ch-saved');
+
+    const sent = auth([['/login/browser', [{ status: 200, body: flow('l1') }]]]);
+
+    openAt('');
+    const visits = watchNavigation();
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    expect(sent.map((s) => s.url)).toEqual([
+      `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&login_challenge=ch-saved`
+    ]);
+    expect(visits).toEqual([]);
+  });
+
+  it('주소에 flow가 있으면 새로 만들지 않고 그 플로우를 읽는다', async () => {
+    const sent = auth([['/login/flows', [{ status: 200, body: flow('l9') }]]]);
+
+    openAt('?flow=l9');
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    expect(sent.map((s) => s.url)).toEqual([
+      `${AUTH_PUBLIC_URL}/identity/self-service/login/flows?id=l9`
+    ]);
+  });
+
+  it('회원가입과 비밀번호 찾기 링크에 login_challenge를 넘긴다', async () => {
+    auth([['/login/browser', [{ status: 200, body: flow('l1') }]]]);
+
+    openAt('?login_challenge=ch-1&return_to=https://example.com');
+    const screen = await render(LoginPage);
+
+    await expect
+      .element(screen.getByRole('link', { name: '회원가입' }))
+      .toHaveAttribute('href', '/account/registration?login_challenge=ch-1');
+    await expect
+      .element(screen.getByRole('link', { name: '비밀번호를 잊으셨나요?' }))
+      .toHaveAttribute('href', '/account/recovery?login_challenge=ch-1');
+  });
+
+  it('로그인을 연달아 눌러도 제출은 한 번만 보낸다', async () => {
+    let finish: (answer: { status: number; body: AuthBody }) => void = () => {};
+
+    const pending = new Promise<{ status: number; body: AuthBody }>(
+      (resolve) => (finish = resolve)
+    );
+
+    const sent = auth([
+      ['/login/browser', [{ status: 200, body: flow('l1') }]],
+      ['/submit', [pending]]
+    ]);
+
+    const screen = await render(LoginPage);
+    const submit = screen.getByRole('button', { name: '로그인' });
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await submit.click();
+    submit.element().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    screen.container.querySelector('form')?.requestSubmit();
+
+    await expect.element(submit).toBeDisabled();
+    finish({ status: 400, body: flow('l1') });
+    await expect.element(submit).toBeEnabled();
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(1);
+  });
+
+  it('이메일이나 비밀번호가 틀리면 앱과 같은 문구로 알린다', async () => {
+    const wrong = flow('l1');
+
+    wrong.ui.messages = [
+      { id: 4000006, text: 'The provided credentials are invalid', type: 'error' }
+    ];
+    auth([
+      ['/login/browser', [{ status: 200, body: flow('l1') }]],
+      ['/submit', [{ status: 400, body: wrong }]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('wrong-password');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('이메일 또는 비밀번호가 올바르지 않습니다');
+  });
+
+  it('비밀번호 칸의 오류는 그 칸에 연결되어 읽힌다', async () => {
+    auth([
+      ['/login/browser', [{ status: 200, body: flow('l1') }]],
+      [
+        '/submit',
+        [
+          {
+            status: 400,
+            body: flow('l1', [
+              {
+                attributes: { name: 'password' },
+                messages: [{ id: 4000002, text: 'Property password is missing.', type: 'error' }]
+              }
+            ])
+          }
+        ]
+      ]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    const password = screen.getByLabelText('비밀번호', { exact: true });
+
+    await expect.element(password).toHaveAttribute('aria-invalid', 'true');
+    await expect.element(password).toHaveAccessibleDescription('필수 항목을 입력해주세요');
+  });
+
+  it('auth에 연결할 수 없으면 네트워크 연결을 확인하라고 알리고 제출할 수 없게 둔다', async () => {
+    auth([]);
+
+    const screen = await render(LoginPage);
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('네트워크 연결을 확인해주세요');
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeDisabled();
+  });
+
+  it.each([
+    [
+      '없는 인가 요청',
+      {
+        status: 400,
+        body: {
+          error: {
+            code: 400,
+            reason: 'Unable to get OAuth 2.0 Login Challenge.',
+            message: 'The request was malformed or contained invalid parameters'
+          }
+        }
+      }
+    ],
+    ['만료된 플로우', { status: 410, body: { error: { id: 'self_service_flow_expired' } } }]
+  ])('%s의 login_challenge로 열면 입력 칸 없이 다시 로그인 버튼만 둔다', async (_, answer) => {
+    auth([['/login/browser', [answer]]]);
+
+    openAt('?login_challenge=ch-old');
+    const screen = await render(LoginPage);
+
+    await expect
+      .element(screen.getByText(/^요청 시간이 지났습니다\.\s+처음부터 다시 시도해주세요$/))
+      .toBeVisible();
+
+    const again = screen.getByRole('link', { name: '다시 로그인' });
+
+    await expect.element(again).toHaveAttribute('href', '/#/login');
+    await expect.element(again).toHaveAttribute('data-sveltekit-reload');
+    await expect.element(screen.getByLabelText('이메일')).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('button', { name: '로그인' })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+    expect(
+      [...screen.container.querySelectorAll('a')].filter((a) =>
+        a.getAttribute('href')?.includes('ch-old')
+      )
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['연결할 수 없으면', [], '네트워크 연결을 확인해주세요'],
+    [
+      '요청 제한에 걸리면',
+      [{ status: 429, body: {} }],
+      '요청이 너무 많습니다. 잠시 후 다시 시도해주세요'
+    ],
+    [
+      '서버 오류가 나면',
+      [{ status: 500, body: {} }],
+      '오류가 발생했습니다. 잠시 후 다시 시도해주세요'
+    ]
+  ])(
+    'login_challenge로 플로우를 만들 때 %s 알리고 로그인 화면을 그대로 둔다',
+    async (_, answers, text) => {
+      auth(answers.length ? [['/login/browser', answers]] : []);
+
+      openAt('?login_challenge=ch-1');
+      const screen = await render(LoginPage);
+
+      await expect.element(screen.getByRole('alert')).toHaveTextContent(text);
+      await expect.element(screen.getByRole('button', { name: '로그인' })).toBeDisabled();
+      await expect
+        .element(screen.getByRole('link', { name: '회원가입' }))
+        .toHaveAttribute('href', '/account/registration?login_challenge=ch-1');
+      await expect
+        .element(screen.getByRole('link', { name: '다시 로그인' }))
+        .not.toBeInTheDocument();
+    }
+  );
+
+  it('로그인하면 auth가 준 주소로 가고 로그인 화면은 방문 기록에 남기지 않는다', async () => {
+    auth([
+      ['/login/browser', [{ status: 200, body: flow('l1') }]],
+      ['/submit', [signedInRedirect()]]
+    ]);
+
+    const visits = watchNavigation();
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await vi.waitFor(() => expect(visits).toEqual([{ url: hydraContinue(), type: 'replace' }]));
+  });
+
+  it('이메일 인증 전 계정으로 로그인하면 이메일 인증 화면으로 가고 로그인 화면은 방문 기록에 남긴다', async () => {
+    auth([
+      ['/login/browser', [{ status: 200, body: flow('l1') }]],
+      [
+        '/submit',
+        [
+          {
+            status: 403,
+            body: {
+              error: {
+                id: 'session_verified_address_required',
+                details: { continue_with: [{ action: 'show_verification_ui', flow: { id: 'v1' } }] }
+              }
+            }
+          }
+        ]
+      ]
+    ]);
+
+    const visits = watchNavigation();
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await vi.waitFor(() =>
+      expect(visits).toEqual([
+        {
+          url: new URL('/account/verification?flow=v1&login_challenge=ch-1', location.href).href,
+          type: 'push'
+        }
+      ])
+    );
+  });
+
+  it('제출한 플로우가 만료되었으면 새 플로우를 만들고 다시 시도하라고 알린다', async () => {
+    const sent = auth([
+      [
+        '/login/browser',
+        [
+          { status: 200, body: flow('l1') },
+          { status: 200, body: flow('l2') }
+        ]
+      ],
+      ['/submit', [{ status: 410, body: { error: { id: 'self_service_flow_expired' } } }]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('요청 시간이 지났습니다. 처음부터 다시 시도해주세요');
+    expect(sent.filter((s) => s.url.includes('/login/browser'))).toHaveLength(2);
+    await expect.element(screen.getByLabelText('이메일')).toHaveValue('haneul@example.com');
+  });
+
+  it('인가 요청 없는 플로우로 로그인해도 앱에서 계속할 수 있는 링크를 보인다', async () => {
+    auth([
+      ['/login/flows', [{ status: 200, body: flow('l1') }]],
+      ['/submit', [{ status: 200, body: { session: { id: 's1' } } }]]
+    ]);
+
+    openAt('?flow=l1');
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await expect.element(screen.getByRole('heading', { name: '모두모두 모여라!' })).toBeVisible();
+    await expect
+      .element(screen.getByRole('link', { name: '모모밋 이용하러 가기 →' }))
+      .toHaveAttribute('href', '/#/login');
+    await expect
+      .element(screen.getByRole('link', { name: '모모밋 이용하러 가기 →' }))
+      .toHaveAttribute('data-sveltekit-reload');
+    await expect.element(screen.getByLabelText('이메일')).not.toBeInTheDocument();
+  });
+
+  it('비밀번호 보기를 누르면 입력한 비밀번호를 글자로 보인다', async () => {
+    auth([['/login/browser', [{ status: 200, body: flow('l1') }]]]);
+
+    const screen = await render(LoginPage);
+    const password = screen.getByLabelText('비밀번호', { exact: true });
+
+    await expect.element(password).toHaveAttribute('type', 'password');
+    await screen.getByRole('button', { name: '비밀번호 보기' }).click();
+    await expect.element(password).toHaveAttribute('type', 'text');
+    await expect.element(screen.getByRole('button', { name: '비밀번호 숨기기' })).toBeVisible();
+  });
+});
+
+describe('회원가입 화면', () => {
+  it('이미 로그인한 브라우저면 로그아웃 버튼을 보이고, 로그아웃하면 가입 칸을 보인다', async () => {
+    const sent = auth([
+      [
+        '/registration/browser',
+        [
+          { status: 400, body: { error: { id: 'session_already_available' } } },
+          { status: 200, body: flow('r1') }
+        ]
+      ],
+      [
+        '/logout/browser',
+        [
+          {
+            status: 200,
+            body: { logout_url: `${AUTH_PUBLIC_URL}/identity/self-service/logout?token=t` }
+          }
+        ]
+      ],
+      ['/logout?token=t', [{ status: 204, body: {} }]]
+    ]);
+
+    const screen = await render(RegistrationPage);
+
+    await expect.element(screen.getByRole('alert')).toHaveTextContent('이미 로그인되어 있습니다');
+    await screen.getByRole('button', { name: '로그아웃' }).click();
+
+    await expect.element(screen.getByLabelText('이메일')).toBeVisible();
+    expect(sent.map((s) => s.url)).toContain(
+      `${AUTH_PUBLIC_URL}/identity/self-service/logout?token=t`
+    );
+  });
+
+  it('이메일과 비밀번호를 traits와 password로 보낸다', async () => {
+    const sent = auth([
+      ['/registration/browser', [{ status: 200, body: flow('r1') }]],
+      ['/submit', [{ status: 400, body: flow('r1') }]]
+    ]);
+
+    const screen = await render(RegistrationPage);
+
+    await screen.getByLabelText('이메일').fill(' haneul@example.com ');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByLabelText('비밀번호 확인').fill('momeet-2026');
+    await screen.getByRole('button', { name: '회원가입' }).click();
+
+    await vi.waitFor(() => expect(sent.some((s) => s.method === 'POST')).toBe(true));
+    expect(JSON.parse(sent.find((s) => s.method === 'POST')?.body ?? '')).toEqual({
+      method: 'password',
+      traits: { email: 'haneul@example.com' },
+      password: 'momeet-2026',
+      csrf_token: 'csrf-r1'
+    });
+  });
+
+  it('이메일 형식이 맞지 않다고 Kratos가 답하면 이메일 칸 아래에 올바른 이메일 주소를 입력하라고 알린다', async () => {
+    const rejected = flow('r1', [
+      {
+        attributes: { name: 'traits.email', value: 'haneul' },
+        messages: [{ id: 4000040, text: '"haneul" is not valid "email"', type: 'error' }]
+      }
+    ]);
+
+    auth([
+      ['/registration/browser', [{ status: 200, body: flow('r1') }]],
+      ['/submit', [{ status: 400, body: rejected }]]
+    ]);
+
+    const screen = await render(RegistrationPage);
+
+    await screen.getByLabelText('이메일').fill('haneul');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByLabelText('비밀번호 확인').fill('momeet-2026');
+    await screen.getByRole('button', { name: '회원가입' }).click();
+
+    await expect
+      .element(screen.getByLabelText('이메일'))
+      .toHaveAccessibleDescription('올바른 이메일 주소를 입력해주세요');
+    expect(screen.container.textContent).not.toContain('is not valid');
+  });
+});
+
+const googleNode = {
+  group: 'oidc',
+  attributes: { name: 'provider', value: 'google' },
+  messages: []
+};
+
+// Google 이메일로 이미 가입한 계정이 있을 때 Kratos가 로그인 화면에 flow만 붙여 보내는 플로우
+function accountLinkFlow(id: string): Flow {
+  const linking = flow(id, [
+    { attributes: { name: 'identifier', value: 'haneul@example.com' }, messages: [] },
+    googleNode
+  ]);
+
+  linking.oauth2_login_challenge = 'ch-google';
+  linking.ui.messages = [
+    {
+      id: 1010016,
+      text: 'You tried to sign in with "haneul@example.com", but that email is already used by another account.',
+      type: 'info'
+    }
+  ];
+
+  return linking;
+}
+
+// Kratos가 준 이동 주소. 지금 주소의 위치(#)만 바꾸므로 테스트 페이지를 떠나지 않는다. 주소를 바꾼 뒤에 만든다
+function googleRedirect() {
+  return {
+    status: 422,
+    body: {
+      error: { id: 'browser_location_change_required' },
+      redirect_browser_to: `${location.href.split('#')[0]}#accounts.google.com`
+    }
+  };
+}
+
+// 로그인을 마치면 Kratos가 422로 주는 Hydra 주소. 테스트 화면이 바뀌지 않게 해시만 다르다
+const hydraContinue = () => `${location.href.split('#')[0]}#hydra-continue`;
+
+function signedInRedirect() {
+  return {
+    status: 422,
+    body: {
+      error: { id: 'browser_location_change_required' },
+      redirect_browser_to: hydraContinue()
+    }
+  };
+}
+
+describe('Google 로그인', () => {
+  beforeEach(() => openAt('?login_challenge=ch-1'));
+
+  it('로그인 플로우에 Google이 없으면 Google 버튼을 두지 않는다', async () => {
+    auth([['/login/browser', [{ status: 200, body: flow('l1') }]]]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    await expect
+      .element(screen.getByRole('button', { name: 'Google 계정으로 계속하기' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('플로우를 받는 동안은 같은 자리에 막힌 Google 버튼을 두고, Google이 없으면 받은 뒤 버튼을 뺀다', async () => {
+    let finish: (answer: { status: number; body: AuthBody }) => void = () => {};
+
+    const pending = new Promise<{ status: number; body: AuthBody }>(
+      (resolve) => (finish = resolve)
+    );
+
+    auth([['/login/browser', [pending]]]);
+
+    const screen = await render(LoginPage);
+
+    await expect
+      .element(screen.getByRole('button', { name: '잠시만 기다려 주세요' }))
+      .toBeDisabled();
+    finish({ status: 200, body: flow('l1') });
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    await expect
+      .element(screen.getByRole('button', { name: '잠시만 기다려 주세요' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('Google이 아닌 소셜 로그인만 있으면 Google 버튼을 두지 않는다', async () => {
+    auth([
+      [
+        '/login/browser',
+        [
+          {
+            status: 200,
+            body: flow('l1', [{ ...googleNode, attributes: { name: 'provider', value: 'apple' } }])
+          }
+        ]
+      ]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    await expect
+      .element(screen.getByRole('button', { name: 'Google 계정으로 계속하기' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('Google 버튼을 누르면 플로우의 csrf_token과 함께 oidc와 google을 보내고 Kratos가 준 주소로 간다', async () => {
+    openAt('?login_challenge=ch-1');
+
+    const sent = auth([
+      ['/login/browser', [{ status: 200, body: flow('l1', [googleNode]) }]],
+      ['/submit', [googleRedirect()]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByRole('button', { name: 'Google 계정으로 계속하기' }).click();
+
+    await vi.waitFor(() => expect(location.hash).toBe('#accounts.google.com'));
+    expect(sent[0].url).toContain('login_challenge=ch-1');
+    expect(JSON.parse(sent.find((s) => s.method === 'POST')?.body ?? '')).toEqual({
+      method: 'oidc',
+      provider: 'google',
+      csrf_token: 'csrf-l1'
+    });
+  });
+
+  it('Google 버튼을 누르면 로그인 화면을 방문 기록에 남기고 Google로 간다', async () => {
+    auth([
+      ['/login/browser', [{ status: 200, body: flow('l1', [googleNode]) }]],
+      ['/submit', [googleRedirect()]]
+    ]);
+
+    const visits = watchNavigation();
+    const screen = await render(LoginPage);
+
+    await screen.getByRole('button', { name: 'Google 계정으로 계속하기' }).click();
+
+    await vi.waitFor(() =>
+      expect(visits).toEqual([{ url: googleRedirect().body.redirect_browser_to, type: 'push' }])
+    );
+  });
+
+  it('Google 버튼을 연달아 눌러도 한 번만 보내고, Google로 가는 동안 버튼을 다시 누를 수 없다', async () => {
+    let finish: (answer: { status: number; body: AuthBody }) => void = () => {};
+
+    const pending = new Promise<{ status: number; body: AuthBody }>(
+      (resolve) => (finish = resolve)
+    );
+
+    const sent = auth([
+      ['/login/browser', [{ status: 200, body: flow('l1', [googleNode]) }]],
+      ['/submit', [pending]]
+    ]);
+
+    const screen = await render(LoginPage);
+    const google = screen.getByRole('button', { name: 'Google 계정으로 계속하기' });
+
+    await expect.element(google).toBeEnabled();
+
+    const button = google.element();
+
+    await google.click();
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    finish(googleRedirect());
+
+    await vi.waitFor(() => expect(location.hash).toBe('#accounts.google.com'));
+    await expect
+      .element(screen.getByRole('button', { name: 'Google로 넘어가는 중' }))
+      .toBeDisabled();
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeDisabled();
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(1);
+  });
+
+  it('Google을 시작하지 못하면 알리고 다시 누를 수 있게 한다', async () => {
+    auth([
+      ['/login/browser', [{ status: 200, body: flow('l1', [googleNode]) }]],
+      ['/submit', [{ status: 404, body: { error: { code: 404 } } }]]
+    ]);
+
+    const screen = await render(LoginPage);
+    const google = screen.getByRole('button', { name: 'Google 계정으로 계속하기' });
+
+    await google.click();
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('오류가 발생했습니다. 잠시 후 다시 시도해주세요');
+    await expect.element(google).toBeEnabled();
+  });
+
+  it('Google 이메일로 가입한 계정이 있으면 이메일 칸 대신 연결 안내를 보이고 그 이메일로 로그인한다', async () => {
+    const sent = auth([
+      ['/login/flows', [{ status: 200, body: accountLinkFlow('l7') }]],
+      ['/submit', [{ status: 400, body: accountLinkFlow('l7') }]]
+    ]);
+
+    openAt('?flow=l7');
+    const screen = await render(LoginPage);
+
+    await expect
+      .element(screen.getByText(/haneul@example\.com\(으\)로 이미 가입된 계정이 있습니다/))
+      .toBeVisible();
+    await expect.element(screen.getByLabelText('이메일')).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole('button', { name: 'Google 계정으로 계속하기' }))
+      .not.toBeInTheDocument();
+    await expect.element(screen.getByText(/You tried to sign in/)).not.toBeInTheDocument();
+
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByRole('button', { name: '로그인하고 Google 연결' }).click();
+
+    await vi.waitFor(() => expect(sent.some((s) => s.method === 'POST')).toBe(true));
+    expect(JSON.parse(sent.find((s) => s.method === 'POST')?.body ?? '')).toEqual({
+      method: 'password',
+      identifier: 'haneul@example.com',
+      password: 'momeet-2026',
+      csrf_token: 'csrf-l7'
+    });
+  });
+
+  it('주소에 login_challenge 없이 돌아온 플로우면 플로우의 login_challenge를 링크에 넘긴다', async () => {
+    auth([['/login/flows', [{ status: 200, body: accountLinkFlow('l7') }]]]);
+
+    openAt('?flow=l7');
+    const screen = await render(LoginPage);
+
+    await expect
+      .element(screen.getByRole('link', { name: '회원가입' }))
+      .toHaveAttribute('href', '/account/registration?login_challenge=ch-google');
+  });
+
+  it('이미 다른 방법으로 가입한 이메일이면 앱과 같은 문구로 알린다', async () => {
+    const taken = flow('l1', [googleNode]);
+
+    taken.ui.messages = [
+      { id: 4000027, text: 'An account with the same identifier exists already.', type: 'error' }
+    ];
+    auth([['/login/flows', [{ status: 200, body: taken }]]]);
+
+    openAt('?flow=l1');
+    const screen = await render(LoginPage);
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('이미 가입된 이메일입니다. 처음 가입한 방법으로 로그인해주세요');
+  });
+
+  it('회원가입 화면의 가입 플로우에는 login_challenge를 넘기지 않는다', async () => {
+    openAt('?login_challenge=ch-1');
+
+    const sent = auth([
+      ['/registration/browser', [{ status: 200, body: flow('r1', [googleNode]) }]]
+    ]);
+
+    const screen = await render(RegistrationPage);
+
+    await expect.element(screen.getByRole('button', { name: '회원가입' })).toBeEnabled();
+    expect(sent[0].url).toBe(`${AUTH_PUBLIC_URL}/identity/self-service/registration/browser`);
+  });
+
+  it('회원가입 화면에서 Google 버튼을 누르면 login_challenge로 만든 로그인 플로우에 oidc와 google을 보낸다', async () => {
+    openAt('?login_challenge=ch-1');
+
+    const sent = auth([
+      ['/registration/browser', [{ status: 200, body: flow('r1', [googleNode]) }]],
+      ['/login/browser', [{ status: 200, body: flow('l1', [googleNode]) }]],
+      ['/submit', [googleRedirect()]]
+    ]);
+
+    const screen = await render(RegistrationPage);
+
+    await screen.getByRole('button', { name: 'Google 계정으로 계속하기' }).click();
+
+    await vi.waitFor(() => expect(location.hash).toBe('#accounts.google.com'));
+    expect(sent.map((s) => `${s.method} ${s.url}`)).toEqual([
+      `GET ${AUTH_PUBLIC_URL}/identity/self-service/registration/browser`,
+      `GET ${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&login_challenge=ch-1`,
+      `POST ${AUTH_PUBLIC_URL}/identity/self-service/submit?flow=l1`
+    ]);
+    expect(JSON.parse(sent[2].body)).toEqual({
+      method: 'oidc',
+      provider: 'google',
+      csrf_token: 'csrf-l1'
+    });
+  });
+
+  it('회원가입 화면에서 Google을 시작하지 못해도 가입 플로우로 계속한다', async () => {
+    const refused = flow('l1', [googleNode]);
+
+    refused.ui.messages = [{ id: 4000027, text: 'exists', type: 'error' }];
+
+    const sent = auth([
+      ['/registration/browser', [{ status: 200, body: flow('r1', [googleNode]) }]],
+      ['/login/browser', [{ status: 200, body: flow('l1', [googleNode]) }]],
+      ['/submit?flow=l1', [{ status: 400, body: refused }]],
+      ['/submit?flow=r1', [{ status: 400, body: flow('r1') }]]
+    ]);
+
+    const screen = await render(RegistrationPage);
+
+    await screen.getByRole('button', { name: 'Google 계정으로 계속하기' }).click();
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('이미 가입된 이메일입니다. 처음 가입한 방법으로 로그인해주세요');
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByLabelText('비밀번호 확인').fill('momeet-2026');
+    await screen.getByRole('button', { name: '회원가입' }).click();
+
+    await vi.waitFor(() => expect(sent.filter((s) => s.method === 'POST')).toHaveLength(2));
+    expect(sent.filter((s) => s.method === 'POST')[1].url).toContain('/submit?flow=r1');
+  });
+
+  it('가입 플로우에 Google이 없으면 회원가입 화면에도 Google 버튼을 두지 않는다', async () => {
+    auth([['/registration/browser', [{ status: 200, body: flow('r1') }]]]);
+
+    const screen = await render(RegistrationPage);
+
+    await expect.element(screen.getByRole('button', { name: '회원가입' })).toBeEnabled();
+    await expect
+      .element(screen.getByRole('button', { name: 'Google 계정으로 계속하기' }))
+      .not.toBeInTheDocument();
+  });
+});
+
+const meeting = '6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b';
+
+// login_challenge로 만든 로그인 플로우. 인가 요청 주소에 앱이 붙인 값이 그대로 있다
+function challengedFlow(id: string, query = `guest_meeting=${meeting}`): Flow {
+  const challenged = flow(id);
+
+  challenged.oauth2_login_request = {
+    request_url: `${AUTH_PUBLIC_URL}/oauth2/auth?client_id=app&response_type=code&${query}`
+  };
+
+  return challenged;
+}
+
+type Widget = { callback?: (token: string) => void; 'error-callback'?: (code: string) => void };
+
+// Cloudflare의 window.turnstile 대신 쓰는 위젯. 그리거나 다시 확인할 때마다 새 토큰(token-1, token-2, …)을 준다. failing이면 다시 해도 안 되는 오류를 낸다
+function fakeTurnstile(options: { failing?: boolean } = {}) {
+  let issued = 0;
+  const widgets: Widget[] = [];
+
+  const issue = (widget: Widget) =>
+    queueMicrotask(() =>
+      options.failing
+        ? widget['error-callback']?.('110100')
+        : widget.callback?.(`token-${++issued}`)
+    );
+
+  Object.assign(window, {
+    turnstile: {
+      render: (_: HTMLElement, widget: Widget) => {
+        widgets.push(widget);
+        issue(widget);
+
+        return 'w1';
+      },
+      reset: () => {
+        const widget = widgets.at(-1);
+
+        if (widget) issue(widget);
+      },
+      remove: () => {}
+    }
+  });
+}
+
+const guestLookup = `${API_BASE_URL}/v1/guests/lookup`;
+
+const guestCreate = `${API_BASE_URL}/v1/guests`;
+
+// 주소는 beforeEach가 ?login_challenge=ch-1로 둔다
+async function openGuestForm(answers: Array<[string, Answer[]]>) {
+  const sent = auth([
+    ['/login/browser', [{ status: 200, body: challengedFlow('l1') }]],
+    ...answers
+  ]);
+
+  const screen = await render(LoginPage);
+
+  await screen.getByRole('button', { name: '게스트로 참여' }).click();
+
+  return { sent, screen };
+}
+
+describe('게스트 참여', () => {
+  beforeEach(() => {
+    openAt('?login_challenge=ch-1');
+    fakeTurnstile();
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'turnstile');
+  });
+
+  it('게스트를 받는 모임에서 시작한 로그인이면 회원 로그인 아래에 게스트 참여를 둔다', async () => {
+    openAt('?login_challenge=ch-1');
+    auth([['/login/browser', [{ status: 200, body: challengedFlow('l1') }]]]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '게스트로 참여' })).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeVisible();
+    await expect.element(screen.getByLabelText('이메일')).toBeVisible();
+  });
+
+  it.each([
+    ['인가 요청에 모임이 없으면', 'client_id=app'],
+    ['모임 id가 UUID가 아니면', 'guest_meeting=..%2Fadmin'],
+    ['모임 id가 둘이면', `guest_meeting=${meeting}&guest_meeting=${meeting}`]
+  ])('%s 게스트 참여를 두지 않는다', async (_, query) => {
+    openAt('?login_challenge=ch-1');
+    auth([['/login/browser', [{ status: 200, body: challengedFlow('l1', query) }]]]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    await expect
+      .element(screen.getByRole('button', { name: '게스트로 참여' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('주소에 guest_meeting을 붙여 열어도 인가 요청에 없으면 게스트 참여를 두지 않는다', async () => {
+    openAt(`?login_challenge=ch-1&guest_meeting=${meeting}`);
+    auth([['/login/browser', [{ status: 200, body: challengedFlow('l1', 'client_id=app') }]]]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    await expect
+      .element(screen.getByRole('button', { name: '게스트로 참여' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('처음 쓰는 닉네임이면 찾기, 만들기, 로그인 제출을 차례로 보내고 단계마다 새 토큰을 한 번씩 싣는다', async () => {
+    const { sent, screen } = await openGuestForm([
+      [guestLookup, [{ status: 200, body: { handle: null } }]],
+      [guestCreate, [{ status: 201, body: { handle: 'g1@guest.invalid' } }]],
+      ['/submit', [googleRedirect()]]
+    ]);
+
+    await screen.getByLabelText('닉네임').fill(' 민수 ');
+    await screen.getByLabelText('비밀번호', { exact: true }).click();
+    await expect
+      .element(screen.getByText(/게스트는 비밀번호를 바꾸거나 찾을 수 없습니다/))
+      .toBeVisible();
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('1234');
+    await screen.getByRole('button', { name: '참여하기' }).click();
+
+    await vi.waitFor(() => expect(location.hash).toBe('#accounts.google.com'));
+
+    const posts = sent.filter((s) => s.method === 'POST');
+
+    expect(posts.map((s) => s.url)).toEqual([
+      guestLookup,
+      guestCreate,
+      `${AUTH_PUBLIC_URL}/identity/self-service/submit?flow=l1`
+    ]);
+    expect(posts.map((s) => s.headers.get('X-Turnstile-Token'))).toEqual([
+      'token-1',
+      'token-2',
+      'token-3'
+    ]);
+    expect(JSON.parse(posts[1].body)).toEqual({
+      resource_type: 'meeting',
+      resource_id: meeting,
+      name: '민수',
+      password: '1234'
+    });
+    expect(JSON.parse(posts[2].body)).toEqual({
+      method: 'password',
+      identifier: 'g1@guest.invalid',
+      password: '1234',
+      csrf_token: 'csrf-l1'
+    });
+    expect(sent[0].url).toContain('login_challenge=ch-1');
+  });
+
+  it('이미 참여한 닉네임이면 만들지 않고 그 게스트로 로그인 제출만 보낸다', async () => {
+    const { sent, screen } = await openGuestForm([
+      [guestLookup, [{ status: 200, body: { handle: 'g1@guest.invalid' } }]],
+      ['/submit', [googleRedirect()]]
+    ]);
+
+    await screen.getByLabelText('닉네임').fill('민수');
+    await screen.getByLabelText('비밀번호', { exact: true }).click();
+    await expect
+      .element(screen.getByText('이미 참여한 닉네임입니다. 본인이면 비밀번호를 입력하세요'))
+      .toBeVisible();
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('12');
+    await screen.getByRole('button', { name: /^(들어가기|참여하기)$/ }).click();
+
+    await vi.waitFor(() => expect(location.hash).toBe('#accounts.google.com'));
+    expect(sent.filter((s) => s.method === 'POST').map((s) => s.url)).toEqual([
+      guestLookup,
+      `${AUTH_PUBLIC_URL}/identity/self-service/submit?flow=l1`
+    ]);
+  });
+
+  it('게스트로 로그인하면 auth가 준 주소로 가고 로그인 화면은 방문 기록에 남기지 않는다', async () => {
+    const visits = watchNavigation();
+
+    const { screen } = await openGuestForm([
+      [guestLookup, [{ status: 200, body: { handle: 'g1@guest.invalid' } }]],
+      ['/submit', [signedInRedirect()]]
+    ]);
+
+    await screen.getByLabelText('닉네임').fill('민수');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('1234');
+    await screen.getByRole('button', { name: /^(들어가기|참여하기)$/ }).click();
+
+    await vi.waitFor(() => expect(visits).toEqual([{ url: hydraContinue(), type: 'replace' }]));
+  });
+
+  it('게스트 로그인 제출이 만료되었는데 인가 요청도 만료되었으면 게스트 폼 대신 다시 로그인 버튼을 둔다', async () => {
+    const sent = auth([
+      [
+        '/login/browser',
+        [
+          { status: 200, body: challengedFlow('l1') },
+          { status: 410, body: { error: { id: 'self_service_flow_expired' } } }
+        ]
+      ],
+      [guestLookup, [{ status: 200, body: { handle: 'g1@guest.invalid' } }]],
+      ['/submit', [{ status: 410, body: { error: { id: 'self_service_flow_expired' } } }]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByRole('button', { name: '게스트로 참여' }).click();
+    await screen.getByLabelText('닉네임').fill('민수');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('1234');
+    await screen.getByRole('button', { name: /^(들어가기|참여하기)$/ }).click();
+
+    await expect
+      .element(screen.getByRole('link', { name: '다시 로그인' }))
+      .toHaveAttribute('href', '/#/login');
+    await expect.element(screen.getByLabelText('닉네임')).not.toBeInTheDocument();
+    expect(sent.filter((s) => s.url.includes('/login/browser'))).toHaveLength(2);
+  });
+
+  it('들어가기를 연달아 눌러도 찾기, 만들기, 로그인 제출을 한 번씩만 보낸다', async () => {
+    let finish: (answer: { status: number; body: AuthBody }) => void = () => {};
+
+    const pending = new Promise<{ status: number; body: AuthBody }>(
+      (resolve) => (finish = resolve)
+    );
+
+    const { sent, screen } = await openGuestForm([
+      [guestLookup, [{ status: 200, body: { handle: null } }]],
+      [guestCreate, [{ status: 201, body: { handle: 'g1@guest.invalid' } }]],
+      ['/submit', [pending]]
+    ]);
+
+    await screen.getByLabelText('닉네임').fill('민수');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('1234');
+
+    const submit = screen.getByRole('button', { name: /^(들어가기|참여하기)$/ });
+
+    await submit.click();
+    submit.element().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    screen.container.querySelector('form')?.requestSubmit();
+
+    await vi.waitFor(() => expect(sent.filter((s) => s.method === 'POST')).toHaveLength(3));
+    finish({ status: 400, body: challengedFlow('l1') });
+    // 만든 뒤에는 이미 참여한 닉네임이므로 다시 누르면 로그인만 한다
+    await expect.element(screen.getByRole('button', { name: '들어가기' })).toBeEnabled();
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(3);
+  });
+
+  it('회원 로그인 제출에는 Turnstile 토큰을 싣지 않는다', async () => {
+    const { sent, screen } = await openGuestForm([
+      [guestLookup, [{ status: 200, body: { handle: null } }]],
+      ['/submit', [{ status: 400, body: challengedFlow('l1') }]]
+    ]);
+
+    await screen.getByLabelText('닉네임').fill('민수');
+    await screen.getByLabelText('비밀번호', { exact: true }).click();
+    await vi.waitFor(() => expect(sent.some((s) => s.url === guestLookup)).toBe(true));
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await vi.waitFor(() => expect(sent.some((s) => s.url.includes('/submit'))).toBe(true));
+
+    const member = sent.find((s) => s.url.includes('/submit'));
+
+    expect(member?.headers.has('X-Turnstile-Token')).toBe(false);
+    expect(JSON.parse(member?.body ?? '')).toEqual({
+      method: 'password',
+      identifier: 'haneul@example.com',
+      password: 'momeet-2026',
+      csrf_token: 'csrf-l1'
+    });
+  });
+
+  it('비밀번호가 틀리면 비밀번호 칸에 알리고, 다시 보낼 때는 응답의 새 csrf_token과 새 토큰을 쓴다', async () => {
+    const wrong = challengedFlow('l1');
+
+    wrong.ui.nodes[0].attributes.value = 'csrf-next';
+    wrong.ui.messages = [{ id: 4000006, text: 'invalid', type: 'error' }];
+
+    const { sent, screen } = await openGuestForm([
+      [guestLookup, [{ status: 200, body: { handle: 'g1@guest.invalid' } }]],
+      [
+        '/submit',
+        [
+          { status: 400, body: wrong },
+          { status: 400, body: wrong }
+        ]
+      ]
+    ]);
+
+    await screen.getByLabelText('닉네임').fill('민수');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('4321');
+    await screen.getByRole('button', { name: /^(들어가기|참여하기)$/ }).click();
+
+    const password = screen.getByLabelText('비밀번호', { exact: true });
+
+    await expect.element(password).toHaveAccessibleDescription('비밀번호가 맞지 않습니다');
+    await screen.getByRole('button', { name: /^(들어가기|참여하기)$/ }).click();
+
+    await vi.waitFor(() => expect(sent.filter((s) => s.url.includes('/submit'))).toHaveLength(2));
+
+    const [first, second] = sent.filter((s) => s.url.includes('/submit'));
+
+    expect(JSON.parse(second.body).csrf_token).toBe('csrf-next');
+    expect(second.headers.get('X-Turnstile-Token')).not.toBe(
+      first.headers.get('X-Turnstile-Token')
+    );
+  });
+
+  it('새 닉네임의 비밀번호가 4글자보다 짧으면 만들지 않고 비밀번호 칸에 알린다', async () => {
+    const { sent, screen } = await openGuestForm([
+      [guestLookup, [{ status: 200, body: { handle: null } }]]
+    ]);
+
+    await screen.getByLabelText('닉네임').fill('민수');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('12');
+    await screen.getByRole('button', { name: /^(들어가기|참여하기)$/ }).click();
+
+    await expect
+      .element(screen.getByLabelText('비밀번호', { exact: true }))
+      .toHaveAccessibleDescription(/비밀번호는 4글자 이상이어야 해요/);
+    expect(sent.filter((s) => s.method === 'POST').map((s) => s.url)).toEqual([guestLookup]);
+  });
+
+  it('닉네임을 비우고 들어가기를 누르면 아무것도 보내지 않고 닉네임 칸에 알린다', async () => {
+    const { sent, screen } = await openGuestForm([]);
+
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('1234');
+    await screen.getByRole('button', { name: /^(들어가기|참여하기)$/ }).click();
+
+    await expect
+      .element(screen.getByLabelText('닉네임'))
+      .toHaveAccessibleDescription(/닉네임을 입력해 주세요/);
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      { error_type: 'GuestLimitReachedError' },
+      409,
+      '이 모임은 게스트가 100명이라 더 들어올 수 없습니다'
+    ],
+    [{ error_type: 'GuestEntryRefusedError' }, 403, '지금은 이 모임에 게스트로 들어갈 수 없습니다'],
+    [
+      { error_type: 'GuestVerificationFailedError' },
+      403,
+      '사람인지 확인하지 못했습니다. 다시 시도해 주세요'
+    ],
+    [
+      { error_type: 'GuestServiceUnavailableError' },
+      503,
+      '지금은 확인할 수 없습니다. 잠시 뒤 다시 시도해 주세요'
+    ],
+    [{ detail: [{ loc: ['body', 'name'] }] }, 422, '닉네임에 쓸 수 없는 글자가 있습니다']
+  ])(
+    '만들기가 %o로 거절되면 앱과 같은 문구로 알리고 로그인 제출을 보내지 않는다',
+    async (body, status, text) => {
+      const { sent, screen } = await openGuestForm([
+        [guestLookup, [{ status: 200, body: { handle: null } }]],
+        [guestCreate, [{ status, body: body }]]
+      ]);
+
+      await screen.getByLabelText('닉네임').fill('민수');
+      await screen.getByLabelText('비밀번호', { exact: true }).fill('1234');
+      await screen.getByRole('button', { name: /^(들어가기|참여하기)$/ }).click();
+
+      await expect.element(screen.getByRole('alert')).toHaveTextContent(text);
+      expect(sent.some((s) => s.url.includes('/submit'))).toBe(false);
+    }
+  );
+
+  it('만드는 사이 같은 닉네임이 생겼으면 다시 찾아 이미 참여한 닉네임으로 보인다', async () => {
+    const { sent, screen } = await openGuestForm([
+      [
+        guestLookup,
+        [
+          { status: 200, body: { handle: null } },
+          { status: 200, body: { handle: 'g1@guest.invalid' } }
+        ]
+      ],
+      [guestCreate, [{ status: 409, body: { error_type: 'GuestNameTakenError' } }]]
+    ]);
+
+    await screen.getByLabelText('닉네임').fill('민수');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('1234');
+    await screen.getByRole('button', { name: '참여하기' }).click();
+
+    await expect
+      .element(screen.getByText('이미 참여한 닉네임입니다. 본인이면 비밀번호를 입력하세요'))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole('button', { name: /^(들어가기|참여하기)$/ }))
+      .toBeEnabled();
+    expect(sent.filter((s) => s.url === guestLookup)).toHaveLength(2);
+    expect(sent.some((s) => s.url.includes('/submit'))).toBe(false);
+  });
+
+  it.each([
+    [403, 'guest_verification_failed', '사람인지 확인하지 못했습니다. 다시 시도해 주세요'],
+    [503, 'guest_verification_unavailable', '지금은 확인할 수 없습니다. 잠시 뒤 다시 시도해 주세요']
+  ])('로그인 제출이 %i %s로 거절되면 알린다', async (status, id, text) => {
+    const { screen } = await openGuestForm([
+      [guestLookup, [{ status: 200, body: { handle: 'g1@guest.invalid' } }]],
+      ['/submit', [{ status, body: { error: { id } } }]]
+    ]);
+
+    await screen.getByLabelText('닉네임').fill('민수');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('1234');
+    await screen.getByRole('button', { name: /^(들어가기|참여하기)$/ }).click();
+
+    await expect.element(screen.getByRole('alert')).toHaveTextContent(text);
+  });
+
+  it('확인 상자를 불러오지 못하면 아무것도 보내지 않고 다시 불러오는 버튼을 보인다', async () => {
+    fakeTurnstile({ failing: true });
+
+    const { sent, screen } = await openGuestForm([]);
+
+    await screen.getByLabelText('닉네임').fill('민수');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('1234');
+    await screen.getByRole('button', { name: /^(들어가기|참여하기)$/ }).click();
+
+    await expect
+      .element(screen.getByText('지금은 확인할 수 없습니다. 잠시 뒤 다시 시도해 주세요'))
+      .toBeVisible();
+    await expect.element(screen.getByText(/확인 상자를 불러오지 못했습니다/)).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: '다시 불러오기' })).toBeVisible();
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(0);
+  });
+
+  it('회원 로그인으로 돌아가면 이메일 칸을 보이고, 다시 열면 입력한 닉네임이 남아 있다', async () => {
+    const { screen } = await openGuestForm([]);
+
+    await screen.getByLabelText('닉네임').fill('민수');
+    await screen.getByLabelText('비밀번호', { exact: true }).click();
+    await screen.getByRole('button', { name: '로그인' }).click();
+    await expect.element(screen.getByLabelText('이메일')).toBeVisible();
+    await screen.getByRole('button', { name: '게스트로 참여' }).click();
+    await expect.element(screen.getByLabelText('닉네임')).toHaveValue('민수');
+  });
+});
+
+describe('비밀번호 재설정 화면', () => {
+  const self = `${AUTH_PUBLIC_URL}/identity/self-service`;
+  const refused = { status: 400, body: { error: { id: 'session_already_available' } } };
+  const whoami = `${AUTH_PUBLIC_URL}/identity/sessions/whoami`;
+
+  const loggedOut: Array<[string, Answer[]]> = [
+    ['/logout/browser', [{ status: 200, body: { logout_url: `${self}/logout?token=t` } }]],
+    ['/logout?token=t', [{ status: 204, body: {} }]]
+  ];
+
+  const sentEmail = {
+    status: 200,
+    body: flow(
+      'rc1',
+      [{ attributes: { name: 'email', value: 'haneul@example.com' }, messages: [] }],
+      'sent_email'
+    )
+  };
+
+  // 보낸 요청의 메서드와 주소(쿼리 없이)
+  function paths(sent: Sent[]) {
+    return sent.map((s) => `${s.method} ${s.url.split('?')[0]}`);
+  }
+
+  // 이 브라우저의 앱이 로그인되어 있다
+  beforeEach(() => localStorage.setItem('FlutterSecureStorage.momeet.oauth_tokens', 'sealed'));
+
+  it('앱도 로그인된 브라우저에서 열면 이메일 칸 없이 계정 주소를 보이고, 코드 받기를 누르면 로그아웃 뒤 새 플로우로 코드를 요청한다', async () => {
+    const sent = auth([
+      ['/recovery/browser', [refused, { status: 200, body: flow('rc1', [], 'choose_method') }]],
+      [
+        '/sessions/whoami',
+        [{ status: 200, body: { identity: { traits: { email: 'haneul@example.com' } } } }]
+      ],
+      ...loggedOut,
+      ['/submit', [sentEmail]]
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await expect
+      .element(
+        screen.getByText(/^haneul@example\.com\s+이 주소로 비밀번호 변경 코드를 보냅니다\.$/)
+      )
+      .toBeVisible();
+    await expect.element(screen.getByLabelText('이메일')).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('button', { name: '로그아웃' })).not.toBeInTheDocument();
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect.element(screen.getByLabelText('재설정 코드')).toBeVisible();
+    expect(paths(sent)).toEqual([
+      `GET ${self}/recovery/browser`,
+      `GET ${whoami}`,
+      `GET ${self}/logout/browser`,
+      `GET ${self}/logout`,
+      `GET ${self}/recovery/browser`,
+      `POST ${self}/submit`
+    ]);
+    expect(JSON.parse(sent[5].body)).toEqual({
+      method: 'code',
+      email: 'haneul@example.com',
+      csrf_token: 'csrf-rc1'
+    });
+  });
+
+  it('앱이 로그인되어 있지 않은 브라우저에 세션만 남아 있으면 계정 주소를 묻지 않고 이메일 칸을 보이며, 입력해 코드 받기를 누르면 로그아웃 뒤 새 플로우로 코드를 요청한다', async () => {
+    localStorage.removeItem('FlutterSecureStorage.momeet.oauth_tokens');
+
+    const sent = auth([
+      ['/recovery/browser', [refused, { status: 200, body: flow('rc1', [], 'choose_method') }]],
+      [
+        '/sessions/whoami',
+        [{ status: 200, body: { identity: { traits: { email: 'haneul@example.com' } } } }]
+      ],
+      ...loggedOut,
+      ['/submit', [sentEmail]]
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await expect.element(screen.getByLabelText('이메일')).toBeVisible();
+    await expect.element(screen.getByText(/haneul@example\.com/)).not.toBeInTheDocument();
+    await screen.getByLabelText('이메일').fill('minsu@example.com');
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect.element(screen.getByLabelText('재설정 코드')).toBeVisible();
+    expect(paths(sent)).toEqual([
+      `GET ${self}/recovery/browser`,
+      `GET ${self}/logout/browser`,
+      `GET ${self}/logout`,
+      `GET ${self}/recovery/browser`,
+      `POST ${self}/submit`
+    ]);
+    expect(JSON.parse(sent[4].body)).toMatchObject({ method: 'code', email: 'minsu@example.com' });
+  });
+
+  it('로그인한 브라우저에서 계정 주소를 읽지 못하면 이메일 칸을 보이고, 입력해 코드 받기를 누르면 로그아웃 뒤 새 플로우로 코드를 요청한다', async () => {
+    const sent = auth([
+      ['/recovery/browser', [refused, { status: 200, body: flow('rc1', [], 'choose_method') }]],
+      ['/sessions/whoami', [{ status: 401, body: { error: { id: 'session_inactive' } } }]],
+      ...loggedOut,
+      ['/submit', [sentEmail]]
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await expect.element(screen.getByText(/가입한 이메일 주소를 입력해주세요/)).toBeVisible();
+    await screen.getByLabelText('이메일').fill(' haneul@example.com ');
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect.element(screen.getByLabelText('재설정 코드')).toBeVisible();
+    expect(paths(sent)).toEqual([
+      `GET ${self}/recovery/browser`,
+      `GET ${whoami}`,
+      `GET ${self}/logout/browser`,
+      `GET ${self}/logout`,
+      `GET ${self}/recovery/browser`,
+      `POST ${self}/submit`
+    ]);
+    expect(JSON.parse(sent[5].body)).toMatchObject({ method: 'code', email: 'haneul@example.com' });
+  });
+
+  it('로그인한 브라우저에서 화면을 열기만 해서는 로그아웃 요청을 보내지 않고 알림도 띄우지 않는다', async () => {
+    const sent = auth([
+      ['/recovery/browser', [refused]],
+      [
+        '/sessions/whoami',
+        [{ status: 200, body: { identity: { traits: { email: 'haneul@example.com' } } } }]
+      ],
+      ...loggedOut
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await expect.element(screen.getByRole('button', { name: '코드 받기' })).toBeEnabled();
+    expect(sent.some((s) => s.url.includes('/logout'))).toBe(false);
+    await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('로그아웃이 실패하면 오류를 알리고 같은 화면에 남으며, 다시 누르면 코드를 요청한다', async () => {
+    const sent = auth([
+      ['/recovery/browser', [refused, { status: 200, body: flow('rc1', [], 'choose_method') }]],
+      [
+        '/sessions/whoami',
+        [{ status: 200, body: { identity: { traits: { email: 'haneul@example.com' } } } }]
+      ],
+      [
+        '/logout/browser',
+        [
+          { status: 500, body: {} },
+          { status: 200, body: { logout_url: `${self}/logout?token=t` } }
+        ]
+      ],
+      ['/logout?token=t', [{ status: 204, body: {} }]],
+      ['/submit', [sentEmail]]
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('오류가 발생했습니다. 잠시 후 다시 시도해주세요');
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(0);
+    expect(sent.filter((s) => s.url.includes('/recovery/browser'))).toHaveLength(1);
+
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect.element(screen.getByLabelText('재설정 코드')).toBeVisible();
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(1);
+  });
+
+  it('로그아웃한 뒤에도 플로우가 만들어지지 않으면 오류를 알리고 코드를 요청하지 않는다', async () => {
+    const sent = auth([
+      ['/recovery/browser', [refused]],
+      [
+        '/sessions/whoami',
+        [{ status: 200, body: { identity: { traits: { email: 'haneul@example.com' } } } }]
+      ],
+      ...loggedOut
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect.element(screen.getByRole('alert')).toHaveTextContent('이미 로그인되어 있습니다');
+    await expect.element(screen.getByRole('button', { name: '코드 받기' })).toBeEnabled();
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(0);
+  });
+
+  it('로그아웃 뒤 코드 요청이 한도에 걸리면 알리고, 다시 누르면 끝난 세션을 두고 코드를 요청한다', async () => {
+    const created = { status: 200, body: flow('rc1', [], 'choose_method') };
+
+    auth([
+      ['/recovery/browser', [refused, created, created, created]],
+      [
+        '/sessions/whoami',
+        [{ status: 200, body: { identity: { traits: { email: 'haneul@example.com' } } } }]
+      ],
+      [
+        '/logout/browser',
+        [
+          { status: 200, body: { logout_url: `${self}/logout?token=t` } },
+          { status: 401, body: { error: { id: 'session_inactive' } } },
+          { status: 401, body: { error: { id: 'session_inactive' } } }
+        ]
+      ],
+      ['/logout?token=t', [{ status: 204, body: {} }]],
+      ['/submit', [{ status: 429, body: {} }, sentEmail, sentEmail]]
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+    await expect.element(screen.getByText(/요청이 너무 많습니다/)).toBeVisible();
+
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+    await expect.element(screen.getByLabelText('재설정 코드')).toBeVisible();
+  });
+
+  it('로그인한 브라우저에서 계정 주소를 묻는 요청이 연결되지 않으면 이메일 칸을 보인다', async () => {
+    auth([['/recovery/browser', [refused]]]);
+
+    const screen = await render(RecoveryPage);
+
+    await expect.element(screen.getByLabelText('이메일')).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: '코드 받기' })).toBeEnabled();
+  });
+
+  it('로그인한 브라우저에서 코드를 받은 뒤 코드 다시 받기를 누르면 로그아웃 없이 같은 플로우에 다시 요청한다', async () => {
+    const sent = auth([
+      ['/recovery/browser', [refused, { status: 200, body: flow('rc1', [], 'choose_method') }]],
+      [
+        '/sessions/whoami',
+        [{ status: 200, body: { identity: { traits: { email: 'haneul@example.com' } } } }]
+      ],
+      ...loggedOut,
+      ['/submit', [sentEmail]]
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+    await expect.element(screen.getByLabelText('재설정 코드')).toBeVisible();
+    await screen.getByRole('button', { name: '코드 다시 받기' }).click();
+
+    await expect.poll(() => sent.filter((s) => s.method === 'POST')).toHaveLength(2);
+    expect(JSON.parse(sent.at(-1)?.body ?? '{}')).toMatchObject({
+      method: 'code',
+      email: 'haneul@example.com'
+    });
+    expect(sent.filter((s) => s.url.includes('/logout'))).toHaveLength(2);
+  });
+});
+
+describe('비밀번호 확인 칸', () => {
+  it('가입할 때 두 비밀번호가 다르면 보내지 않고 확인 칸에 알린다', async () => {
+    const sent = auth([['/registration/browser', [{ status: 200, body: flow('r1') }]]]);
+
+    const screen = await render(RegistrationPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByLabelText('비밀번호 확인').fill('momeet-2025');
+    await screen.getByRole('button', { name: '회원가입' }).click();
+
+    await expect
+      .element(screen.getByLabelText('비밀번호 확인'))
+      .toHaveAccessibleDescription('비밀번호가 일치하지 않습니다');
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(0);
+  });
+
+  it('새 비밀번호의 확인 칸을 비우면 보내지 않고 다시 입력하라고 알린다', async () => {
+    const sent = auth([['/settings/flows', [{ status: 200, body: flow('s1') }]]]);
+
+    openAt('?flow=s1');
+    const screen = await render(SettingsPage);
+
+    await screen.getByLabelText('새 비밀번호', { exact: true }).fill('momeet-2027');
+    await screen.getByRole('button', { name: '비밀번호 변경' }).click();
+
+    await expect
+      .element(screen.getByLabelText('새 비밀번호 확인'))
+      .toHaveAccessibleDescription('비밀번호를 다시 입력해주세요');
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(0);
+  });
+});
+
+describe('이메일 인증 화면', () => {
+  const email = { attributes: { name: 'email', value: 'haneul@example.com' }, messages: [] };
+
+  it('주소에 flow가 없으면 이메일부터 받고, 코드를 보내면 코드 칸으로 옮긴다', async () => {
+    auth([
+      ['/verification/browser', [{ status: 200, body: flow('v1', [], 'choose_method') }]],
+      ['/submit', [{ status: 200, body: flow('v1', [email], 'sent_email') }]]
+    ]);
+
+    const screen = await render(VerificationPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect.element(screen.getByLabelText('인증 코드')).toHaveFocus();
+    await expect
+      .element(screen.getByText('haneul@example.com(으)로 보낸 6자리 코드를 입력해주세요.'))
+      .toBeVisible();
+  });
+
+  it('코드를 보냈다는 Kratos의 안내는 알림으로 한 번 더 보이지 않는다', async () => {
+    const sent = flow('v1', [email], 'sent_email');
+
+    sent.ui.messages = [{ id: 1080003, text: 'An email containing a code…', type: 'info' }];
+    auth([['/verification/flows', [{ status: 200, body: sent }]]]);
+
+    openAt('?flow=v1');
+    const screen = await render(VerificationPage);
+
+    await expect.element(screen.getByLabelText('인증 코드')).toBeVisible();
+    await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('코드 다시 받기를 누르면 플로우의 이메일로 코드를 다시 요청한다', async () => {
+    const sent = auth([
+      ['/verification/flows', [{ status: 200, body: flow('v1', [email], 'sent_email') }]],
+      ['/submit', [{ status: 200, body: flow('v1', [email], 'sent_email') }]]
+    ]);
+
+    openAt('?flow=v1');
+    const screen = await render(VerificationPage);
+
+    await screen.getByRole('button', { name: '코드 다시 받기' }).click();
+
+    await vi.waitFor(() => expect(sent.some((s) => s.method === 'POST')).toBe(true));
+    expect(JSON.parse(sent.find((s) => s.method === 'POST')?.body ?? '')).toMatchObject({
+      method: 'code',
+      email: 'haneul@example.com'
+    });
+  });
+
+  it('맞는 코드에 404가 오면 플로우를 다시 읽어 인증을 마쳤다고 보인다', async () => {
+    auth([
+      [
+        '/verification/flows',
+        [
+          { status: 200, body: flow('v1', [email], 'sent_email') },
+          { status: 200, body: flow('v1', [email], 'passed_challenge') }
+        ]
+      ],
+      ['/submit', [{ status: 404, body: {} }]]
+    ]);
+
+    openAt('?flow=v1&login_challenge=ch-1');
+    const screen = await render(VerificationPage);
+
+    await screen.getByLabelText('인증 코드').fill('482915');
+    await screen.getByRole('button', { name: '인증하기' }).click();
+
+    await expect
+      .element(screen.getByRole('link', { name: '로그인' }))
+      .toHaveAttribute('href', '/account/login?login_challenge=ch-1');
+  });
+});
+
+describe('메일 링크의 코드', () => {
+  const email = { attributes: { name: 'email', value: 'haneul@example.com' }, messages: [] };
+
+  const fromLink =
+    '메일 링크의 코드를 채웠습니다. 본인이 발급한 코드가 맞다면 인증하기를 눌러주세요.';
+
+  it('flow와 code가 있는 링크로 열면 코드 칸을 채우고 안내를 바꾸며 제출하지 않는다', async () => {
+    const sent = auth([
+      ['/verification/flows', [{ status: 200, body: flow('v1', [email], 'sent_email') }]]
+    ]);
+
+    openAt('?flow=v1&code=482915');
+    const screen = await render(VerificationPage);
+
+    await expect.element(screen.getByLabelText('인증 코드')).toHaveValue('482915');
+    await expect.element(screen.getByText(fromLink)).toBeVisible();
+    expect(sent.filter((s) => s.method === 'POST')).toEqual([]);
+  });
+
+  it('링크로 열면 주소에서 code만 빼고 flow와 login_challenge는 남긴다', async () => {
+    auth([['/verification/flows', [{ status: 200, body: flow('v1', [email], 'sent_email') }]]]);
+
+    openAt('?flow=v1&code=482915&login_challenge=ch-1');
+    const screen = await render(VerificationPage);
+
+    await expect.element(screen.getByLabelText('인증 코드')).toHaveValue('482915');
+    expect(location.search).toBe('?flow=v1&login_challenge=ch-1');
+  });
+
+  it('flow 없이 code만 있으면 주소에서 code를 빼고, 코드를 받아도 칸은 비어 있다', async () => {
+    auth([
+      ['/verification/browser', [{ status: 200, body: flow('v1', [], 'choose_method') }]],
+      ['/submit', [{ status: 200, body: flow('v1', [email], 'sent_email') }]]
+    ]);
+
+    openAt('?code=482915');
+    const screen = await render(VerificationPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect.element(screen.getByLabelText('인증 코드')).toHaveValue('');
+    await expect
+      .element(screen.getByText('haneul@example.com(으)로 보낸 6자리 코드를 입력해주세요.'))
+      .toBeVisible();
+    expect(location.search).toBe('');
+  });
+
+  it('링크의 플로우가 이미 인증을 마쳤으면 코드 칸 없이 인증을 마쳤다고 보인다', async () => {
+    auth([
+      ['/verification/flows', [{ status: 200, body: flow('v1', [email], 'passed_challenge') }]]
+    ]);
+
+    openAt('?flow=v1&code=482915');
+    const screen = await render(VerificationPage);
+
+    await expect
+      .element(screen.getByText('이메일이 인증되었습니다. 로그인해주세요.'))
+      .toBeVisible();
+    await expect.element(screen.getByLabelText('인증 코드')).not.toBeInTheDocument();
+  });
+
+  it('링크의 플로우가 만료되었으면 새 플로우로 이메일부터 받고, 코드를 받아도 칸은 비어 있다', async () => {
+    auth([
+      [
+        '/verification/flows',
+        [{ status: 410, body: { error: { id: 'self_service_flow_expired' } } }]
+      ],
+      ['/verification/browser', [{ status: 200, body: flow('v2', [], 'choose_method') }]],
+      ['/submit', [{ status: 200, body: flow('v2', [email], 'sent_email') }]]
+    ]);
+
+    openAt('?flow=v1&code=482915');
+    const screen = await render(VerificationPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByRole('button', { name: '코드 받기' }).click();
+
+    await expect.element(screen.getByLabelText('인증 코드')).toHaveValue('');
+    await expect.element(screen.getByText(fromLink)).not.toBeInTheDocument();
+  });
+
+  it('링크의 코드를 채운 뒤 코드 다시 받기를 누르면 칸을 비우고 보낸 주소의 안내로 돌아간다', async () => {
+    auth([
+      ['/verification/flows', [{ status: 200, body: flow('v1', [email], 'sent_email') }]],
+      ['/submit', [{ status: 200, body: flow('v1', [email], 'sent_email') }]]
+    ]);
+
+    openAt('?flow=v1&code=482915');
+    const screen = await render(VerificationPage);
+
+    await expect.element(screen.getByText(fromLink)).toBeVisible();
+    await screen.getByRole('button', { name: '코드 다시 받기' }).click();
+
+    await expect.element(screen.getByLabelText('인증 코드')).toHaveValue('');
+    await expect
+      .element(screen.getByText('haneul@example.com(으)로 보낸 6자리 코드를 입력해주세요.'))
+      .toBeVisible();
+  });
+
+  it('링크의 코드를 채운 뒤 인증하기를 누르면 그 코드를 제출한다', async () => {
+    const sent = auth([
+      ['/verification/flows', [{ status: 200, body: flow('v1', [email], 'sent_email') }]],
+      ['/submit', [{ status: 200, body: flow('v1', [email], 'passed_challenge') }]]
+    ]);
+
+    openAt('?flow=v1&code=482915');
+    const screen = await render(VerificationPage);
+
+    await expect.element(screen.getByLabelText('인증 코드')).toHaveValue('482915');
+    await screen.getByRole('button', { name: '인증하기' }).click();
+
+    await vi.waitFor(() => expect(sent.some((s) => s.method === 'POST')).toBe(true));
+    expect(JSON.parse(sent.find((s) => s.method === 'POST')?.body ?? '')).toMatchObject({
+      method: 'code',
+      code: '482915'
+    });
+  });
+});
+
+describe('비밀번호 변경 화면', () => {
+  it('계정 복구로 만든 세션이 없으면 비밀번호 재설정으로 가는 버튼을 보인다', async () => {
+    auth([['/settings/browser', [{ status: 401, body: { error: { id: 'session_inactive' } } }]]]);
+
+    openAt('?login_challenge=ch-1');
+    const screen = await render(SettingsPage);
+
+    await expect
+      .element(screen.getByRole('link', { name: '비밀번호 재설정' }))
+      .toHaveAttribute('href', '/account/recovery?login_challenge=ch-1');
+    await expect
+      .element(screen.getByLabelText('새 비밀번호', { exact: true }))
+      .not.toBeInTheDocument();
+  });
+
+  it('앱에 로그인하지 않은 브라우저에서 비밀번호를 바꾸면 다른 기기의 로그인이 끊겼다고 알리고 로그인 버튼을 보인다', async () => {
+    const settings = { ...flow('s1'), identity: { traits: { email: 'haneul@example.com' } } };
+
+    auth([
+      ['/settings/flows', [{ status: 200, body: settings }]],
+      ['/submit', [{ status: 200, body: { ...settings, state: 'success' } }]]
+    ]);
+
+    openAt('?flow=s1');
+    const screen = await render(SettingsPage);
+
+    await screen.getByLabelText('새 비밀번호', { exact: true }).fill('momeet-2027');
+    await screen.getByLabelText('새 비밀번호 확인').fill('momeet-2027');
+    await screen.getByRole('button', { name: '비밀번호 변경' }).click();
+
+    await expect
+      .element(screen.getByText('비밀번호를 바꿨습니다. 다른 기기의 로그인은 끊겼습니다.'))
+      .toBeVisible();
+    await expect.element(screen.getByRole('link', { name: '로그인' })).toBeVisible();
+    await expect
+      .element(screen.getByRole('link', { name: '모모밋으로 돌아가기' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('앱에 로그인한 브라우저에서 비밀번호를 바꾸면 모모밋으로 돌아가는 버튼을 보인다', async () => {
+    const settings = { ...flow('s1'), identity: { traits: { email: 'haneul@example.com' } } };
+
+    localStorage.setItem('FlutterSecureStorage.momeet.oauth_tokens', 'sealed');
+    auth([
+      ['/settings/flows', [{ status: 200, body: settings }]],
+      ['/submit', [{ status: 200, body: { ...settings, state: 'success' } }]]
+    ]);
+
+    openAt('?flow=s1');
+    const screen = await render(SettingsPage);
+
+    await screen.getByLabelText('새 비밀번호', { exact: true }).fill('momeet-2027');
+    await screen.getByLabelText('새 비밀번호 확인').fill('momeet-2027');
+    await screen.getByRole('button', { name: '비밀번호 변경' }).click();
+
+    const back = screen.getByRole('link', { name: '모모밋으로 돌아가기' });
+
+    await expect.element(back).toHaveAttribute('href', '/#/');
+    await expect.element(back).toHaveAttribute('data-sveltekit-reload');
+    await expect
+      .element(screen.getByRole('link', { name: '로그인', exact: true }))
+      .not.toBeInTheDocument();
+  });
+});
+
+describe('클라이언트 승인 화면', () => {
+  it('화면을 열기만 해서는 결정을 보내지 않는다', async () => {
+    const sent = auth([
+      [
+        '/consent/request',
+        [
+          {
+            status: 200,
+            body: { client_id: 'c1', client_name: '스터디 플래너', requested_scope: ['openid'] }
+          }
+        ]
+      ]
+    ]);
+
+    openAt('?consent_challenge=cc-1');
+    const screen = await render(ConsentPage);
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+    expect(sent.map((s) => s.method)).toEqual(['GET']);
+    expect(sent[0].url).toBe(`${AUTH_PUBLIC_URL}/consent/request?consent_challenge=cc-1`);
+  });
+
+  it('클라이언트 이름이 없으면 client_id를 보인다', async () => {
+    auth([
+      [
+        '/consent/request',
+        [{ status: 200, body: { client_id: 'planner-web', requested_scope: [] } }]
+      ]
+    ]);
+
+    openAt('?consent_challenge=cc-1');
+    const screen = await render(ConsentPage);
+
+    await expect
+      .element(screen.getByRole('heading', { level: 1 }))
+      .toHaveTextContent('planner-web에 로그인');
+  });
+
+  it('요청이 만료되었으면 버튼 없이 처음부터 다시 시도하라고 알린다', async () => {
+    auth([
+      ['/consent/request', [{ status: 404, body: { error: { id: 'invalid_consent_challenge' } } }]]
+    ]);
+
+    openAt('?consent_challenge=old');
+    const screen = await render(ConsentPage);
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('요청 시간이 지났습니다. 처음부터 다시 시도해주세요');
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).not.toBeInTheDocument();
+  });
+
+  it('계속하기를 누르면 auth가 준 주소로 가고 승인 화면은 방문 기록에 남기지 않는다', async () => {
+    openAt('?consent_challenge=cc-1');
+    auth([
+      [
+        '/consent/request',
+        [{ status: 200, body: { client_id: 'c1', requested_scope: ['openid'] } }]
+      ],
+      ['/consent', [{ status: 200, body: { redirect_to: hydraContinue() } }]]
+    ]);
+
+    const visits = watchNavigation();
+    const screen = await render(ConsentPage);
+
+    await screen.getByRole('button', { name: '계속하기' }).click();
+
+    await vi.waitFor(() => expect(visits).toEqual([{ url: hydraContinue(), type: 'replace' }]));
+  });
+
+  it('취소를 보내지 못하면 알리고 다시 누를 수 있게 한다', async () => {
+    const sent = auth([
+      [
+        '/consent/request',
+        [{ status: 200, body: { client_id: 'c1', requested_scope: ['openid'] } }]
+      ],
+      ['/consent', [{ status: 403, body: { error: { id: 'consent_forbidden' } } }]]
+    ]);
+
+    openAt('?consent_challenge=cc-1');
+    const screen = await render(ConsentPage);
+
+    await screen.getByRole('button', { name: '취소' }).click();
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('다른 계정으로 로그인되어 있습니다. 처음부터 다시 시도해주세요');
+    await expect.element(screen.getByRole('button', { name: '취소' })).toBeEnabled();
+    expect(JSON.parse(sent.find((s) => s.method === 'POST')?.body ?? '')).toEqual({
+      consent_challenge: 'cc-1',
+      accept: false
+    });
+  });
+});
+
+describe('오류 화면', () => {
+  it('오류 ID와 Kratos의 설명을 보이고, 그 밖의 필드는 보이지 않는다', async () => {
+    auth([
+      [
+        '/errors',
+        [
+          {
+            status: 200,
+            // SAFETY: Kratos가 debug 필드를 더해 보낸 응답이다. AuthBody는 화면이 읽는 필드만 적는다
+            body: {
+              id: 'e-1',
+              error: { code: 403, message: 'The request was rejected', reason: 'csrf mismatch' },
+              debug: 'internal trace'
+            } as AuthBody
+          }
+        ]
+      ]
+    ]);
+
+    openAt('?id=e-1');
+    const screen = await render(ErrorPage);
+
+    await expect.element(screen.getByText('e-1')).toBeVisible();
+    await expect
+      .element(screen.getByText('403 | The request was rejected | csrf mismatch'))
+      .toBeVisible();
+    expect(screen.container.textContent).not.toContain('internal trace');
+  });
+
+  it('오류를 찾지 못하면 처음부터 다시 시도하라는 안내만 보인다', async () => {
+    auth([['/errors', [{ status: 404, body: {} }]]]);
+
+    openAt('?id=gone');
+    const screen = await render(ErrorPage);
+
+    await expect.element(screen.getByText(/처음부터 다시 시도해주세요/)).toBeVisible();
+    await expect.element(screen.getByText('오류 ID')).not.toBeInTheDocument();
+  });
+});
+
+describe('좁은 화면', () => {
+  beforeEach(async () => {
+    await page.viewport(320, 640);
+  });
+
+  it('긴 서비스 이름이 있어도 가로로 넘치지 않는다', async () => {
+    const screen = await render(ClientApprovalScreen, {
+      client: 'WeeklyPlannerForStudyGroupsAndTeamsInternationalEdition',
+      grants: [
+        '내 이메일 주소와 이름 보기',
+        'https://www.googleapis.com/auth/calendar.events.readonly'
+      ],
+      onaccept: () => {},
+      ondeny: () => {}
+    });
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+  });
+
+  it('긴 이메일과 여러 줄 오류가 있어도 가로로 넘치지 않는다', async () => {
+    const screen = await render(LoginScreen, {
+      email: 'a-very-long-mailbox-name-for-testing@subdomain.example-company.co.kr',
+      password: '',
+      notice: { text: '요청이 너무 많습니다.\n30초 뒤에 다시 시도해주세요', tone: 'error' },
+      fieldErrors: { password: ['유출된 적이 있는 비밀번호입니다.\n다른 비밀번호를 사용해주세요'] },
+      registrationHref: '/account/registration',
+      recoveryHref: '/account/recovery',
+      onsubmit: () => {}
+    });
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+  });
+});
+
+describe('메일 링크로 인증한 뒤 앱 로그인', () => {
+  it('같은 탭의 앱 요청이 있으면 flow만 있는 메일 링크에서도 원래 인가 요청을 잇는다', async () => {
+    sessionStorage.setItem('momeet.oauth_pending', 'pending');
+    accountLoginChallenge('ch-mail');
+    openAt('?flow=v-mail');
+    auth([
+      ['/verification/flows', [{ status: 200, body: flow('v-mail', [], 'passed_challenge') }]]
+    ]);
+    const screen = await render(VerificationPage);
+    await expect
+      .element(screen.getByRole('link', { name: '로그인', exact: true }))
+      .toHaveAttribute('href', '/account/login?login_challenge=ch-mail');
+  });
+  it('다른 탭에서 인증했으면 앱의 OAuth 시작점으로 가는 로그인 링크를 보인다', async () => {
+    openAt('?flow=v-mail');
+    auth([
+      ['/verification/flows', [{ status: 200, body: flow('v-mail', [], 'passed_challenge') }]]
+    ]);
+    const screen = await render(VerificationPage);
+    await expect
+      .element(screen.getByRole('link', { name: '로그인', exact: true }))
+      .toHaveAttribute('href', '/#/login');
+  });
+});
+
+// 일곱 계정 화면과 그 화면을 여는 주소. auth에 연결되지 않아도 틀은 그대로 그린다
+const accountPages = [
+  ['로그인', LoginPage, '?login_challenge=ch-1'],
+  ['회원가입', RegistrationPage, ''],
+  ['이메일 인증', VerificationPage, ''],
+  ['비밀번호 재설정', RecoveryPage, ''],
+  ['비밀번호 변경', SettingsPage, '?flow=s1'],
+  ['클라이언트 승인', ConsentPage, '?consent_challenge=cc-1'],
+  ['인증 오류', ErrorPage, '?id=e-1']
+] as const;
+
+describe('계정 화면의 서비스 이름', () => {
+  it.each(accountPages)(
+    '%s 화면을 열면 맨 위에 mo.momeet과 모모밋이 첫 화면 링크로 보이고 창 제목은 모모밋으로 끝난다',
+    async (_, Page, search) => {
+      auth([]);
+      openAt(search);
+      const screen = await render(Page);
+
+      const brand = screen.getByRole('link', { name: 'mo.momeet 모모밋' });
+
+      await expect.element(brand).toHaveAttribute('href', '/');
+      // 배지는 글자 옆의 꾸밈이라 이름에 더하지 않는다
+      expect(brand.element().querySelector('img')?.getAttribute('alt')).toBe('');
+      await vi.waitFor(() => expect(document.title).toMatch(/ \| 모모밋$/));
+    }
+  );
+});
+
+const trustLink = { name: '내 정보는 어떻게 지키나요?' };
+
+describe('약관과 보호 조치 안내 링크', () => {
+  it.each(accountPages)(
+    '%s 화면의 맨 아래에 이용약관과 개인정보처리방침이 새 탭 링크로 있다',
+    async (_, Page, search) => {
+      auth([]);
+      openAt(search);
+      const screen = await render(Page);
+
+      for (const [name, href] of [
+        ['이용약관', '/terms'],
+        ['개인정보처리방침', '/privacy']
+      ]) {
+        const link = screen.getByRole('link', { name });
+
+        await expect.element(link).toHaveAttribute('href', href);
+        await expect.element(link).toHaveAttribute('target', '_blank');
+        await expect.element(link).toHaveAttribute('rel', 'noopener');
+      }
+
+      const links = [...screen.container.querySelectorAll('a')];
+
+      expect(links.at(-1)?.getAttribute('href')).toBe('/privacy');
+    }
+  );
+
+  it('로그인 화면에는 회원가입 링크 아래에 보호 조치 안내가 새 탭 링크로 있다', async () => {
+    auth([['/login/browser', [{ status: 200, body: flow('l1') }]]]);
+    openAt('?login_challenge=ch-1');
+    const screen = await render(LoginPage);
+
+    const trust = screen.getByRole('link', trustLink);
+
+    await expect.element(trust).toHaveAttribute('href', '/trust');
+    await expect.element(trust).toHaveAttribute('target', '_blank');
+    await expect.element(trust).toHaveAttribute('rel', 'noopener');
+
+    const hrefs = [...screen.container.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+
+    expect(hrefs.indexOf('/trust')).toBeGreaterThan(
+      hrefs.findIndex((href) => href?.startsWith('/account/registration'))
+    );
+  });
+
+  it('회원가입 화면에는 보호 조치 안내가 있다', async () => {
+    auth([['/registration/browser', [{ status: 200, body: flow('r1') }]]]);
+    const screen = await render(RegistrationPage);
+
+    await expect.element(screen.getByLabelText('이메일')).toBeVisible();
+    await expect.element(screen.getByRole('link', trustLink)).toHaveAttribute('href', '/trust');
+  });
+
+  it('게스트로 참여하는 폼에도 보호 조치 안내가 있다', async () => {
+    openAt('?login_challenge=ch-1');
+    fakeTurnstile();
+    const { screen } = await openGuestForm([]);
+
+    await expect.element(screen.getByLabelText('닉네임')).toBeVisible();
+    await expect.element(screen.getByRole('link', trustLink)).toHaveAttribute('href', '/trust');
+    Reflect.deleteProperty(window, 'turnstile');
+  });
+
+  it('로그인 화면의 인가 요청이 만료되었으면 다시 로그인 버튼만 두고 보호 조치 안내는 두지 않는다', async () => {
+    auth([
+      ['/login/browser', [{ status: 410, body: { error: { id: 'self_service_flow_expired' } } }]]
+    ]);
+    openAt('?login_challenge=ch-old');
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('link', { name: '다시 로그인' })).toBeVisible();
+    await expect.element(screen.getByRole('link', trustLink)).not.toBeInTheDocument();
+  });
+
+  it('클라이언트 승인 화면에는 보호 조치 안내를 두지 않는다', async () => {
+    auth([
+      [
+        '/consent/request',
+        [
+          {
+            status: 200,
+            body: { client_id: 'c1', client_name: '스터디 플래너', requested_scope: [] }
+          }
+        ]
+      ]
+    ]);
+    openAt('?consent_challenge=cc-1');
+    const screen = await render(ConsentPage);
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+    await expect.element(screen.getByRole('link', trustLink)).not.toBeInTheDocument();
+  });
+
+  it('인증 오류 화면에는 보호 조치 안내를 두지 않는다', async () => {
+    auth([['/errors', [{ status: 404, body: {} }]]]);
+    openAt('?id=gone');
+    const screen = await render(ErrorPage);
+
+    await expect.element(screen.getByRole('link', { name: '로그인 화면으로' })).toBeVisible();
+    await expect.element(screen.getByRole('link', trustLink)).not.toBeInTheDocument();
+  });
+
+  it('비밀번호를 바꾼 뒤의 화면에는 보호 조치 안내를 두지 않는다', async () => {
+    const settings = { ...flow('s1'), identity: { traits: { email: 'haneul@example.com' } } };
+
+    auth([
+      ['/settings/flows', [{ status: 200, body: settings }]],
+      ['/submit', [{ status: 200, body: { ...settings, state: 'success' } }]]
+    ]);
+    openAt('?flow=s1');
+    const screen = await render(SettingsPage);
+
+    await screen.getByLabelText('새 비밀번호', { exact: true }).fill('momeet-2027');
+    await screen.getByLabelText('새 비밀번호 확인').fill('momeet-2027');
+    await screen.getByRole('button', { name: '비밀번호 변경' }).click();
+
+    await expect.element(screen.getByRole('link', { name: '로그인' })).toBeVisible();
+    await expect.element(screen.getByRole('link', trustLink)).not.toBeInTheDocument();
+  });
+});
+
+describe('Kratos가 보낸 모르는 메시지', () => {
+  beforeEach(() => openAt('?login_challenge=ch-1'));
+
+  it('모르는 안내 메시지만 온 로그인 화면에는 알림 상자가 없다', async () => {
+    const informed = flow('l1');
+
+    informed.ui.messages = [{ id: 9999999, text: 'Something new happened', type: 'info' }];
+    auth([['/login/browser', [{ status: 200, body: informed }]]]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+    expect(screen.container.textContent).not.toContain('Something new happened');
+  });
+
+  it('로그인 제출에 모르는 오류가 여럿 오면 일반 오류 문구를 한 번만 알린다', async () => {
+    const rejected = flow('l1');
+
+    rejected.ui.messages = [
+      { id: 9999998, text: 'Something broke', type: 'error' },
+      { id: 9999999, text: 'Something else broke', type: 'error' }
+    ];
+    auth([
+      ['/login/browser', [{ status: 200, body: flow('l1') }]],
+      ['/submit', [{ status: 400, body: rejected }]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    const alert = screen.getByRole('alert');
+
+    // 알림 상자 안의 글자는 일반 오류 문구 하나뿐이다
+    await vi.waitFor(() =>
+      expect(alert.element().textContent?.trim()).toBe(
+        '오류가 발생했습니다. 잠시 후 다시 시도해주세요'
+      )
+    );
+  });
+});

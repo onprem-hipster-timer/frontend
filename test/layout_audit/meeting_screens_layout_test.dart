@@ -37,7 +37,6 @@ import 'package:momeet/features/meeting/presentation/widgets/meeting_guest_sheet
 import 'package:momeet/features/meeting/presentation/widgets/meeting_layout.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_login_request.dart';
 import 'package:momeet/features/meeting/presentation/providers/meeting_guest_import.dart';
-import 'package:momeet/features/meeting/presentation/providers/meeting_guest_steps.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 import 'package:momeet/shared/ui/ui.dart';
@@ -207,68 +206,28 @@ class _EditStepsState extends ConsumerState<_EditSteps> {
   }
 }
 
-/// 방문자 모임 화면에서 로그인 요청을 연 화면. 좁으면 요청 시트를 바로 올리고(넓으면 로그인 상자가 이미 옆에
-/// 있다), [name]을 주면 'Guest'를 눌러 게스트 폼을 열고 이름을 넣어 찾는다
-class _GuestFormOpened extends ConsumerStatefulWidget {
-  const _GuestFormOpened({this.name, required this.child});
+/// 방문자 모임 화면에서 로그인 요청을 연 화면. 좁으면 요청 시트를 바로 올린다(넓으면 로그인 상자가 이미 옆에 있다)
+class _LoginRequestOpened extends StatefulWidget {
+  const _LoginRequestOpened({required this.child});
 
-  final String? name;
   final Widget child;
 
   @override
-  ConsumerState<_GuestFormOpened> createState() => _GuestFormOpenedState();
+  State<_LoginRequestOpened> createState() => _LoginRequestOpenedState();
 }
 
-class _GuestFormOpenedState extends ConsumerState<_GuestFormOpened> {
-  var _opened = false;
-
-  void _afterFrame(VoidCallback action) =>
-      WidgetsBinding.instance.addPostFrameCallback((_) => action());
-
-  void _openGuest() {
-    final name = widget.name;
-    if (name == null) return;
-    // 시트는 처음 한 프레임을 화면 밖에서 그린다
-    final guest = find
-        .widgetWithText(FilledButton, 'Guest', skipOffstage: false)
-        .evaluate()
-        .first;
-    (guest.widget as FilledButton).onPressed!();
-    _afterFrame(() {
-      final field = find.byType(EditableText).evaluate().first;
-      final editable = field.widget as EditableText;
-      editable.controller.text = name;
-      editable.focusNode.requestFocus();
-      // 이름 칸을 벗어나면 그 이름을 찾는다
-      _afterFrame(editable.focusNode.unfocus);
-    });
-  }
-
+class _LoginRequestOpenedState extends State<_LoginRequestOpened> {
   @override
   void initState() {
     super.initState();
-    _afterFrame(() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!MeetingLayout.narrow(MediaQuery.sizeOf(context).width)) return;
-      _opened = true;
-      showMeetingLoginRequest(
-        context,
-        meetingId: 'meeting-1',
-        guests: true,
-        onLogin: () {},
-      );
-      _afterFrame(_openGuest);
+      showMeetingLoginRequest(context, onLogin: () {}, onGuest: () {});
     });
   }
 
   @override
-  Widget build(BuildContext context) {
-    ref.listen(meetingHeadcountProvider('meeting-1'), (_, next) {
-      if (_opened || !next.hasValue) return;
-      _opened = true;
-      _afterFrame(_openGuest);
-    });
-    return widget.child;
-  }
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// 만들기 화면을 연 뒤 화살표를 한 번 누른 화면(로그인하지 않았으면 로그인 요청이 보인다)
@@ -1133,12 +1092,7 @@ void main() {
   }) => [
     ...meetingOverrides(
       meetings: meetings..guestName = name,
-      guest: GuestUser(
-        id: 'g',
-        handle: 'g@guest.invalid',
-        name: name,
-        meetingId: 'meeting-1',
-      ),
+      guest: GuestUser(id: 'g', name: name, meetingId: 'meeting-1'),
       guestDenial: denial,
     ),
     guestsApiProvider.overrideWithValue(FakeGuestsClient()),
@@ -1150,7 +1104,7 @@ void main() {
     subject: '모임 제목',
     texts: const [StressTexts.koreanLong],
     build: (text) => routed(
-      _GuestFormOpened(child: const MeetingPage(meetingId: 'meeting-1')),
+      const _LoginRequestOpened(child: MeetingPage(meetingId: 'meeting-1')),
       [
         ...meetingOverrides(
           signedIn: false,
@@ -1170,45 +1124,6 @@ void main() {
       findsOneWidget,
     ),
   );
-
-  for (final returning in [false, true]) {
-    testLayoutAudit(
-      'meeting_page_guest_entry_${returning ? 'returning' : 'new'}',
-      subject: '게스트 이름',
-      build: (text) => routed(
-        _GuestFormOpened(
-          // 게스트 이름은 50자까지다
-          name: meetingDisplayName(text.value),
-          child: const MeetingPage(meetingId: 'meeting-1'),
-        ),
-        [
-          ...meetingOverrides(
-            signedIn: false,
-            meetings: FakeMeetingsClient(
-              meeting: meetingIn(
-                'hourly',
-                title: '팀 회의',
-              ).copyWith(allowGuests: true),
-            ),
-          ),
-          guestsApiProvider.overrideWithValue(
-            FakeGuestsClient()
-              ..guests.addAll({
-                if (returning)
-                  guestName(meetingDisplayName(text.value)): 'g@guest.invalid',
-              }),
-          ),
-          FakeTurnstiles().override,
-        ],
-      ),
-      verify: (tester) => expect(
-        returning
-            ? find.text('이미 참여한 닉네임입니다. 본인이면 비밀번호를 입력하세요')
-            : find.text('참여하기'),
-        findsOneWidget,
-      ),
-    );
-  }
 
   for (final mode in ['hourly', 'weekly']) {
     testLayoutAudit(
@@ -1300,19 +1215,13 @@ void main() {
 
   testLayoutAudit(
     'meeting_guest_sheet',
-    subject: '게스트 이름',
+    subject: '안내',
+    texts: const [StressTexts.koreanLong],
     build: (text) => routed(
       OpenOnStart(
         open: (context) => showAppSheet<String>(
           context,
-          builder: (context) => MeetingGuestSheet(
-            meetingId: 'meeting-1',
-            guest: GuestUser(
-              id: 'g',
-              handle: 'g@guest.invalid',
-              name: meetingDisplayName(text.value),
-            ),
-          ),
+          builder: (context) => const MeetingGuestSheet(),
         ),
       ),
       guestOverrides(
@@ -1332,7 +1241,6 @@ void main() {
           currentGuestProvider.overrideWithValue(
             GuestUser(
               id: 'g',
-              handle: 'g@guest.invalid',
               name: '민수',
               meetingId: known ? 'meeting-1' : null,
             ),

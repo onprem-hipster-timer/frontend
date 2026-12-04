@@ -9,14 +9,13 @@ import 'package:momeet/features/trial/presentation/pages/trial_page.dart';
 import 'package:momeet/features/trial/presentation/pages/trial_preview_page.dart';
 import 'package:momeet/features/trial/presentation/utils/trial_preview_kind.dart';
 import 'package:momeet/router.dart';
-import 'package:momeet/shared/api/kratos/kratos_client.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 import 'package:momeet/shared/widgets/scaffold_with_nav.dart';
 
 import 'package:timezone/data/latest.dart' as tz;
 
 import '../../helpers/fake_rest_clients.dart';
-import '../../helpers/kratos_mocks.dart';
+import '../../helpers/auth_harness.dart';
 
 /// 실제 라우터(routerProvider)로 랜딩 미리보기 주소를 연다.
 ///
@@ -24,7 +23,6 @@ import '../../helpers/kratos_mocks.dart';
 /// 차례로 연다.
 void main() {
   setUpAll(() async {
-    registerKratosFallbacks();
     tz.initializeTimeZones();
     await initializeDateFormatting('ko_KR');
   });
@@ -39,8 +37,7 @@ void main() {
   testWidgets(
     '로그인하지 않은 채 미리보기 주소를 열면 탭 셸 밖에서 그 종류의 미리보기가, 종류가 없거나 모르는 것이면 체험하기가 열린다',
     (tester) async {
-      final harness = await KratosTestHarness.create(authenticated: false);
-      harness.stubCreateFlow(KratosFlowType.login, 'flow-login');
+      final harness = await AuthTestHarness.create(authenticated: false);
       await tester.pumpWidget(
         ProviderScope(
           retry: appRetry,

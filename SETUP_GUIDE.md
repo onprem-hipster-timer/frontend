@@ -91,6 +91,14 @@ fvm flutter run
 
 `flutter run`은 앱만 띄우므로 랜딩(`/#/landing`)이 빈 화면이다.
 
+로그인은 인증 서버의 웹 로그인 화면에서 하므로 웹에서만 된다. `assets/.env`의 `AUTH_URL`·`OAUTH_CLIENT_ID`·`OAUTH_AUDIENCE`를 채우고, 포트를 고정해 띄운다.
+
+```bash
+fvm flutter run -d chrome --web-port 3000
+```
+
+인증 서버에는 `http://localhost:3000/oauth/callback`을 이 앱의 redirect_uri로 등록하고, `http://localhost:3000`을 `CORS_ALLOWED_ORIGINS`에 넣는다(`docs/deployment.md`의 로그인 연결).
+
 ### 7. 웹 페이지
 
 랜딩·체험하기·모임 소개 같은 웹 페이지는 `site/`(SvelteKit)에 있다. 명령은 `site/README.md`에 있다. 앱과 웹 페이지를 합쳐 빌드하면 결과가 `build/web`에 생긴다.

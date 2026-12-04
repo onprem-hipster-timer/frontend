@@ -238,14 +238,14 @@ void main() {
         expect(startedGuide, findsNothing);
       });
 
-      testWidgets('끝에서 가입하기를 누르면 회원가입 화면으로 간다', (tester) async {
+      testWidgets('끝에서 가입하기를 누르면 로그인 화면으로 간다', (tester) async {
         await openTrial(tester, size: size);
         await goToEnd(tester);
 
         await tester.ensureVisible(find.text(trialSignUp));
         await tester.tap(find.text(trialSignUp));
         await tester.pumpAndSettle();
-        expect(find.text(signupScreen), findsOneWidget);
+        expect(find.text(loginScreen), findsOneWidget);
       });
 
       testWidgets('끝에서 물음을 펼쳐 모임 만들기를 누르면 모임 만들기 화면으로 간다', (tester) async {
@@ -434,7 +434,7 @@ void main() {
     expectShown(tester, find.text(trialSignUp));
     await tester.tap(find.text(trialSignUp));
     await tester.pumpAndSettle();
-    expect(find.text(signupScreen), findsOneWidget);
+    expect(find.text(loginScreen), findsOneWidget);
   });
 
   testWidgets('가로로 눕힌 휴대폰(844×390)에서는 새 작업 시트를 굴려 시작하고 끝까지 따라갈 수 있다', (
@@ -457,7 +457,7 @@ void main() {
     expectShown(tester, find.text(trialSignUp));
     await tester.tap(find.text(trialSignUp));
     await tester.pumpAndSettle();
-    expect(find.text(signupScreen), findsOneWidget);
+    expect(find.text(loginScreen), findsOneWidget);
   });
 
   testWidgets('끝 화면에서 물음과 펼친 모임 만들기는 가입하기 아래 구분선 밑의 글자 버튼이다', (tester) async {
