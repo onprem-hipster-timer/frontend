@@ -90,6 +90,7 @@ void main() {
         'redirect_uri': ['https://app.example.com/oauth/callback'],
         'scope': ['openid offline_access'],
         'audience': ['momeet-api'],
+        'prompt': ['login'],
         'state': ['state-1'],
         // RFC 7636 부록 B의 verifier와 challenge
         'code_challenge': ['E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'],
@@ -125,6 +126,7 @@ void main() {
       expect(uri.queryParametersAll['guest_meeting'], ['abc']);
       expect(uri.queryParametersAll['state'], ['state-1']);
       expect(uri.queryParametersAll['audience'], ['momeet-api']);
+      expect(uri.queryParametersAll['prompt'], ['login']);
     });
 
     test('덧붙일 매개변수가 계약의 이름과 같으면 계약의 값만 남는다', () {
@@ -138,6 +140,7 @@ void main() {
           'redirect_uri': 'https://other.example.com/cb',
           'scope': 'openid',
           'audience': 'other-api',
+          'prompt': 'none',
           'state': 'other-state',
           'code_challenge': 'other-challenge',
           'code_challenge_method': 'plain',
@@ -150,6 +153,7 @@ void main() {
         'redirect_uri': ['https://app.example.com/oauth/callback'],
         'scope': ['openid offline_access'],
         'audience': ['momeet-api'],
+        'prompt': ['login'],
         'state': ['state-1'],
         'code_challenge': ['E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'],
         'code_challenge_method': ['S256'],

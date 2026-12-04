@@ -123,7 +123,8 @@ class OAuthClient {
 
   /// 브라우저로 열 인가 요청 주소.
   ///
-  /// [extraParameters]는 로그인 화면이 읽을 값(예: `guest_meeting`)이다. 계약의 매개변수와 이름이 같으면 계약의 값을 쓴다.
+  /// [extraParameters]는 로그인 화면이 읽을 값(예: `guest_meeting`)이다. 계약의 매개변수(`prompt=login` 포함)와 이름이
+  /// 같으면 계약의 값을 쓴다.
   Uri authorizationUri({
     required Uri redirectUri,
     required String state,
@@ -137,6 +138,8 @@ class OAuthClient {
       queryParameters: {
         ...extraParameters,
         'audience': audience,
+        // 인증 서버가 기억한 로그인 대신 로그인 화면에서 계정을 정한다
+        'prompt': 'login',
         ...uri.queryParameters,
       },
     );

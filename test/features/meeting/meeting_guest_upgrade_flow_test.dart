@@ -291,6 +291,7 @@ void main() {
       final login = harness.redirects.last;
       expect(login.path, '/oauth2/auth');
       expect(login.queryParameters, isNot(contains('guest_meeting')));
+      expect(login.queryParametersAll['prompt'], ['login']);
       expect(await keptRefreshToken(tester), 'rt-guest');
 
       await signInAsMember(tester);
@@ -317,6 +318,7 @@ void main() {
       final login = harness.redirects.single;
       expect(login.path, '/oauth2/auth');
       expect(login.queryParameters, isNot(contains('guest_meeting')));
+      expect(login.queryParametersAll['prompt'], ['login']);
       expect(
         Uri.parse(login.queryParameters['redirect_uri']!).path,
         '/oauth/callback',
