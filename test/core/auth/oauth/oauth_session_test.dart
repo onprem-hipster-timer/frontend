@@ -316,6 +316,32 @@ void main() {
       expect(pending()['code_verifier'], isNot(first['code_verifier']));
     });
 
+    test('로그인을 시작하면 덧붙일 매개변수가 있든 없든 인가 요청에 prompt=login이 하나만 붙는다', () async {
+      final session = await start();
+
+      await session.beginSignIn(returnTo: '/');
+      await session.beginSignIn(
+        returnTo: '/meetings/abc',
+        extraParameters: {'guest_meeting': 'abc'},
+      );
+
+      expect(redirects.map((u) => u.queryParametersAll['prompt']), [
+        ['login'],
+        ['login'],
+      ]);
+    });
+
+    test('덧붙일 매개변수에 prompt를 주어도 인가 요청의 prompt는 login이다', () async {
+      final session = await start();
+
+      await session.beginSignIn(
+        returnTo: '/',
+        extraParameters: {'prompt': 'none'},
+      );
+
+      expect(redirects.single.queryParametersAll['prompt'], ['login']);
+    });
+
     test('덧붙일 매개변수는 주소에 담기고 계약의 매개변수를 바꾸지 못한다', () async {
       final session = await start();
 
