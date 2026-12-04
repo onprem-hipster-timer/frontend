@@ -432,6 +432,52 @@ void main() {
       expect(harness.prefs.getString(guestMeetingKey), isNull);
     });
 
+    test('따로 두면 이 브라우저의 게스트 로그인 세션을 끝내 로그인 화면이 회원 로그인 방법을 모두 보인다', () async {
+      final container = await bootGuest();
+
+      await container.read(authProvider.notifier).keepGuestForImport();
+
+      expect(harness.server.browserPaths, [
+        '/identity/self-service/logout/browser',
+        '/identity/self-service/logout',
+      ]);
+      expect(harness.server.revoked, isEmpty);
+    });
+
+    test('게스트 로그인 세션이 이미 끝났거나 인증 서버에 닿지 않아도 토큰을 따로 두고 true다', () async {
+      for (final gone in [true, false]) {
+        final container = await bootGuest();
+        harness.server
+          ..browserSessionGone = gone
+          ..browserFails = !gone;
+
+        expect(
+          await container.read(authProvider.notifier).keepGuestForImport(),
+          isTrue,
+          reason: gone ? '세션 없음' : '닿지 않음',
+        );
+        expect(await store.read('meeting-1'), isNotNull);
+        expect(await harness.storedTokens(), isNull);
+        await store.drop('meeting-1');
+      }
+    });
+
+    test('두 번 눌러도 두 번째는 따로 두지 않고 첫 번째에 따로 둔 토큰을 그대로 둔다', () async {
+      final container = await bootGuest();
+      final notifier = container.read(authProvider.notifier);
+      final guestTokens = await harness.storedTokens();
+      await notifier.keepGuestForImport();
+      harness.server.browserPaths.clear();
+
+      expect(await notifier.keepGuestForImport(), isFalse);
+      expect(
+        (await store.read('meeting-1'))?.refreshToken,
+        guestTokens?.refreshToken,
+      );
+      expect(harness.server.browserPaths, isEmpty);
+      expect(harness.server.revoked, isEmpty);
+    });
+
     test('따로 둔 뒤 남은 게스트 화면이 요청하면 토큰을 주지 않고 미인증이 된다', () async {
       final container = await bootGuest();
       final notifier = container.read(authProvider.notifier);
@@ -460,6 +506,7 @@ void main() {
       );
       expect(unknown.read(authProvider), isA<AuthGuest>());
       expect(await harness.storedTokens(), isNotNull);
+      expect(harness.server.browserPaths, isEmpty, reason: '로그인 세션은 그대로');
     });
 
     test('따로 둔 토큰이 아직 유효하면 인증 서버에 묻지 않고 그 게스트 토큰을 주며 인증 상태는 그대로다', () async {

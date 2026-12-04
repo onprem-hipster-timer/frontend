@@ -193,6 +193,10 @@ void main() {
     );
     expect(await keptRefreshToken(tester), 'rt-guest');
     expect(await tester.runAsync(harness.storedTokens), isNull);
+    expect(harness.server.browserPaths, [
+      '/identity/self-service/logout/browser',
+      '/identity/self-service/logout',
+    ], reason: '게스트 로그인 세션을 끝내고 로그인으로 간다');
 
     // 회원으로 로그인하고 로그인 콜백이 모임으로 돌려보내 앱이 새로 뜬다. 따로 둔 게스트 토큰은 그대로다
     await tester.runAsync(
