@@ -228,13 +228,17 @@ void main() {
     redirects = [];
   });
 
-  /// 만료까지 [left] 남은 토큰 한 벌
-  oauth2.Credentials tokens(Duration left, {String refresh = 'rt-1'}) =>
-      oauth2.Credentials(
-        _jwt(now.add(left)),
-        refreshToken: refresh,
-        tokenEndpoint: _tokenEndpoint,
-      );
+  /// 만료까지 [left] 남은 토큰 한 벌. [id]는 함께 받은 ID 토큰이다
+  oauth2.Credentials tokens(
+    Duration left, {
+    String refresh = 'rt-1',
+    String? id,
+  }) => oauth2.Credentials(
+    _jwt(now.add(left)),
+    refreshToken: refresh,
+    idToken: id,
+    tokenEndpoint: _tokenEndpoint,
+  );
 
   /// 보안 저장소에 [stored]가 있는 채로 앱을 시작한다
   Future<OAuthSession> start({
@@ -1029,6 +1033,238 @@ void main() {
         throwsA(isA<OAuthSignInStartFailed>()),
       );
       expect(tab.read(pendingAuthorizationKey), isNull);
+    });
+  });
+
+  group('인증 서버가 기억한 로그인 지우기', () {
+    final logoutEndpoint = Uri.parse(
+      'https://auth.example.com/oauth2/sessions/logout',
+    );
+
+    test('ID 토큰이 있으면 폐기와 로그인 세션 끝내기, 토큰 삭제를 마친 뒤 브라우저를 로그아웃 주소로 보낸다', () async {
+      final browser = _BrowserSession();
+      final seen = <String>[];
+      final session = await start(
+        stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+        browser: browser,
+        redirect: (url) async {
+          seen.add('revoke ${server.revokeForms.length}');
+          seen.add('browser ${browser.requests.length}');
+          seen.add('stored ${await _stored()}');
+          redirects.add(url);
+        },
+      );
+
+      expect(await session.signOut(returnTo: '/meetings/abc'), isTrue);
+
+      expect(seen, ['revoke 1', 'browser 2', 'stored null']);
+      final url = redirects.single;
+      expect(url.replace(query: ''), logoutEndpoint.replace(query: ''));
+      expect(url.queryParametersAll, {
+        'id_token_hint': ['id-1'],
+        'post_logout_redirect_uri': ['https://app.example.com/oauth/callback'],
+        'state': [pending()['state']],
+      });
+      expect(pending(), {'state': isNotEmpty, 'return_to': '/meetings/abc'});
+      expect(session.hasSession, isFalse);
+    });
+
+    test('로그아웃할 때마다 state가 새 값이다', () async {
+      final states = <String>[];
+      for (var i = 0; i < 2; i++) {
+        final session = await start(
+          stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+        );
+        await session.signOut();
+        states.add(redirects.last.queryParameters['state']!);
+      }
+
+      expect(states.toSet(), hasLength(2));
+      expect(states.first, isNot(states.last));
+    });
+
+    test('ID 토큰이 없으면 브라우저를 보내지 않고 로그아웃 요청도 남기지 않으며 토큰은 지운다', () async {
+      final session = await start(stored: tokens(const Duration(minutes: 5)));
+
+      expect(await session.signOut(), isFalse);
+
+      expect(redirects, isEmpty);
+      expect(tab.values, isEmpty);
+      expect(server.revokeForms.single['token'], 'rt-1');
+      expect(session.hasSession, isFalse);
+      expect(await _stored(), isNull);
+    });
+
+    test('폐기 요청과 로그인 세션 끝내기가 닿지 않아도 브라우저를 로그아웃 주소로 보낸다', () async {
+      final session = await start(
+        stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+        browser: _BrowserSession()..unreachable = true,
+      );
+      server.revokeFails = true;
+
+      expect(await session.signOut(), isTrue);
+
+      expect(redirects.single.path, '/oauth2/sessions/logout');
+      expect(await _stored(), isNull);
+    });
+
+    test('브라우저를 보내지 못하면 false이고 남긴 로그아웃 요청을 지우며 토큰은 지운 채다', () async {
+      final session = await start(
+        stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+        redirect: (_) async => throw StateError('blocked'),
+      );
+
+      expect(await session.signOut(), isFalse);
+
+      expect(tab.values, isEmpty);
+      expect(session.hasSession, isFalse);
+      expect(await _stored(), isNull);
+    });
+
+    test('로그아웃 요청을 남기지 못하면 브라우저를 보내지 않고 false다', () async {
+      final session = await start(
+        stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+        tabStorage: _BlockedTabStorage(),
+      );
+
+      expect(await session.signOut(), isFalse);
+
+      expect(redirects, isEmpty);
+      expect(await _stored(), isNull);
+    });
+
+    test('로그아웃을 두 번 하면 로그아웃 주소로는 한 번만 보낸다', () async {
+      final session = await start(
+        stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+      );
+
+      final results = await Future.wait([session.signOut(), session.signOut()]);
+
+      expect(results, [isTrue, isFalse]);
+      expect(redirects, hasLength(1));
+      expect(await _stored(), isNull);
+    });
+
+    test('앱 밖 주소를 돌아갈 위치로 주면 첫 화면으로 돌아오게 남긴다', () async {
+      final session = await start(
+        stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+      );
+
+      await session.signOut(returnTo: 'https://other.example.com/');
+
+      expect(pending()['return_to'], '/');
+    });
+
+    group('돌아온 뒤', () {
+      /// 로그아웃해 브라우저를 보내고, 페이지가 새로 뜬 것처럼 세션을 새로 만든다. 보낸 state를 돌려준다
+      Future<(OAuthSession, String)> leave({
+        String returnTo = '/meetings/abc',
+      }) async {
+        final session = await start(
+          stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+        );
+        await session.signOut(returnTo: returnTo);
+        return (await start(), redirects.single.queryParameters['state']!);
+      }
+
+      Matcher signedOut(String returnTo) =>
+          isA<OAuthSignedOut>().having((r) => r.returnTo, 'returnTo', returnTo);
+
+      test('state가 맞게 돌아오면 남긴 위치를 열고 코드를 보내지 않는다', () async {
+        final (session, state) = await leave();
+
+        final result = await session.completeSignIn(
+          _redirect.replace(queryParameters: {'state': state}),
+        );
+
+        expect(result, signedOut('/meetings/abc'));
+        expect(server.tokenForms, isEmpty);
+        expect(tab.values, isEmpty);
+      });
+
+      test('state가 맞으면 모르는 매개변수가 붙어도 남긴 위치를 연다', () async {
+        final (session, state) = await leave();
+
+        final result = await session.completeSignIn(
+          _redirect.replace(queryParameters: {'state': state, 'x': '1'}),
+        );
+
+        expect(result, signedOut('/meetings/abc'));
+      });
+
+      for (final (label, query) in [
+        ('state가 없으면', <String, String>{}),
+        ('state가 다르면', {'state': 'other'}),
+        ('state가 비었으면', {'state': ''}),
+      ]) {
+        test('$label 로그아웃을 마쳤다고 보지 않고 첫 화면을 연다', () async {
+          final (session, _) = await leave();
+
+          final result = await session.completeSignIn(
+            _redirect.replace(queryParameters: query),
+          );
+
+          expect(result, signedOut('/'));
+          expect(tab.values, isEmpty, reason: '로그아웃 요청은 한 번만 쓴다');
+        });
+      }
+
+      test('state가 두 번 오면 로그아웃을 마쳤다고 보지 않는다', () async {
+        final (session, state) = await leave();
+
+        final result = await session.completeSignIn(
+          Uri.parse('$_redirect?state=$state&state=$state'),
+        );
+
+        expect(result, signedOut('/'));
+      });
+
+      test('state가 맞아도 error가 붙어 오면 로그아웃을 마쳤다고 보지 않고 첫 화면을 연다', () async {
+        final (session, state) = await leave();
+
+        final result = await session.completeSignIn(
+          _redirect.replace(
+            queryParameters: {'state': state, 'error': 'server_error'},
+          ),
+        );
+
+        expect(result, signedOut('/'));
+      });
+
+      test('어느 경우든 돌아온 탭에 남은 토큰은 지운다', () async {
+        for (final query in [
+          (String state) => {'state': state},
+          (String _) => {'state': 'other'},
+        ]) {
+          final (_, state) = await leave();
+          redirects.clear();
+          await _otherTabSaves(tokens(const Duration(minutes: 5)));
+          final session = await start();
+
+          await session.completeSignIn(
+            _redirect.replace(queryParameters: query(state)),
+          );
+
+          expect(session.hasSession, isFalse);
+          expect(await _stored(), isNull);
+        }
+      });
+
+      test('같은 주소로 다시 돌아오면 남은 요청이 없어 로그인 콜백으로 읽고 코드를 보내지 않는다', () async {
+        final (session, state) = await leave();
+        final back = _redirect.replace(queryParameters: {'state': state});
+        await session.completeSignIn(back);
+
+        final again = await session.completeSignIn(back);
+
+        expect(
+          again,
+          isA<OAuthSignInFailed>()
+              .having((r) => r.reason, 'reason', OAuthSignInFailure.restart)
+              .having((r) => r.returnTo, 'returnTo', '/'),
+        );
+        expect(server.tokenForms, isEmpty);
+      });
     });
   });
 

@@ -1,4 +1,4 @@
-// 인증 서버가 로그인 뒤 돌려보낸 콜백(`/oauth/callback?code=…&state=…`) 처리.
+// 인증 서버가 로그인·로그아웃 뒤 돌려보낸 콜백(`/oauth/callback?code=…&state=…`, 로그아웃은 `?state=…`) 처리.
 //
 // 웹 페이지가 콜백 주소를 앱의 해시 주소(`/#/oauth/callback?…`)로 바꿔 앱을 띄우고(site/static/landing/kratos-paths.js),
 // main이 앱을 그리기 전에 이 함수로 로그인을 마친다. 그래서 라우터는 콜백 주소를 보지 않고 로그인한 상태로 시작한다.
@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// - 로그인했으면 남긴 돌아갈 위치다. 라우터가 로그인 뒤 `redirect`를 검사하는 것과 같이 검사한다.
 ///   게스트로 로그인했고 돌아갈 위치가 모임 화면이면 그 모임을 게스트의 모임으로 적어 둔다.
 /// - 실패했으면 로그인 화면이 그 까닭을 보이고 다시 로그인하게 한다(`failed`).
+/// - 로그아웃에서 돌아왔으면 로그아웃한 채로 남긴 위치(로그아웃을 마치지 못했으면 첫 화면)다.
 Future<String?> completeSignInCallback(
   Uri page,
   OAuthSession Function() session,
@@ -39,6 +40,8 @@ Future<String?> completeSignInCallback(
         await rememberGuestMeeting(prefs, claims.sub, meetingId);
       }
       return destinationAfterSignIn(returnTo);
+    case OAuthSignedOut(:final returnTo):
+      return returnTo;
     case OAuthSignInFailed(:final reason, :final returnTo):
       return Uri(
         path: AppRoute.login.path,

@@ -267,4 +267,44 @@ void main() {
       'rt-guest',
     );
   });
+
+  group('로그아웃에서 돌아온 콜백', () {
+    /// ID 토큰이 있는 회원으로 로그아웃해 브라우저를 보내고 보낸 state를 돌려준다
+    Future<String> signOut(String returnTo) async {
+      await setUpHarness(authenticated: true);
+      await harness.addIdToken();
+      await reload();
+      await session().signOut(returnTo: returnTo);
+      return harness.redirects.single.queryParameters['state']!;
+    }
+
+    test('state가 맞게 돌아오면 코드를 보내지 않고 로그아웃한 채로 남긴 위치를 연다', () async {
+      final state = await signOut('/meetings/abc');
+
+      final next = await open(callback({'state': state}));
+
+      expect(next, '/meetings/abc');
+      expect(harness.server.tokenForms, isEmpty);
+      expect(await harness.storedTokens(), isNull);
+    });
+
+    test('state가 다르게 돌아오면 로그아웃한 채로 첫 화면을 연다', () async {
+      await signOut('/meetings/abc');
+
+      final next = await open(callback({'state': 'other'}));
+
+      expect(next, '/');
+      expect(await harness.storedTokens(), isNull);
+    });
+
+    test('로그아웃하지 않은 채 돌아올 주소를 직접 열면 로그인하지 않고 저장된 토큰도 그대로다', () async {
+      await setUpHarness(authenticated: true);
+
+      final next = await open(callback({'state': 'typed'}));
+
+      expect(next, contains('failed=restart'));
+      expect(harness.server.tokenForms, isEmpty);
+      expect(await harness.storedTokens(), isNotNull);
+    });
+  });
 }

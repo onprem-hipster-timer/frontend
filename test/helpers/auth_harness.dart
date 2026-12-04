@@ -218,6 +218,20 @@ class AuthTestHarness {
     await tokenStore.save(testTokens(guestJwt(guest), 'rt-guest'));
   }
 
+  /// 저장된 토큰 한 벌에 로그인 때 받은 ID 토큰 [idToken]을 더한다. 이 뒤에 만든 컨테이너는 로그아웃할 때 브라우저를
+  /// 인증 서버의 로그아웃 주소로 보낸다
+  Future<void> addIdToken([String idToken = 'id-token']) async {
+    final tokens = tokenStore.tokens!;
+    await tokenStore.save(
+      oauth2.Credentials(
+        tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        idToken: idToken,
+        tokenEndpoint: tokens.tokenEndpoint,
+      ),
+    );
+  }
+
   /// 지금 저장된 액세스 토큰. 없으면 null
   String? get accessToken => tokenStore.tokens?.accessToken;
 

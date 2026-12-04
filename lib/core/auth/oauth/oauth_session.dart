@@ -4,6 +4,7 @@
 // - 액세스 토큰: 요청 직전에 만료가 가까운지 보고 갱신한다. 타이머는 쓰지 않는다.
 // - 갱신: 이 탭에서는 한 번에 하나(single-flight), 탭 사이에서는 [CrossTabLock]으로 하나씩 한다.
 //   리프레시 토큰은 한 번만 쓸 수 있고, 이미 쓴 토큰을 다시 내면 그 토큰에서 이어진 토큰이 모두 무효가 된다.
+// - 로그아웃: 토큰을 폐기·삭제한 뒤 로그아웃 요청을 탭에 남기고 인증 서버의 로그아웃 주소로 이동, 같은 콜백 주소로 돌아온다.
 //
 // 계약은 auth/docs/integrate/client.md를 따른다.
 
@@ -17,6 +18,8 @@ import 'package:momeet/core/auth/oauth/pending_authorization.dart';
 import 'package:momeet/core/auth/oauth/pkce.dart';
 import 'package:momeet/core/providers/browser_provider.dart';
 import 'package:oauth2/oauth2.dart' as oauth2;
+
+part 'oauth_sign_out.dart';
 
 final oauthSessionProvider = Provider<OAuthSession>(
   (ref) => OAuthSession(
@@ -53,12 +56,19 @@ class OAuthRefreshUnavailable implements Exception {
   const OAuthRefreshUnavailable();
 }
 
-/// 로그인 콜백을 처리한 결과
+/// 콜백 주소를 처리한 결과
 sealed class OAuthSignInResult {
   const OAuthSignInResult(this.returnTo);
 
   /// 돌아갈 앱 경로. 로그인 요청을 찾지 못하면 `/`다
   final String returnTo;
+}
+
+/// 로그아웃 요청에서 돌아왔다. 토큰은 지웠다.
+///
+/// state가 맞고 `error`가 없으면 [returnTo]는 남긴 위치이고, 아니면 `/`다(로그아웃을 마쳤다고 보지 않는다)
+final class OAuthSignedOut extends OAuthSignInResult {
+  const OAuthSignedOut(super.returnTo);
 }
 
 final class OAuthSignedIn extends OAuthSignInResult {
@@ -188,9 +198,17 @@ class OAuthSession {
     return inApp ? path : '/';
   }
 
-  /// 콜백 주소 [callback]을 처리한다. 남긴 로그인 요청은 결과와 상관없이 먼저 꺼내 한 번만 쓴다
+  /// 콜백 주소 [callback]을 처리한다. 남긴 로그인·로그아웃 요청은 결과와 상관없이 먼저 꺼내 한 번만 쓴다
   Future<OAuthSignInResult> completeSignIn(Uri callback) async {
-    final read = readOAuthCallback(callback, _pending.take());
+    final pending = _pending.take();
+    if (pending case PendingAuthorization(
+      codeVerifier: null,
+      :final state,
+      :final returnTo,
+    )) {
+      return _completeSignOut(callback, state: state, returnTo: returnTo);
+    }
+    final read = readOAuthCallback(callback, pending);
     final OAuthCallbackCode code;
     switch (read) {
       case OAuthCallbackFailed(:final reason, :final returnTo):
@@ -358,31 +376,5 @@ class OAuthSession {
     _spent.clear();
     _tokens = tokens;
     await _persist(tokens);
-  }
-
-  /// 로그아웃. 리프레시 토큰을 폐기하고 저장소를 비우며, 이 브라우저의 인증 서버 로그인 세션도 끝낸다(웹).
-  /// 폐기나 세션 끝내기가 실패해도 예외 없이 끝난다.
-  ///
-  /// 다른 탭이 갱신 중이면 끝나기를 기다렸다가 저장소의 최신 리프레시 토큰까지 폐기한다.
-  Future<void> signOut() async {
-    final mine = _tokens?.refreshToken;
-    _generation++;
-    _tokens = null;
-    _endReason = null;
-    await Future.wait([
-      _lock.run(() async {
-        await _store.load();
-        final stored = _store.tokens?.refreshToken;
-        for (final token in {?mine, ?stored}) {
-          // 저장소에 남은 오래된 값(이 탭이 이미 낸 토큰)은 폐기하지 않아도 쓸 수 없다
-          if (token != mine && _spent.contains(token)) continue;
-          await _client.revoke(token);
-        }
-        _spent.clear();
-        _persisted = true;
-        await _store.clear();
-      }),
-      _client.endBrowserSession(),
-    ]);
   }
 }
