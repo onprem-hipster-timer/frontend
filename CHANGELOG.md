@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-_No unreleased changes._
+### Fixed
+
+#### Auth
+- 로그인 화면(`/account/login`)은 로그인 플로우를 받기 전에는 폼 대신 기다리는 표시만 둔다. 모임에서 시작한 로그인이 이메일 폼을 잠깐 보인 뒤 참여 방법으로 바뀌지 않는다
+- 게스트 폼의 사람 확인 상자(Turnstile)는 상자 안에서 눌러야 할 때만 자리를 차지하고, 닉네임 칸의 '이 모임에서 보일 닉네임'은 칸 안에 둔다. 360×640 화면에서도 게스트 폼이 스크롤 없이 보인다
+- 게스트가 '안전한 정규 유저로 바꾸기'로 로그인하면 게스트 토큰은 따로 둔 채 이 브라우저의 게스트 로그인 세션(Kratos)을 끝낸다. 로그인 화면에 Google을 포함한 회원 로그인 방법이 모두 보인다(웹)
 
 ---
 
