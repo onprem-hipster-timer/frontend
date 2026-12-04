@@ -34,12 +34,13 @@ extension OAuthSignOut on OAuthSession {
   /// 로그아웃 요청을 탭에 남기고 브라우저를 인증 서버의 로그아웃 주소로 보낸다. 인증 서버는 이 브라우저에서 기억한
   /// 로그인을 지우고 콜백 주소로 돌려보내며, 돌아오면 [completeSignIn]이 [returnTo]를 연다.
   ///
-  /// [idToken]이 없거나, 요청을 남기지 못했거나, 보내지 못했으면 보내지 않고 false다. 토큰은 부르는 쪽이 이미 지웠다.
+  /// [idToken]이 없거나 `sid` 클레임이 없거나, 요청을 남기지 못했거나, 보내지 못했으면 보내지 않고 false다.
+  /// 토큰은 부르는 쪽이 이미 지웠다.
   Future<bool> leaveSignedOut(
     String? idToken, {
     required String returnTo,
   }) async {
-    if (idToken == null || idToken.isEmpty) return false;
+    if (idToken == null || !_hasSid(idToken)) return false;
     final state = generateState();
     try {
       _pending.save(
@@ -74,4 +75,10 @@ extension OAuthSignOut on OAuthSession {
         params['state']?.singleOrNull == state && !params.containsKey('error');
     return OAuthSignedOut(done ? returnTo : '/');
   }
+}
+
+/// 인증 서버의 로그아웃 엔드포인트는 `sid` 클레임이 없는 ID 토큰을 받지 않는다. 서명은 검증하지 않고 읽는다
+bool _hasSid(String idToken) {
+  final payload = JWT.tryDecode(idToken)?.payload;
+  return payload is Map && payload['sid'] is String && payload['sid'] != '';
 }

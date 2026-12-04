@@ -195,7 +195,7 @@ void main() {
 
   group('ID 토큰이 있으면', () {
     setUp(() async {
-      await harness.addIdToken('id-1');
+      await harness.addIdToken();
       users = FakeUsersClient(consentRequired: false);
     });
 
@@ -219,9 +219,26 @@ void main() {
       await requestDeletion(tester);
 
       expect(harness.redirects.single.path, '/oauth2/sessions/logout');
-      expect(harness.redirects.single.queryParameters['id_token_hint'], 'id-1');
+      expect(
+        harness.redirects.single.queryParameters['id_token_hint'],
+        testIdToken(),
+      );
       expect(requestsAtRedirect, [1]);
       expect(await tester.runAsync(harness.storedTokens), isNull);
+    });
+
+    testWidgets('ID 토큰에 sid 클레임이 없으면 탈퇴 신청을 마친 뒤 이 자리에서 로그아웃하고 로그인 화면으로 간다', (
+      tester,
+    ) async {
+      await harness.addIdToken(testIdToken(sid: null));
+
+      await requestDeletion(tester);
+
+      expect(users.deletionRequests, 1);
+      expect(harness.redirects, isEmpty);
+      expect(await tester.runAsync(harness.storedTokens), isNull);
+      expect(find.textContaining('탈퇴를 신청했습니다'), findsOneWidget);
+      expect(find.byType(AccountDeletionDialog), findsNothing);
     });
 
     testWidgets('탈퇴 신청이 실패하면 로그아웃하지 않는다', (tester) async {

@@ -44,6 +44,12 @@ String _jwt(DateTime expiresAt, {String sub = 'member-1'}) => JWT({
   'exp': expiresAt.millisecondsSinceEpoch ~/ 1000,
 }).sign(SecretKey('test-only'), noIssueAt: true);
 
+/// sid가 있는 ID 토큰
+final _idToken = JWT({
+  'sub': 'member-1',
+  'sid': 'sid-1',
+}).sign(SecretKey('test-only'), noIssueAt: true);
+
 /// 인증 서버 흉내. 코드와 리프레시 토큰은 한 번만 받아 주고, 다시 오면 invalid_grant다
 class _FakeAuthServer {
   _FakeAuthServer(this._now);
@@ -308,6 +314,32 @@ void main() {
 
       expect(pending()['state'], isNot(first['state']));
       expect(pending()['code_verifier'], isNot(first['code_verifier']));
+    });
+
+    test('로그인을 시작하면 덧붙일 매개변수가 있든 없든 인가 요청에 prompt=login이 하나만 붙는다', () async {
+      final session = await start();
+
+      await session.beginSignIn(returnTo: '/');
+      await session.beginSignIn(
+        returnTo: '/meetings/abc',
+        extraParameters: {'guest_meeting': 'abc'},
+      );
+
+      expect(redirects.map((u) => u.queryParametersAll['prompt']), [
+        ['login'],
+        ['login'],
+      ]);
+    });
+
+    test('덧붙일 매개변수에 prompt를 주어도 인가 요청의 prompt는 login이다', () async {
+      final session = await start();
+
+      await session.beginSignIn(
+        returnTo: '/',
+        extraParameters: {'prompt': 'none'},
+      );
+
+      expect(redirects.single.queryParametersAll['prompt'], ['login']);
     });
 
     test('덧붙일 매개변수는 주소에 담기고 계약의 매개변수를 바꾸지 못한다', () async {
@@ -1045,7 +1077,7 @@ void main() {
       final browser = _BrowserSession();
       final seen = <String>[];
       final session = await start(
-        stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+        stored: tokens(const Duration(minutes: 5), id: _idToken),
         browser: browser,
         redirect: (url) async {
           seen.add('revoke ${server.revokeForms.length}');
@@ -1061,7 +1093,7 @@ void main() {
       final url = redirects.single;
       expect(url.replace(query: ''), logoutEndpoint.replace(query: ''));
       expect(url.queryParametersAll, {
-        'id_token_hint': ['id-1'],
+        'id_token_hint': [_idToken],
         'post_logout_redirect_uri': ['https://app.example.com/oauth/callback'],
         'state': [pending()['state']],
       });
@@ -1073,7 +1105,7 @@ void main() {
       final states = <String>[];
       for (var i = 0; i < 2; i++) {
         final session = await start(
-          stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+          stored: tokens(const Duration(minutes: 5), id: _idToken),
         );
         await session.signOut();
         states.add(redirects.last.queryParameters['state']!);
@@ -1095,9 +1127,42 @@ void main() {
       expect(await _stored(), isNull);
     });
 
+    for (final (label, idToken) in [
+      ('sid 클레임이 없으면', JWT({'sub': 'member-1'}).sign(SecretKey('test-only'))),
+      (
+        'sid 클레임이 비었으면',
+        JWT({'sub': 'member-1', 'sid': ''}).sign(SecretKey('test-only')),
+      ),
+      (
+        'sid 클레임이 문자열이 아니면',
+        JWT({'sub': 'member-1', 'sid': 7}).sign(SecretKey('test-only')),
+      ),
+      ('ID 토큰이 JWT가 아니면', 'not-a-jwt'),
+    ]) {
+      test(
+        '$label 브라우저를 보내지 않고 로그아웃 요청도 남기지 않으며, 폐기와 로그인 세션 끝내기는 하고 토큰은 지운다',
+        () async {
+          final browser = _BrowserSession();
+          final session = await start(
+            stored: tokens(const Duration(minutes: 5), id: idToken),
+            browser: browser,
+          );
+
+          expect(await session.signOut(returnTo: '/meetings/abc'), isFalse);
+
+          expect(redirects, isEmpty);
+          expect(tab.values, isEmpty);
+          expect(server.revokeForms.single['token'], 'rt-1');
+          expect(browser.requests, hasLength(2));
+          expect(session.hasSession, isFalse);
+          expect(await _stored(), isNull);
+        },
+      );
+    }
+
     test('폐기 요청과 로그인 세션 끝내기가 닿지 않아도 브라우저를 로그아웃 주소로 보낸다', () async {
       final session = await start(
-        stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+        stored: tokens(const Duration(minutes: 5), id: _idToken),
         browser: _BrowserSession()..unreachable = true,
       );
       server.revokeFails = true;
@@ -1110,7 +1175,7 @@ void main() {
 
     test('브라우저를 보내지 못하면 false이고 남긴 로그아웃 요청을 지우며 토큰은 지운 채다', () async {
       final session = await start(
-        stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+        stored: tokens(const Duration(minutes: 5), id: _idToken),
         redirect: (_) async => throw StateError('blocked'),
       );
 
@@ -1123,7 +1188,7 @@ void main() {
 
     test('로그아웃 요청을 남기지 못하면 브라우저를 보내지 않고 false다', () async {
       final session = await start(
-        stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+        stored: tokens(const Duration(minutes: 5), id: _idToken),
         tabStorage: _BlockedTabStorage(),
       );
 
@@ -1135,7 +1200,7 @@ void main() {
 
     test('로그아웃을 두 번 하면 로그아웃 주소로는 한 번만 보낸다', () async {
       final session = await start(
-        stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+        stored: tokens(const Duration(minutes: 5), id: _idToken),
       );
 
       final results = await Future.wait([session.signOut(), session.signOut()]);
@@ -1147,7 +1212,7 @@ void main() {
 
     test('돌아갈 위치는 받은 값 그대로 남긴다(열 곳은 돌아온 뒤에 정한다)', () async {
       final session = await start(
-        stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+        stored: tokens(const Duration(minutes: 5), id: _idToken),
       );
 
       await session.signOut(returnTo: 'https://other.example.com/');
@@ -1161,7 +1226,7 @@ void main() {
         String returnTo = '/meetings/abc',
       }) async {
         final session = await start(
-          stored: tokens(const Duration(minutes: 5), id: 'id-1'),
+          stored: tokens(const Duration(minutes: 5), id: _idToken),
         );
         await session.signOut(returnTo: returnTo);
         return (await start(), redirects.single.queryParameters['state']!);
