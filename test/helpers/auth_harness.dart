@@ -67,6 +67,12 @@ String guestJwt(
   expiresIn: expiresIn,
 );
 
+/// 로그인 때 받은 ID 토큰. 같은 값을 주면 같은 토큰이다. [sid]가 null이면 sid 클레임이 없다
+String testIdToken({String sub = 'test-uid', Object? sid = 'sid-1'}) => JWT({
+  'sub': sub,
+  'sid': ?sid,
+}).sign(SecretKey('test-only'), noIssueAt: true);
+
 /// 토큰 한 벌
 oauth2.Credentials testTokens(String accessToken, String refreshToken) =>
     oauth2.Credentials(
@@ -218,9 +224,10 @@ class AuthTestHarness {
     await tokenStore.save(testTokens(guestJwt(guest), 'rt-guest'));
   }
 
-  /// 저장된 토큰 한 벌에 로그인 때 받은 ID 토큰 [idToken]을 더한다. 이 뒤에 만든 컨테이너는 로그아웃할 때 브라우저를
-  /// 인증 서버의 로그아웃 주소로 보낸다
-  Future<void> addIdToken([String idToken = 'id-token']) async {
+  /// 저장된 토큰 한 벌에 로그인 때 받은 ID 토큰 [idToken](없으면 [testIdToken])을 더한다. 이 뒤에 만든 컨테이너는
+  /// 로그아웃할 때 브라우저를 인증 서버의 로그아웃 주소로 보낸다
+  Future<void> addIdToken([String? idToken]) async {
+    idToken ??= testIdToken();
     final tokens = tokenStore.tokens!;
     await tokenStore.save(
       oauth2.Credentials(

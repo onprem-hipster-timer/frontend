@@ -244,7 +244,9 @@ void main() {
     '게스트의 ID 토큰이 있으면 옮기기를 고를 때 인증 서버의 로그아웃 주소를 거쳐, 페이지가 새로 뜨면 게스트 선택 없이 '
     '모임 로그인을 시작하고, 회원으로 돌아오면 따로 둔 게스트 토큰으로 시간을 옮긴다',
     (tester) async {
-      await tester.runAsync(() => harness.addIdToken('guest-id'));
+      await tester.runAsync(
+        () => harness.addIdToken(testIdToken(sub: 'guest-uid')),
+      );
       await pumpApp(tester, web: true);
       final guestAccess = harness.accessToken;
 
@@ -252,7 +254,10 @@ void main() {
 
       final out = harness.redirects.single;
       expect(out.path, '/oauth2/sessions/logout');
-      expect(out.queryParameters['id_token_hint'], 'guest-id');
+      expect(
+        out.queryParameters['id_token_hint'],
+        testIdToken(sub: 'guest-uid'),
+      );
       expect(
         out.queryParameters['post_logout_redirect_uri'],
         'https://app.example.com/oauth/callback',
@@ -294,6 +299,30 @@ void main() {
       expect(meetings.tokens, [guestAccess], reason: '따로 둔 게스트 토큰으로 한 번');
       expect(find.text('게스트로 넣은 시간을 계정으로 옮겼어요'), findsOneWidget);
       expect(await keptRefreshToken(tester), isNull);
+    },
+  );
+
+  testWidgets(
+    '게스트의 ID 토큰에 sid 클레임이 없으면 옮기기를 고를 때 게스트 토큰을 따로 두고 로그아웃 주소를 거치지 않은 채 '
+    '게스트 선택 없는 모임 로그인을 바로 시작한다',
+    (tester) async {
+      await tester.runAsync(
+        () => harness.addIdToken(testIdToken(sub: 'guest-uid', sid: null)),
+      );
+      await pumpApp(tester, web: true);
+
+      await chooseUpgrade(tester);
+
+      expect(find.byType(LoginPage), findsOneWidget);
+      final login = harness.redirects.single;
+      expect(login.path, '/oauth2/auth');
+      expect(login.queryParameters, isNot(contains('guest_meeting')));
+      expect(
+        Uri.parse(login.queryParameters['redirect_uri']!).path,
+        '/oauth/callback',
+      );
+      expect(await keptRefreshToken(tester), 'rt-guest');
+      expect(await tester.runAsync(harness.storedTokens), isNull);
     },
   );
 }

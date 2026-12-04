@@ -314,7 +314,7 @@ void main() {
       /// ID 토큰이 있는 회원으로 시작한다. 라우터처럼 브라우저 주소를 한 번 읽어 둔다
       Future<ProviderContainer> bootWithIdToken() async {
         harness = await AuthTestHarness.create();
-        await harness.addIdToken('id-1');
+        await harness.addIdToken();
         route = '/';
         final container = ProviderContainer(
           overrides: [
@@ -345,7 +345,7 @@ void main() {
 
         final out = harness.redirects.single;
         expect(out.path, '/oauth2/sessions/logout');
-        expect(out.queryParameters['id_token_hint'], 'id-1');
+        expect(out.queryParameters['id_token_hint'], testIdToken());
         expect(harness.server.revoked, ['rt-0']);
         expect(harness.server.browserPaths, [
           '/identity/self-service/logout/browser',
@@ -376,7 +376,7 @@ void main() {
 
       test('브라우저를 보내지 못하면 토큰을 지우고 이 자리에서 미인증이 된다', () async {
         harness = await AuthTestHarness.create();
-        await harness.addIdToken('id-1');
+        await harness.addIdToken();
         harness.redirect = (_) async => throw StateError('blocked');
         final container = await boot();
 
@@ -385,6 +385,20 @@ void main() {
         expect(container.read(authProvider), isA<AuthUnauthenticated>());
         expect(await harness.storedTokens(), isNull);
         expect(harness.tab.read(pendingAuthorizationKey), isNull);
+      });
+
+      test('회원의 ID 토큰에 sid 클레임이 없으면 로그아웃 주소를 거치지 않고 이 자리에서 미인증이 된다', () async {
+        harness = await AuthTestHarness.create();
+        await harness.addIdToken(testIdToken(sid: null));
+        final container = await boot();
+
+        await container.read(authProvider.notifier).signOut();
+
+        expect(harness.redirects, isEmpty);
+        expect(harness.tab.read(pendingAuthorizationKey), isNull);
+        expect(container.read(authProvider), isA<AuthUnauthenticated>());
+        expect(harness.server.revoked, ['rt-0']);
+        expect(await harness.storedTokens(), isNull);
       });
 
       test('ID 토큰이 없으면 브라우저를 보내지 않고 이 자리에서 미인증이 된다', () async {
@@ -597,7 +611,7 @@ void main() {
       Future<ProviderContainer> bootGuestWithIdToken() async {
         harness = await AuthTestHarness.create();
         await harness.stubGuestSession();
-        await harness.addIdToken('guest-id');
+        await harness.addIdToken(testIdToken(sub: 'guest-uid'));
         await harness.prefs.setString(guestMeetingKey, 'guest-uid meeting-1');
         return boot();
       }
@@ -614,7 +628,10 @@ void main() {
           expect(goNow, isFalse);
           final out = harness.redirects.single;
           expect(out.path, '/oauth2/sessions/logout');
-          expect(out.queryParameters['id_token_hint'], 'guest-id');
+          expect(
+            out.queryParameters['id_token_hint'],
+            testIdToken(sub: 'guest-uid'),
+          );
           final pending =
               jsonDecode(harness.tab.read(pendingAuthorizationKey)!)
                   as Map<String, dynamic>;
@@ -634,7 +651,7 @@ void main() {
       test('브라우저를 보내지 못하면 따로 둔 채 true라 바로 로그인으로 간다', () async {
         harness = await AuthTestHarness.create();
         await harness.stubGuestSession();
-        await harness.addIdToken('guest-id');
+        await harness.addIdToken(testIdToken(sub: 'guest-uid'));
         await harness.prefs.setString(guestMeetingKey, 'guest-uid meeting-1');
         harness.redirect = (_) async => throw StateError('blocked');
         final container = await boot();
@@ -662,6 +679,24 @@ void main() {
         expect(harness.redirects, hasLength(1));
         expect((await store.read('meeting-1'))?.refreshToken, 'rt-guest');
       });
+    });
+
+    test('게스트의 ID 토큰에 sid 클레임이 없으면 따로 둔 채 로그아웃 주소를 거치지 않고 true다', () async {
+      harness = await AuthTestHarness.create();
+      await harness.stubGuestSession();
+      await harness.addIdToken(testIdToken(sub: 'guest-uid', sid: null));
+      await harness.prefs.setString(guestMeetingKey, 'guest-uid meeting-1');
+      final container = await boot();
+
+      expect(
+        await container
+            .read(authProvider.notifier)
+            .keepGuestForImport(login: meetingLogin),
+        isTrue,
+      );
+      expect(harness.redirects, isEmpty);
+      expect(harness.tab.read(pendingAuthorizationKey), isNull);
+      expect((await store.read('meeting-1'))?.refreshToken, 'rt-guest');
     });
 
     test('게스트의 ID 토큰이 없으면 로그아웃 주소를 거치지 않고 true다', () async {

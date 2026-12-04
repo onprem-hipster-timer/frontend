@@ -362,7 +362,7 @@ void main() {
       () async {
         await setUpHarness(authenticated: true);
         await harness.stubGuestSession();
-        await harness.addIdToken('guest-id-token');
+        await harness.addIdToken(testIdToken(sub: 'guest-uid'));
         await harness.prefs.setString(guestMeetingKey, 'guest-uid abc');
         await reload();
         container.read(authProvider);
@@ -375,7 +375,10 @@ void main() {
         expect(goNow, isFalse, reason: '로그아웃 주소를 거쳐 로그인으로 간다');
         final out = harness.redirects.single;
         expect(out.path, '/oauth2/sessions/logout');
-        expect(out.queryParameters['id_token_hint'], 'guest-id-token');
+        expect(
+          out.queryParameters['id_token_hint'],
+          testIdToken(sub: 'guest-uid'),
+        );
 
         final next = await open(
           callback({'state': out.queryParameters['state']!}),

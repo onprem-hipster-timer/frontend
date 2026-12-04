@@ -8,6 +8,7 @@
 //
 // 계약은 auth/docs/integrate/client.md를 따른다.
 
+import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart' show JWT;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:momeet/core/auth/oauth/access_token_claims.dart';
 import 'package:momeet/core/auth/oauth/cross_tab_lock.dart';
