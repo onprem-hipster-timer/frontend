@@ -12,6 +12,28 @@ import {
 } from './auth';
 import { errorNotice, settle, type Notice, type Outcome } from './outcome';
 
+// 인가 요청(login_challenge)을 잇는 로그인 플로우를 읽거나 만든다. 이 브라우저에 남은 세션이 있으면 Kratos는 그 계정을 다시
+// 확인하는 플로우(refresh)를 주므로, 세션을 끝내고 새 플로우를 만들어 어느 계정으로든 로그인하게 한다.
+// 세션을 끝내지 못하면 받은 플로우로 계속한다. 인가 요청을 잇지 않는 화면(비밀번호 변경 등)은 이 함수를 쓰지 않는다
+export async function loadOAuthLoginFlow(
+  fetcher: typeof fetch,
+  id: string | null,
+  loginChallenge: string | null
+): Promise<AuthResponse> {
+  const params = { refresh: 'true', login_challenge: loginChallenge };
+  const res = await loadFlow(fetcher, 'login', id, params);
+  const challenge = res.body.oauth2_login_challenge ?? loginChallenge;
+
+  if (res.status !== 200 || !res.body.refresh || !challenge) return res;
+
+  const ended = await logout(fetcher);
+
+  // 401은 끝낼 세션이 이미 없다는 것이다
+  if (ended.status !== 401 && (ended.status < 200 || ended.status >= 300)) return res;
+
+  return loadFlow(fetcher, 'login', null, { ...params, login_challenge: challenge });
+}
+
 // 로그인 플로우를 만든 뒤. login_challenge로 만들지 못했고 연결 실패, 요청 제한, 서버 오류가 아니면
 // 그 인가 요청은 다시 써도 같으므로(만료되었거나 없는 요청) 로그인을 처음부터 시작해야 한다
 export function afterLoginStart(

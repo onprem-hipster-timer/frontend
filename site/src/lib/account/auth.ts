@@ -24,6 +24,8 @@ export type Flow = {
   oauth2_login_challenge?: string;
   // 이 플로우에 마지막으로 제출한 로그인 방법(password, oidc 등). 새 플로우면 없다
   active?: string;
+  // 이 브라우저에 남은 세션의 계정을 다시 확인하는 로그인 플로우다
+  refresh?: boolean;
 };
 
 type ContinueWith = { action: string; flow?: { id: string } };
