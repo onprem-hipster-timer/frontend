@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -6,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:momeet/core/auth/guest_user.dart';
 import 'package:momeet/core/auth/oauth/oauth_session.dart';
 import 'package:momeet/core/auth/oauth/oauth_token_store.dart';
+import 'package:momeet/core/auth/oauth/pending_authorization.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
+import 'package:momeet/core/providers/browser_provider.dart';
 import 'package:momeet/core/providers/kept_guest_session_store.dart';
 
 import '../../helpers/auth_harness.dart';
@@ -299,6 +302,109 @@ void main() {
 
       expect(container.read(authProvider), isA<AuthUnauthenticated>());
       expect(await harness.storedTokens(), isNull);
+    });
+
+    group('인증 서버가 기억한 로그인 지우기', () {
+      /// 지금 브라우저 주소의 앱 경로
+      late String? route;
+
+      /// ID 토큰이 있는 회원으로 시작한다. 라우터처럼 브라우저 주소를 한 번 읽어 둔다
+      Future<ProviderContainer> bootWithIdToken() async {
+        harness = await AuthTestHarness.create();
+        await harness.addIdToken('id-1');
+        route = '/';
+        final container = ProviderContainer(
+          overrides: [
+            ...harness.overrides,
+            browserRouteProvider.overrideWith((ref) => route),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(browserRouteProvider);
+        container.read(authProvider);
+        await pumpEventQueue();
+        return container;
+      }
+
+      /// 탭에 남은 로그아웃 요청의 돌아갈 위치
+      String? pendingReturnTo() {
+        final raw = harness.tab.read(pendingAuthorizationKey);
+        return raw == null
+            ? null
+            : (jsonDecode(raw) as Map<String, dynamic>)['return_to'] as String;
+      }
+
+      test('폐기와 로그인 세션 끝내기 뒤 브라우저를 로그아웃 주소로 보내고, 떠나는 동안 상태는 그대로다', () async {
+        final container = await bootWithIdToken();
+        await harness.prefs.setString(guestMeetingKey, 'guest-uid meeting-1');
+
+        await container.read(authProvider.notifier).signOut();
+
+        final out = harness.redirects.single;
+        expect(out.path, '/oauth2/sessions/logout');
+        expect(out.queryParameters['id_token_hint'], 'id-1');
+        expect(harness.server.revoked, ['rt-0']);
+        expect(harness.server.browserPaths, [
+          '/identity/self-service/logout/browser',
+          '/identity/self-service/logout',
+        ]);
+        expect(await harness.storedTokens(), isNull);
+        expect(harness.prefs.getString(guestMeetingKey), isNull);
+        expect(container.read(authProvider), isA<AuthAuthenticated>());
+      });
+
+      test('로그아웃해도 머무는 화면(모임)에서 로그아웃하면 돌아와서 그 화면을 연다', () async {
+        final container = await bootWithIdToken();
+        route = '/meetings/meeting-1';
+
+        await container.read(authProvider.notifier).signOut();
+
+        expect(pendingReturnTo(), '/meetings/meeting-1');
+      });
+
+      test('로그인해야 보이는 화면에서 로그아웃하면 돌아와서 첫 화면을 연다', () async {
+        final container = await bootWithIdToken();
+        route = '/mypage';
+
+        await container.read(authProvider.notifier).signOut();
+
+        expect(pendingReturnTo(), '/');
+      });
+
+      test('브라우저를 보내지 못하면 토큰을 지우고 이 자리에서 미인증이 된다', () async {
+        harness = await AuthTestHarness.create();
+        await harness.addIdToken('id-1');
+        harness.redirect = (_) async => throw StateError('blocked');
+        final container = await boot();
+
+        await container.read(authProvider.notifier).signOut();
+
+        expect(container.read(authProvider), isA<AuthUnauthenticated>());
+        expect(await harness.storedTokens(), isNull);
+        expect(harness.tab.read(pendingAuthorizationKey), isNull);
+      });
+
+      test('ID 토큰이 없으면 브라우저를 보내지 않고 이 자리에서 미인증이 된다', () async {
+        harness = await AuthTestHarness.create();
+        final container = await boot();
+
+        await container.read(authProvider.notifier).signOut();
+
+        expect(harness.redirects, isEmpty);
+        expect(container.read(authProvider), isA<AuthUnauthenticated>());
+      });
+
+      test('로그아웃을 두 번 눌러도 로그아웃 주소로는 한 번만 보낸다', () async {
+        final container = await bootWithIdToken();
+        final notifier = container.read(authProvider.notifier);
+
+        await notifier.signOut();
+        await notifier.signOut();
+
+        expect(harness.redirects, hasLength(1));
+        expect(harness.server.revoked, ['rt-0']);
+        expect(await harness.storedTokens(), isNull);
+      });
     });
   });
 
