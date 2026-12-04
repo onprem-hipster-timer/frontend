@@ -1,7 +1,7 @@
 // 인증 서버(Hydra)의 OAuth 2.0 엔드포인트 클라이언트 (인가 코드 Flow + PKCE, 공개 클라이언트)
 //
 // 인가 요청 주소, 코드 교환, 갱신과 토큰 응답·오류 해석은 oauth2 패키지가 한다. 폐기(RFC 7009)는 패키지에 없어 직접 보낸다.
-// 로그아웃할 때 이 브라우저의 인증 서버 세션(Kratos)도 끝낸다(웹).
+// 로그아웃할 때 이 브라우저의 인증 서버 세션(Kratos)도 끝내고, 인증 서버(Hydra)가 기억한 로그인을 지우는 로그아웃 주소를 만든다(웹).
 // 계약은 auth/docs/integrate/client.md를 따른다.
 
 import 'dart:convert';
@@ -27,7 +27,8 @@ final oauthClientProvider = Provider<OAuthClient>(
 /// 웹 redirect_uri의 경로. redirect_uri에는 `#` 조각을 둘 수 없어 해시 라우트가 아닌 경로를 쓴다
 const oauthCallbackPath = '/oauth/callback';
 
-/// 로그인을 마친 브라우저가 돌아올 redirect_uri. 인증 서버에 등록한 주소와 같아야 한다.
+/// 로그인을 마친 브라우저가 돌아올 redirect_uri. 로그아웃을 마친 브라우저도 이 주소(post_logout_redirect_uri)로 돌아온다.
+/// 인증 서버에 두 가지로 등록한 주소와 같아야 한다.
 ///
 /// 웹은 앱 origin의 [oauthCallbackPath]다. 웹이 아니면 아직 로그인을 시작하지 않으므로 경로만 둔다.
 final oauthRedirectUriProvider = Provider<Uri>(
@@ -89,6 +90,7 @@ class OAuthClient {
        _authorizationEndpoint = Uri.parse('$authUrl/oauth2/auth'),
        _tokenEndpoint = Uri.parse('$authUrl/oauth2/token'),
        _revocationEndpoint = Uri.parse('$authUrl/oauth2/revoke'),
+       _logoutEndpoint = Uri.parse('$authUrl/oauth2/sessions/logout'),
        _browserLogoutEndpoint = Uri.parse(
          '$authUrl/identity/self-service/logout/browser',
        );
@@ -99,6 +101,7 @@ class OAuthClient {
   final Uri _authorizationEndpoint;
   final Uri _tokenEndpoint;
   final Uri _revocationEndpoint;
+  final Uri _logoutEndpoint;
   final Uri _browserLogoutEndpoint;
 
   /// 이 브라우저의 쿠키를 함께 보내는 클라이언트. 웹이 아니면 null
@@ -138,6 +141,20 @@ class OAuthClient {
       },
     );
   }
+
+  /// 브라우저로 열 로그아웃 주소. 인증 서버는 이 브라우저에서 기억한 로그인을 지우고 [postLogoutRedirectUri]에 [state]를 붙여
+  /// 돌려보낸다. [idToken]은 그 로그인에서 받은 ID 토큰이다(만료돼도 된다)
+  Uri logoutUri({
+    required String idToken,
+    required Uri postLogoutRedirectUri,
+    required String state,
+  }) => _logoutEndpoint.replace(
+    queryParameters: {
+      'id_token_hint': idToken,
+      'post_logout_redirect_uri': postLogoutRedirectUri.toString(),
+      'state': state,
+    },
+  );
 
   /// 콜백으로 받은 [code]를 토큰으로 바꾼다. state는 부르는 쪽이 이미 맞춰 본 값이다
   Future<OAuthTokenResult> exchangeCode({

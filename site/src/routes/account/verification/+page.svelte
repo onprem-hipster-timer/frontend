@@ -20,6 +20,9 @@
 
   let code = $state('');
 
+  // 코드 칸을 메일 링크(?flow=&code=)의 코드로 채웠는지. 코드를 다시 받거나 플로우를 새로 만들면 끝난다
+  let codeFromLink = $state(false);
+
   const screen = new FlowScreen(['email', 'code'], () => start(null));
 
   const step = $derived(
@@ -28,8 +31,21 @@
       : 'choose_method'
   );
 
-  async function start(id: string | null) {
+  // 링크의 코드는 그 플로우가 코드를 받는 단계일 때만 칸에 채운다. 제출은 사람이 인증하기를 눌러야 한다
+  async function start(id: string | null, linkCode: string | null = null) {
+    dropLinkCode();
     await screen.apply(settle(await loadFlow(fetch, 'verification', id)));
+
+    if (linkCode && step === 'sent_email') {
+      code = linkCode;
+      codeFromLink = true;
+    }
+  }
+
+  function dropLinkCode() {
+    if (codeFromLink) code = '';
+
+    codeFromLink = false;
   }
 
   function send(values: SubmitValues) {
@@ -53,8 +69,22 @@
   onMount(() => {
     const params = new URLSearchParams(location.search);
 
+    const flow = params.get('flow');
+    const linkCode = params.get('code');
+
+    // 코드는 주소창과 방문 기록에 남기지 않는다
+    if (linkCode !== null) {
+      const kept = new URLSearchParams([...params].filter(([key]) => key !== 'code'));
+
+      history.replaceState(
+        history.state,
+        '',
+        `${location.pathname}${kept.size ? `?${kept}` : ''}${location.hash}`
+      );
+    }
+
     challenge = accountLoginChallenge(params.get('login_challenge'));
-    screen.run(() => start(params.get('flow')));
+    screen.run(() => start(flow, flow ? linkCode : null));
   });
 </script>
 
@@ -67,6 +97,7 @@
   {step}
   bind:email
   bind:code
+  {codeFromLink}
   sentTo={screen.flow ? nodeValue(screen.flow, 'email') : ''}
   fieldErrors={screen.fieldErrors}
   notice={screen.notice}
@@ -74,6 +105,8 @@
   loginHref={accountHref('login', null, challenge)}
   onsendemail={() => send({ method: 'code', email: email.trim() })}
   onsubmitcode={() => send({ method: 'code', code: code.trim() })}
-  onresend={() =>
-    send({ method: 'code', email: screen.flow ? nodeValue(screen.flow, 'email') : '' })}
+  onresend={() => {
+    dropLinkCode();
+    send({ method: 'code', email: screen.flow ? nodeValue(screen.flow, 'email') : '' });
+  }}
 />

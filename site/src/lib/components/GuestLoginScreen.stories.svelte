@@ -5,11 +5,8 @@
   import GuestLoginScreen from './GuestLoginScreen.svelte';
 
   // 게스트로 참여하는 화면. 게스트를 받는 모임에서 시작한 로그인의 '게스트로 참여'를 누르면 나온다.
-  // 사람 확인 상자는 Cloudflare가 그리므로 여기서는 그 자리만 보인다(실제 상자는 TurnstileBox)
-  const turnstileBox = createRawSnippet(() => ({
-    render: () =>
-      '<div class="flex h-[65px] items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">Cloudflare 확인 상자</div>'
-  }));
+  // 사람 확인 상자는 눌러야 할 때만 자리를 차지하므로 여기서는 비워 둔다(실제 상자는 TurnstileBox)
+  const turnstileBox = createRawSnippet(() => ({ render: () => '<div></div>' }));
 
   const { Story } = defineMeta({
     title: 'Components/GuestLoginScreen',

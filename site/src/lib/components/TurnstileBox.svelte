@@ -4,8 +4,8 @@
   import { minFlexibleWidth, type Turnstile } from '#lib/account/turnstile.svelte.js';
 
   // Cloudflare Turnstile 확인 상자와 그 아래 안내. 앱(lib/core/turnstile/turnstile_field.dart)과 같다.
-  // 상자 안은 Cloudflare가 그린다. 칸이 넓으면 flexible(칸 폭 × 65), 좁으면 compact(150 × 140)이고 그 자리를 먼저 비워 둔다.
-  // 불러오지 못했으면 빈 상자를 두지 않고 다시 불러오는 버튼을 둔다
+  // 상자 안은 Cloudflare가 그린다. 칸이 넓으면 flexible(칸 폭 × 65), 좁으면 compact(150 × 140)이고, 사람이 상자 안에서
+  // 할 일이 있을 때만 그 자리를 차지한다. 불러오지 못했으면 빈 상자를 두지 않고 다시 불러오는 버튼을 둔다
   type Props = { turnstile: Turnstile };
 
   let { turnstile }: Props = $props();
@@ -48,7 +48,11 @@
 <div class="flex flex-col gap-2">
   <div
     class={[
-      compact ? 'mx-auto h-[140px] w-[150px]' : 'h-[65px] w-full',
+      turnstile.status !== 'interactive'
+        ? 'h-0 w-full overflow-hidden'
+        : compact
+          ? 'mx-auto h-[140px] w-[150px]'
+          : 'h-[65px] w-full',
       turnstile.status === 'unavailable' && 'hidden'
     ]}
     {@attach mount}

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -6,10 +7,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:momeet/core/auth/guest_user.dart';
 import 'package:momeet/core/auth/oauth/oauth_session.dart';
 import 'package:momeet/core/auth/oauth/oauth_token_store.dart';
+import 'package:momeet/core/auth/oauth/pending_authorization.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
+import 'package:momeet/core/providers/browser_provider.dart';
 import 'package:momeet/core/providers/kept_guest_session_store.dart';
 
 import '../../helpers/auth_harness.dart';
+
+/// 모임 meeting-1로 돌아오는 로그인 화면의 앱 경로
+const meetingLogin = '/login?redirect=%2Fmeetings%2Fmeeting-1';
 
 void main() {
   late AuthTestHarness harness;
@@ -300,6 +306,109 @@ void main() {
       expect(container.read(authProvider), isA<AuthUnauthenticated>());
       expect(await harness.storedTokens(), isNull);
     });
+
+    group('인증 서버가 기억한 로그인 지우기', () {
+      /// 지금 브라우저 주소의 앱 경로
+      late String? route;
+
+      /// ID 토큰이 있는 회원으로 시작한다. 라우터처럼 브라우저 주소를 한 번 읽어 둔다
+      Future<ProviderContainer> bootWithIdToken() async {
+        harness = await AuthTestHarness.create();
+        await harness.addIdToken('id-1');
+        route = '/';
+        final container = ProviderContainer(
+          overrides: [
+            ...harness.overrides,
+            browserRouteProvider.overrideWith((ref) => route),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(browserRouteProvider);
+        container.read(authProvider);
+        await pumpEventQueue();
+        return container;
+      }
+
+      /// 탭에 남은 로그아웃 요청의 돌아갈 위치
+      String? pendingReturnTo() {
+        final raw = harness.tab.read(pendingAuthorizationKey);
+        return raw == null
+            ? null
+            : (jsonDecode(raw) as Map<String, dynamic>)['return_to'] as String;
+      }
+
+      test('폐기와 로그인 세션 끝내기 뒤 브라우저를 로그아웃 주소로 보내고, 떠나는 동안 상태는 그대로다', () async {
+        final container = await bootWithIdToken();
+        await harness.prefs.setString(guestMeetingKey, 'guest-uid meeting-1');
+
+        await container.read(authProvider.notifier).signOut();
+
+        final out = harness.redirects.single;
+        expect(out.path, '/oauth2/sessions/logout');
+        expect(out.queryParameters['id_token_hint'], 'id-1');
+        expect(harness.server.revoked, ['rt-0']);
+        expect(harness.server.browserPaths, [
+          '/identity/self-service/logout/browser',
+          '/identity/self-service/logout',
+        ]);
+        expect(await harness.storedTokens(), isNull);
+        expect(harness.prefs.getString(guestMeetingKey), isNull);
+        expect(container.read(authProvider), isA<AuthAuthenticated>());
+      });
+
+      test('로그아웃해도 머무는 화면(모임)에서 로그아웃하면 돌아와서 그 화면을 연다', () async {
+        final container = await bootWithIdToken();
+        route = '/meetings/meeting-1';
+
+        await container.read(authProvider.notifier).signOut();
+
+        expect(pendingReturnTo(), '/meetings/meeting-1');
+      });
+
+      test('로그인해야 보이는 화면에서 로그아웃하면 돌아와서 첫 화면을 연다', () async {
+        final container = await bootWithIdToken();
+        route = '/mypage';
+
+        await container.read(authProvider.notifier).signOut();
+
+        expect(pendingReturnTo(), '/');
+      });
+
+      test('브라우저를 보내지 못하면 토큰을 지우고 이 자리에서 미인증이 된다', () async {
+        harness = await AuthTestHarness.create();
+        await harness.addIdToken('id-1');
+        harness.redirect = (_) async => throw StateError('blocked');
+        final container = await boot();
+
+        await container.read(authProvider.notifier).signOut();
+
+        expect(container.read(authProvider), isA<AuthUnauthenticated>());
+        expect(await harness.storedTokens(), isNull);
+        expect(harness.tab.read(pendingAuthorizationKey), isNull);
+      });
+
+      test('ID 토큰이 없으면 브라우저를 보내지 않고 이 자리에서 미인증이 된다', () async {
+        harness = await AuthTestHarness.create();
+        final container = await boot();
+
+        await container.read(authProvider.notifier).signOut();
+
+        expect(harness.redirects, isEmpty);
+        expect(container.read(authProvider), isA<AuthUnauthenticated>());
+      });
+
+      test('로그아웃을 두 번 눌러도 로그아웃 주소로는 한 번만 보낸다', () async {
+        final container = await bootWithIdToken();
+        final notifier = container.read(authProvider.notifier);
+
+        await notifier.signOut();
+        await notifier.signOut();
+
+        expect(harness.redirects, hasLength(1));
+        expect(harness.server.revoked, ['rt-0']);
+        expect(await harness.storedTokens(), isNull);
+      });
+    });
   });
 
   group('게스트 세션', () {
@@ -419,7 +528,9 @@ void main() {
       final guestTokens = await harness.storedTokens();
 
       expect(
-        await container.read(authProvider.notifier).keepGuestForImport(),
+        await container
+            .read(authProvider.notifier)
+            .keepGuestForImport(login: meetingLogin),
         isTrue,
       );
 
@@ -432,10 +543,144 @@ void main() {
       expect(harness.prefs.getString(guestMeetingKey), isNull);
     });
 
+    test('따로 두면 이 브라우저의 게스트 로그인 세션을 끝내 로그인 화면이 회원 로그인 방법을 모두 보인다', () async {
+      final container = await bootGuest();
+
+      await container
+          .read(authProvider.notifier)
+          .keepGuestForImport(login: meetingLogin);
+
+      expect(harness.server.browserPaths, [
+        '/identity/self-service/logout/browser',
+        '/identity/self-service/logout',
+      ]);
+      expect(harness.server.revoked, isEmpty);
+    });
+
+    test('게스트 로그인 세션이 이미 끝났거나 인증 서버에 닿지 않아도 토큰을 따로 두고 true다', () async {
+      for (final gone in [true, false]) {
+        final container = await bootGuest();
+        harness.server
+          ..browserSessionGone = gone
+          ..browserFails = !gone;
+
+        expect(
+          await container
+              .read(authProvider.notifier)
+              .keepGuestForImport(login: meetingLogin),
+          isTrue,
+          reason: gone ? '세션 없음' : '닿지 않음',
+        );
+        expect(await store.read('meeting-1'), isNotNull);
+        expect(await harness.storedTokens(), isNull);
+        await store.drop('meeting-1');
+      }
+    });
+
+    test('두 번 눌러도 두 번째는 따로 두지 않고 첫 번째에 따로 둔 토큰을 그대로 둔다', () async {
+      final container = await bootGuest();
+      final notifier = container.read(authProvider.notifier);
+      final guestTokens = await harness.storedTokens();
+      await notifier.keepGuestForImport(login: meetingLogin);
+      harness.server.browserPaths.clear();
+
+      expect(await notifier.keepGuestForImport(login: meetingLogin), isFalse);
+      expect(
+        (await store.read('meeting-1'))?.refreshToken,
+        guestTokens?.refreshToken,
+      );
+      expect(harness.server.browserPaths, isEmpty);
+      expect(harness.server.revoked, isEmpty);
+    });
+
+    group('게스트의 ID 토큰이 있으면', () {
+      Future<ProviderContainer> bootGuestWithIdToken() async {
+        harness = await AuthTestHarness.create();
+        await harness.stubGuestSession();
+        await harness.addIdToken('guest-id');
+        await harness.prefs.setString(guestMeetingKey, 'guest-uid meeting-1');
+        return boot();
+      }
+
+      test(
+        '따로 두고 로그인 세션을 끝낸 뒤 브라우저를 로그아웃 주소로 보내 로그인 화면으로 돌아오게 하고 false다',
+        () async {
+          final container = await bootGuestWithIdToken();
+
+          final goNow = await container
+              .read(authProvider.notifier)
+              .keepGuestForImport(login: meetingLogin);
+
+          expect(goNow, isFalse);
+          final out = harness.redirects.single;
+          expect(out.path, '/oauth2/sessions/logout');
+          expect(out.queryParameters['id_token_hint'], 'guest-id');
+          final pending =
+              jsonDecode(harness.tab.read(pendingAuthorizationKey)!)
+                  as Map<String, dynamic>;
+          expect(pending['return_to'], meetingLogin);
+          expect(pending['state'], out.queryParameters['state']);
+          expect(harness.server.browserPaths, [
+            '/identity/self-service/logout/browser',
+            '/identity/self-service/logout',
+          ]);
+          expect((await store.read('meeting-1'))?.refreshToken, 'rt-guest');
+          expect(await harness.storedTokens(), isNull);
+          expect(harness.server.revoked, isEmpty);
+          expect(container.read(authProvider), isA<AuthGuest>());
+        },
+      );
+
+      test('브라우저를 보내지 못하면 따로 둔 채 true라 바로 로그인으로 간다', () async {
+        harness = await AuthTestHarness.create();
+        await harness.stubGuestSession();
+        await harness.addIdToken('guest-id');
+        await harness.prefs.setString(guestMeetingKey, 'guest-uid meeting-1');
+        harness.redirect = (_) async => throw StateError('blocked');
+        final container = await boot();
+
+        expect(
+          await container
+              .read(authProvider.notifier)
+              .keepGuestForImport(login: meetingLogin),
+          isTrue,
+        );
+        expect(harness.tab.read(pendingAuthorizationKey), isNull);
+        expect((await store.read('meeting-1'))?.refreshToken, 'rt-guest');
+      });
+
+      test('두 번 눌러도 로그아웃 주소로는 한 번만 보내고 둘 다 false다', () async {
+        final container = await bootGuestWithIdToken();
+        final notifier = container.read(authProvider.notifier);
+
+        final results = [
+          await notifier.keepGuestForImport(login: meetingLogin),
+          await notifier.keepGuestForImport(login: meetingLogin),
+        ];
+
+        expect(results, [isFalse, isFalse]);
+        expect(harness.redirects, hasLength(1));
+        expect((await store.read('meeting-1'))?.refreshToken, 'rt-guest');
+      });
+    });
+
+    test('게스트의 ID 토큰이 없으면 로그아웃 주소를 거치지 않고 true다', () async {
+      final container = await bootGuest();
+
+      expect(
+        await container
+            .read(authProvider.notifier)
+            .keepGuestForImport(login: meetingLogin),
+        isTrue,
+      );
+      expect(harness.redirects, isEmpty);
+      expect(harness.tab.read(pendingAuthorizationKey), isNull);
+    });
+
     test('따로 둔 뒤 남은 게스트 화면이 요청하면 토큰을 주지 않고 미인증이 된다', () async {
       final container = await bootGuest();
       final notifier = container.read(authProvider.notifier);
-      await notifier.keepGuestForImport();
+      await notifier.keepGuestForImport(login: meetingLogin);
 
       expect(await notifier.freshAccessToken(), isNull);
       expect(container.read(authProvider), isA<AuthUnauthenticated>());
@@ -446,7 +691,9 @@ void main() {
       harness = await AuthTestHarness.create();
       final member = await boot();
       expect(
-        await member.read(authProvider.notifier).keepGuestForImport(),
+        await member
+            .read(authProvider.notifier)
+            .keepGuestForImport(login: meetingLogin),
         isFalse,
       );
       expect(await harness.storedTokens(), isNotNull);
@@ -455,18 +702,21 @@ void main() {
       await harness.stubGuestSession();
       final unknown = await boot();
       expect(
-        await unknown.read(authProvider.notifier).keepGuestForImport(),
+        await unknown
+            .read(authProvider.notifier)
+            .keepGuestForImport(login: meetingLogin),
         isFalse,
       );
       expect(unknown.read(authProvider), isA<AuthGuest>());
       expect(await harness.storedTokens(), isNotNull);
+      expect(harness.server.browserPaths, isEmpty, reason: '로그인 세션은 그대로');
     });
 
     test('따로 둔 토큰이 아직 유효하면 인증 서버에 묻지 않고 그 게스트 토큰을 주며 인증 상태는 그대로다', () async {
       final container = await bootGuest();
       final notifier = container.read(authProvider.notifier);
       final guestAccess = harness.accessToken;
-      await notifier.keepGuestForImport();
+      await notifier.keepGuestForImport(login: meetingLogin);
 
       expect(await notifier.keptGuestAccessToken('meeting-1'), guestAccess);
       expect(await notifier.keptGuestAccessToken('meeting-2'), isNull);
@@ -477,7 +727,7 @@ void main() {
     test('다시 받으라고 하면 갱신하고 따로 둔 토큰을 새 토큰으로 바꾼다', () async {
       final container = await bootGuest();
       final notifier = container.read(authProvider.notifier);
-      await notifier.keepGuestForImport();
+      await notifier.keepGuestForImport(login: meetingLogin);
       final renewed = guestJwt(testGuest);
       harness.server.nextAccessToken = renewed;
 
@@ -492,7 +742,7 @@ void main() {
     test('따로 둔 토큰의 갱신이 거절되거나 게스트 토큰이 아니면 null이다', () async {
       final container = await bootGuest();
       final notifier = container.read(authProvider.notifier);
-      await notifier.keepGuestForImport();
+      await notifier.keepGuestForImport(login: meetingLogin);
 
       harness.server.nextAccessToken = testJwt();
       expect(
@@ -510,7 +760,7 @@ void main() {
     test('따로 둔 토큰을 갱신하는 중 인증 서버에 닿지 않으면 그 오류를 던지고 따로 둔 것은 둔다', () async {
       final container = await bootGuest();
       final notifier = container.read(authProvider.notifier);
-      await notifier.keepGuestForImport();
+      await notifier.keepGuestForImport(login: meetingLogin);
       harness.server.reply = TokenReply.unavailable;
 
       await expectLater(
@@ -523,7 +773,7 @@ void main() {
     test('따로 둔 것을 지우면서 리프레시 토큰도 폐기하고, 폐기하지 못해도 지운다', () async {
       final container = await bootGuest();
       final notifier = container.read(authProvider.notifier);
-      await notifier.keepGuestForImport();
+      await notifier.keepGuestForImport(login: meetingLogin);
       harness.server.revokeFails = true;
 
       await notifier.dropKeptGuest('meeting-1', endSession: true);
@@ -537,7 +787,7 @@ void main() {
       () async {
         final container = await bootGuest();
         final notifier = container.read(authProvider.notifier);
-        await notifier.keepGuestForImport();
+        await notifier.keepGuestForImport(login: meetingLogin);
         await notifier.freshAccessToken();
         expect(container.read(authProvider), isA<AuthUnauthenticated>());
 
@@ -557,7 +807,7 @@ void main() {
     test('따로 둔 토큰의 갱신이 거절되면 게스트로 계속하기는 미인증으로 두고 따로 둔 것을 지운다', () async {
       final container = await bootGuest();
       final notifier = container.read(authProvider.notifier);
-      await notifier.keepGuestForImport();
+      await notifier.keepGuestForImport(login: meetingLogin);
       await notifier.freshAccessToken();
       await harness.tokenStore.clear();
       await store.keep(

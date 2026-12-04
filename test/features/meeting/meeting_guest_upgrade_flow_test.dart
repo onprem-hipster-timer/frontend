@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/core/analytics/analytics_consent.dart';
+import 'package:momeet/core/auth/oauth/oauth_session.dart';
+import 'package:momeet/core/auth/sign_in_callback.dart';
 import 'package:momeet/core/providers/account_scope.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/core/providers/browser_provider.dart';
@@ -127,11 +129,16 @@ void main() {
 
   /// 실제 앱처럼 계정이 바뀌면 컨테이너와 라우터를 새로 만들고([AccountScope]), 새 라우터는 브라우저 주소에서
   /// 시작한다. 브라우저 주소는 웹 엔진처럼 라우터가 알린 경로를 따른다
-  Future<void> pumpApp(WidgetTester tester) async {
+  /// [at]은 앱이 뜰 때의 브라우저 주소다. [web]이면 로그인 화면이 바로 로그인을 시작한다
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    String at = '/meetings/meeting-1',
+    bool web = false,
+  }) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    var address = '/meetings/meeting-1';
+    var address = at;
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(SystemChannels.navigation, (call) async {
       if (call.method == 'routeInformationUpdated') {
@@ -158,6 +165,7 @@ void main() {
             ),
             timezoneProvider.overrideWith(() => FixedTimezone('Asia/Seoul')),
             appOriginProvider.overrideWithValue('https://app.example.com'),
+            isWebProvider.overrideWithValue(web),
             timerWsClientProvider.overrideWithValue(null),
             analyticsConsentBridgeProvider.overrideWithValue(
               InMemoryAnalyticsConsentBridge(),
@@ -174,27 +182,8 @@ void main() {
     await pumpAWhile(tester);
   }
 
-  testWidgets('게스트가 로그인하고 옮기기를 고르면 게스트 토큰을 따로 두고 로그인으로 가며, 회원으로 로그인해 모임으로 돌아오면 '
-      '게스트 시간을 한 번 옮겨 참여자는 회원 하나다', (tester) async {
-    final semantics = tester.ensureSemantics();
-    await pumpApp(tester);
-    final guestAccess = harness.accessToken;
-    expect(find.text('게스트 민수로 진행 중입니다'), findsOneWidget);
-
-    await tester.tap(find.text('안전한 정규 유저로 바꾸기'));
-    await pumpAWhile(tester);
-    await tester.tap(find.text('로그인하고 옮기기'));
-    await pumpAWhile(tester);
-
-    expect(find.byType(LoginPage), findsOneWidget);
-    expect(
-      location(tester),
-      '${AppRoute.login.path}?redirect=${Uri.encodeComponent('/meetings/meeting-1')}',
-    );
-    expect(await keptRefreshToken(tester), 'rt-guest');
-    expect(await tester.runAsync(harness.storedTokens), isNull);
-
-    // 회원으로 로그인하고 로그인 콜백이 모임으로 돌려보내 앱이 새로 뜬다. 따로 둔 게스트 토큰은 그대로다
+  /// 회원으로 로그인하고 로그인 콜백이 모임으로 돌려보내 앱이 새로 뜬 것처럼 한다
+  Future<void> signInAsMember(WidgetTester tester) async {
     await tester.runAsync(
       () => OAuthTokenStore(
         const FlutterSecureStorage(),
@@ -208,6 +197,38 @@ void main() {
     await pumpApp(tester);
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await pumpAWhile(tester);
+  }
+
+  Future<void> chooseUpgrade(WidgetTester tester) async {
+    await tester.tap(find.text('안전한 정규 유저로 바꾸기'));
+    await pumpAWhile(tester);
+    await tester.tap(find.text('로그인하고 옮기기'));
+    await pumpAWhile(tester);
+  }
+
+  testWidgets('게스트가 로그인하고 옮기기를 고르면 게스트 토큰을 따로 두고 로그인으로 가며, 회원으로 로그인해 모임으로 돌아오면 '
+      '게스트 시간을 한 번 옮겨 참여자는 회원 하나다', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpApp(tester);
+    final guestAccess = harness.accessToken;
+    expect(find.text('게스트 민수로 진행 중입니다'), findsOneWidget);
+
+    await chooseUpgrade(tester);
+
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(
+      location(tester),
+      '${AppRoute.login.path}?redirect=${Uri.encodeComponent('/meetings/meeting-1')}',
+    );
+    expect(await keptRefreshToken(tester), 'rt-guest');
+    expect(await tester.runAsync(harness.storedTokens), isNull);
+    expect(harness.server.browserPaths, [
+      '/identity/self-service/logout/browser',
+      '/identity/self-service/logout',
+    ], reason: '게스트 로그인 세션을 끝내고 로그인으로 간다');
+
+    // 따로 둔 게스트 토큰은 그대로인 채 회원으로 돌아온다
+    await signInAsMember(tester);
 
     expect(location(tester), '/meetings/meeting-1');
     expect(meetings.tokens, [guestAccess], reason: '따로 둔 게스트 토큰으로 한 번');
@@ -218,4 +239,61 @@ void main() {
     expect(harness.server.revoked, ['rt-guest']);
     semantics.dispose();
   });
+
+  testWidgets(
+    '게스트의 ID 토큰이 있으면 옮기기를 고를 때 인증 서버의 로그아웃 주소를 거쳐, 페이지가 새로 뜨면 게스트 선택 없이 '
+    '모임 로그인을 시작하고, 회원으로 돌아오면 따로 둔 게스트 토큰으로 시간을 옮긴다',
+    (tester) async {
+      await tester.runAsync(() => harness.addIdToken('guest-id'));
+      await pumpApp(tester, web: true);
+      final guestAccess = harness.accessToken;
+
+      await chooseUpgrade(tester);
+
+      final out = harness.redirects.single;
+      expect(out.path, '/oauth2/sessions/logout');
+      expect(out.queryParameters['id_token_hint'], 'guest-id');
+      expect(
+        out.queryParameters['post_logout_redirect_uri'],
+        'https://app.example.com/oauth/callback',
+      );
+      expect(find.byType(LoginPage), findsNothing, reason: '로그인은 돌아온 뒤에 시작한다');
+      expect(await keptRefreshToken(tester), 'rt-guest');
+
+      // 인증 서버가 콜백 주소로 돌려보내 페이지가 새로 뜬다. 앱이 뜨기 전에 콜백을 처리한다
+      await tester.runAsync(harness.restart);
+      final callback = ProviderContainer(
+        overrides: [
+          ...harness.overrides,
+          isWebProvider.overrideWithValue(true),
+          appOriginProvider.overrideWithValue('https://app.example.com'),
+        ],
+      );
+      addTearDown(callback.dispose);
+      final next = await tester.runAsync(
+        () => completeSignInCallback(
+          Uri.parse(
+            'https://app.example.com/#/oauth/callback?state=${out.queryParameters['state']}',
+          ),
+          () => callback.read(oauthSessionProvider),
+          harness.prefs,
+        ),
+      );
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(tester, at: next!, web: true);
+
+      expect(find.byType(LoginPage), findsOneWidget);
+      final login = harness.redirects.last;
+      expect(login.path, '/oauth2/auth');
+      expect(login.queryParameters, isNot(contains('guest_meeting')));
+      expect(await keptRefreshToken(tester), 'rt-guest');
+
+      await signInAsMember(tester);
+
+      expect(location(tester), '/meetings/meeting-1');
+      expect(meetings.tokens, [guestAccess], reason: '따로 둔 게스트 토큰으로 한 번');
+      expect(find.text('게스트로 넣은 시간을 계정으로 옮겼어요'), findsOneWidget);
+      expect(await keptRefreshToken(tester), isNull);
+    },
+  );
 }
