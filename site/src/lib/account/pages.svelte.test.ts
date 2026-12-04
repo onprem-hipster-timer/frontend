@@ -1163,6 +1163,15 @@ describe('게스트 참여', () => {
       .toBeVisible();
   });
 
+  it('게스트 폼의 닉네임 칸은 이 모임에서 보일 닉네임이라는 안내를 칸 안에 두고 칸 아래에는 두지 않는다', async () => {
+    const { screen } = await openGuestForm([]);
+
+    const name = screen.getByLabelText('닉네임');
+
+    await expect.element(name).toHaveAttribute('placeholder', '이 모임에서 보일 닉네임');
+    await expect.element(name).not.toHaveAccessibleDescription();
+  });
+
   // 비밀번호 칸 아래부터 들어가기 버튼 위까지의 높이
   function spaceAboveSubmit(screen: Awaited<ReturnType<typeof render>>) {
     const password = screen.getByLabelText('비밀번호', { exact: true }).element();
@@ -2124,11 +2133,17 @@ describe('좁은 화면', () => {
 });
 
 describe('작은 휴대폰 화면', () => {
+  beforeEach(() => fakeTurnstile());
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'turnstile');
+  });
+
   it.each([
     [360, 640],
     [375, 667]
   ])(
-    '%i×%i 화면에서 모임 로그인의 참여 방법과 이메일 폼은 세로로 넘치지 않는다',
+    '%i×%i 화면에서 모임 로그인의 참여 방법, 이메일 폼, 게스트 폼은 세로로 넘치지 않는다',
     async (width, height) => {
       await page.viewport(width, height);
       openAt('?login_challenge=ch-1');
@@ -2142,6 +2157,11 @@ describe('작은 휴대폰 화면', () => {
 
       await screen.getByRole('button', { name: '이메일로 로그인' }).click();
       await expect.element(screen.getByLabelText('이메일')).toBeVisible();
+      expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(height);
+
+      await screen.getByRole('button', { name: '돌아가기' }).click();
+      await screen.getByRole('button', { name: '게스트로 참여' }).click();
+      await expect.element(screen.getByLabelText('닉네임')).toBeVisible();
       expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(height);
     }
   );
