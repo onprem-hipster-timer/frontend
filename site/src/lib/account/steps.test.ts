@@ -8,6 +8,7 @@ import {
   afterRegistration,
   afterSettings,
   consentGrants,
+  loadOAuthLoginFlow,
   recoverSignedIn,
   submitVerification
 } from './steps';
@@ -277,6 +278,96 @@ describe('recoverSignedIn', () => {
 
     expect(sent).toHaveLength(3);
     expect(result.body.error?.id).toBe('session_already_available');
+  });
+});
+
+describe('loadOAuthLoginFlow', () => {
+  const self = `${AUTH_PUBLIC_URL}/identity/self-service`;
+
+  const login = (id: string, refresh = false): AuthBody => ({
+    id,
+    refresh,
+    oauth2_login_challenge: 'ch-1',
+    ui: { action: `${self}/login?flow=${id}`, nodes: [] }
+  });
+
+  // 차례로 응답하고 받은 요청의 주소(쿼리 없이)를 남기는 fetch. 응답이 없으면 연결하지 못한다
+  function server(...answers: Array<[number, AuthBody]>) {
+    const sent: string[] = [];
+
+    const fetcher: typeof fetch = async (input) => {
+      sent.push(String(input).split('?')[0]);
+      const answer = answers.shift();
+
+      if (!answer) throw new TypeError('Failed to fetch');
+
+      return new Response(answer[0] === 204 ? null : JSON.stringify(answer[1]), {
+        status: answer[0]
+      });
+    };
+
+    return { fetcher, sent };
+  }
+
+  it('남은 세션의 플로우를 받으면 세션을 끝내고 같은 인가 요청으로 새 플로우를 만든다', async () => {
+    const { fetcher, sent } = server(
+      [200, login('l1', true)],
+      [200, { logout_url: `${self}/logout?token=t` }],
+      [204, {}],
+      [200, login('l2')]
+    );
+
+    const result = await loadOAuthLoginFlow(fetcher, null, 'ch-1');
+
+    expect(result.body.id).toBe('l2');
+    expect(sent).toEqual([
+      `${self}/login/browser`,
+      `${self}/logout/browser`,
+      `${self}/logout`,
+      `${self}/login/browser`
+    ]);
+  });
+
+  it('주소에 인가 요청이 없어도 플로우에 인가 요청이 있으면 그 요청으로 새 플로우를 만든다', async () => {
+    const urls: string[] = [];
+
+    const answers: Array<[number, AuthBody]> = [
+      [200, login('l1', true)],
+      [401, {}],
+      [200, login('l2')]
+    ];
+
+    const fetcher: typeof fetch = async (input) => {
+      urls.push(String(input));
+      const [status, body] = answers.shift() ?? [0, {}];
+
+      return new Response(JSON.stringify(body), { status });
+    };
+
+    await loadOAuthLoginFlow(fetcher, 'l1', null);
+
+    expect(urls.at(-1)).toBe(`${self}/login/browser?refresh=true&login_challenge=ch-1`);
+  });
+
+  it('인가 요청이 없는 플로우면 남은 세션의 플로우여도 세션을 끝내지 않는다', async () => {
+    const { fetcher, sent } = server([
+      200,
+      { ...login('l1', true), oauth2_login_challenge: undefined }
+    ]);
+
+    const result = await loadOAuthLoginFlow(fetcher, null, null);
+
+    expect(result.body.id).toBe('l1');
+    expect(sent).toEqual([`${self}/login/browser`]);
+  });
+
+  it('세션을 끝내지 못하면 받은 플로우를 돌려준다', async () => {
+    const { fetcher, sent } = server([200, login('l1', true)], [500, {}]);
+
+    const result = await loadOAuthLoginFlow(fetcher, null, 'ch-1');
+
+    expect(result.body.id).toBe('l1');
+    expect(sent).toEqual([`${self}/login/browser`, `${self}/logout/browser`]);
   });
 });
 

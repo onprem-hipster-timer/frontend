@@ -109,6 +109,9 @@ class FakeAuthServer {
   /// 정하면 토큰 요청의 응답을 이 Future가 끝날 때까지 미룬다
   Future<void>? hold;
 
+  /// 인증 서버에 온 요청의 경로
+  final paths = <String>[];
+
   /// /oauth2/token에 온 form
   final tokenForms = <Map<String, String>>[];
 
@@ -121,6 +124,7 @@ class FakeAuthServer {
   var _issued = 0;
 
   Future<http.Response> handle(http.Request request) async {
+    paths.add(request.url.path);
     final form = request.bodyFields;
     if (request.url.path.endsWith('/oauth2/revoke')) {
       revoked.add(form['token']!);
@@ -146,27 +150,6 @@ class FakeAuthServer {
       case TokenReply.unavailable:
         return _json(500, {'error': 'server_error'});
     }
-  }
-
-  /// 쿠키를 함께 보내는 클라이언트로 온 요청의 경로. 인증 서버의 브라우저 로그인 세션을 끝낼 때 쓴다
-  final browserPaths = <String>[];
-
-  /// 브라우저에 끝낼 로그인 세션이 없다(401)
-  bool browserSessionGone = false;
-
-  /// 쿠키를 함께 보내는 요청이 닿지 않는다
-  bool browserFails = false;
-
-  Future<http.Response> handleBrowser(http.Request request) async {
-    browserPaths.add(request.url.path);
-    if (browserFails) throw http.ClientException('unreachable', request.url);
-    if (browserSessionGone) return _json(401, {});
-    if (request.url.path.endsWith('/logout/browser')) {
-      return _json(200, {
-        'logout_url': '$testAuthUrl/identity/self-service/logout?token=lt',
-      });
-    }
-    return http.Response('', 204);
   }
 
   static http.Response _json(int status, Map<String, Object?> body) =>
@@ -251,7 +234,6 @@ class AuthTestHarness {
         authUrl: testAuthUrl,
         clientId: 'app-web',
         audience: 'momeet-api',
-        browserClient: MockClient(server.handleBrowser),
       ),
     ),
     pendingAuthorizationStoreProvider.overrideWithValue(
