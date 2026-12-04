@@ -8,11 +8,14 @@ import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:momeet/app_route.dart';
+import 'package:momeet/auth_redirect.dart';
 import 'package:momeet/core/auth/auth_user.dart';
 import 'package:momeet/core/auth/guest_user.dart';
 import 'package:momeet/core/auth/oauth/access_token_claims.dart';
 import 'package:momeet/core/auth/oauth/oauth_client.dart';
 import 'package:momeet/core/auth/oauth/oauth_session.dart';
+import 'package:momeet/core/providers/browser_provider.dart';
 import 'package:momeet/core/providers/kept_guest_session_store.dart';
 import 'package:momeet/core/providers/shared_preferences_provider.dart';
 
@@ -122,9 +125,17 @@ class AuthNotifier extends _$AuthNotifier {
   }
 
   /// 로그아웃. 리프레시 토큰을 폐기하고(실패해도 끝낸다) 토큰과 적어 둔 게스트 모임을 지운다.
+  ///
+  /// 웹이면 브라우저가 인증 서버의 로그아웃 주소를 거쳐 돌아와, 로그아웃한 앱이 지금 화면에서 머물 곳
+  /// ([signedOutStay], 없으면 첫 화면)으로 다시 뜬다. 떠나는 동안 상태는 그대로 둔다.
+  /// 떠나지 못하면(ID 토큰이 없거나 보내지 못함) 이 자리에서 미인증이 된다.
   Future<void> signOut() async {
-    await _session.signOut();
+    // 브라우저 주소는 라우터가 처음 읽은 뒤에도 바뀌므로 다시 읽는다
+    final here = ref.refresh(browserRouteProvider);
+    final leaving = await _session.signOut(
+      returnTo: signedOutStay(here) ?? AppRoute.calendar.path,
+    );
     await _prefs.remove(guestMeetingKey);
-    state = const AuthStatus.unauthenticated();
+    if (!leaving) state = const AuthStatus.unauthenticated();
   }
 }

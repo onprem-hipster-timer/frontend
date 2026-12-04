@@ -33,7 +33,7 @@ final class OAuthCallbackFailed extends OAuthCallbackResult {
 }
 
 enum OAuthCallbackFailure {
-  /// 이 탭이 남긴 로그인 요청이 없다
+  /// 이 탭이 남긴 로그인 요청이 없다(로그아웃 요청만 있는 경우 포함)
   noPendingAuthorization,
 
   /// state가 남긴 값과 다르다
@@ -56,7 +56,8 @@ OAuthCallbackResult readOAuthCallback(
   Uri callback,
   PendingAuthorization? pending,
 ) {
-  if (pending == null) {
+  final codeVerifier = pending?.codeVerifier;
+  if (pending == null || codeVerifier == null) {
     return const OAuthCallbackFailed(
       OAuthCallbackFailure.noPendingAuthorization,
     );
@@ -95,7 +96,7 @@ OAuthCallbackResult readOAuthCallback(
   }
   return OAuthCallbackCode(
     code: code,
-    codeVerifier: pending.codeVerifier,
+    codeVerifier: codeVerifier,
     returnTo: returnTo,
   );
 }

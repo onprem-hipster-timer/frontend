@@ -66,6 +66,34 @@ void main() {
     expect(store.take(), isNull);
   });
 
+  test('남긴 로그아웃 요청을 꺼내면 verifier 없이 state·돌아갈 위치가 그대로다', () {
+    store.save(
+      const PendingAuthorization.signOut(
+        state: 'state-out',
+        returnTo: '/meetings/abc',
+      ),
+    );
+
+    final taken = store.take();
+
+    expect(taken?.state, 'state-out');
+    expect(taken?.codeVerifier, isNull);
+    expect(taken?.returnTo, '/meetings/abc');
+    expect(store.take(), isNull);
+  });
+
+  test('로그인을 시작한 뒤 로그아웃하면 로그아웃 요청만 남는다', () {
+    store.save(_pending);
+    store.save(
+      const PendingAuthorization.signOut(state: 'state-out', returnTo: '/'),
+    );
+
+    final taken = store.take();
+
+    expect(taken?.state, 'state-out');
+    expect(taken?.codeVerifier, isNull);
+  });
+
   test('남긴 요청이 없으면 null이다', () {
     expect(store.take(), isNull);
   });

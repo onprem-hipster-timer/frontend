@@ -1,5 +1,5 @@
 // Cloudflare Turnstile 위젯 하나. backend와 auth는 토큰을 한 번만 받으므로 요청마다 새 토큰을 쓴다.
-// 위젯 설정과 상태는 앱(lib/core/turnstile/turnstile_web.dart, turnstile_session.dart)과 같다
+// 위젯 설정과 상태는 앱(lib/core/turnstile/turnstile_web.dart, turnstile_session.dart)과 같고, 상자는 사람이 할 일이 있을 때만 보인다
 
 // 위젯 설정. 값은 문자열, 참거짓, 위젯이 부르는 함수다
 type WidgetOptions = Record<string, string | boolean | ((value: string) => boolean | void)>;
@@ -156,7 +156,7 @@ export class Turnstile {
         size: look.size,
         theme: look.theme,
         language: 'ko',
-        appearance: 'always',
+        appearance: 'interaction-only',
         execution: 'render',
         // 위젯이 스스로 다시 시도하고, 만료·시간 초과 뒤에도 스스로 새로 확인한다
         retry: 'auto',

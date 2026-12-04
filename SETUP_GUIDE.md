@@ -97,7 +97,7 @@ fvm flutter run
 fvm flutter run -d chrome --web-port 3000
 ```
 
-인증 서버에는 `http://localhost:3000/oauth/callback`을 이 앱의 redirect_uri로 등록하고, `http://localhost:3000`을 `CORS_ALLOWED_ORIGINS`에 넣는다(`docs/deployment.md`의 로그인 연결).
+인증 서버에는 `http://localhost:3000/oauth/callback`을 이 앱의 redirect_uri와 post_logout_redirect_uri로 등록하고, `http://localhost:3000`을 `CORS_ALLOWED_ORIGINS`에 넣는다(`docs/deployment.md`의 로그인 연결).
 
 ### 7. 웹 페이지
 

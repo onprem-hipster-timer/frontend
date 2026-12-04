@@ -1,4 +1,4 @@
-// 인증 서버로 이동했다가 콜백으로 돌아올 때까지 남겨 두는 로그인 요청
+// 인증 서버로 이동했다가 콜백으로 돌아올 때까지 남겨 두는 로그인·로그아웃 요청
 
 import 'dart:convert';
 
@@ -26,25 +26,33 @@ class InMemoryTabStorage implements TabStorage {
   void delete(String key) => values.remove(key);
 }
 
-/// 로그인 요청을 두는 [TabStorage] 키
+/// 로그인·로그아웃 요청을 두는 [TabStorage] 키
 const pendingAuthorizationKey = 'momeet.oauth_pending';
 
-/// 인가 요청을 보낼 때 만든 값과 로그인 뒤 돌아갈 앱 안 위치
+/// 인가 요청(또는 로그아웃 요청)을 보낼 때 만든 값과 돌아와서 열 앱 안 위치
 class PendingAuthorization {
   const PendingAuthorization({
     required this.state,
-    required this.codeVerifier,
+    required String this.codeVerifier,
     required this.returnTo,
   });
 
-  final String state;
-  final String codeVerifier;
+  /// 로그아웃 요청. 콜백 주소로 돌아오면 로그아웃한 채로 [returnTo]를 연다
+  const PendingAuthorization.signOut({
+    required this.state,
+    required this.returnTo,
+  }) : codeVerifier = null;
 
-  /// 로그인을 마치면 돌아갈 앱 경로(예: `/meetings/abc`)
+  final String state;
+
+  /// 로그아웃 요청이면 null
+  final String? codeVerifier;
+
+  /// 돌아와서 열 앱 경로(예: `/meetings/abc`)
   final String returnTo;
 }
 
-/// 로그인 요청을 [TabStorage]에 두고 한 번만 꺼낸다
+/// 로그인·로그아웃 요청을 [TabStorage]에 두고 한 번만 꺼낸다
 class PendingAuthorizationStore {
   PendingAuthorizationStore(this._storage);
 
@@ -55,7 +63,7 @@ class PendingAuthorizationStore {
     pendingAuthorizationKey,
     jsonEncode({
       'state': pending.state,
-      'code_verifier': pending.codeVerifier,
+      'code_verifier': ?pending.codeVerifier,
       'return_to': pending.returnTo,
     }),
   );
@@ -72,11 +80,16 @@ class PendingAuthorizationStore {
     if (raw == null) return null;
     try {
       final json = jsonDecode(raw) as Map<String, dynamic>;
-      return PendingAuthorization(
-        state: json['state'] as String,
-        codeVerifier: json['code_verifier'] as String,
-        returnTo: json['return_to'] as String,
-      );
+      final state = json['state'] as String;
+      final returnTo = json['return_to'] as String;
+      return switch (json['code_verifier'] as String?) {
+        final verifier? => PendingAuthorization(
+          state: state,
+          codeVerifier: verifier,
+          returnTo: returnTo,
+        ),
+        null => PendingAuthorization.signOut(state: state, returnTo: returnTo),
+      };
     } catch (_) {
       return null;
     }

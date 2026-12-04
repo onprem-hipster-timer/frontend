@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IconLoader2 from '@tabler/icons-svelte/icons/loader-2';
   import { onMount } from 'svelte';
   import { TURNSTILE_SITE_KEY } from '$app/env/public';
   import GuestLoginScreen from '#lib/components/GuestLoginScreen.svelte';
@@ -40,10 +41,16 @@
   // 게스트를 받는 모임에서 시작한 로그인이면 그 모임
   const meeting = $derived(screen.flow && guestMeeting(screen.flow, TURNSTILE_SITE_KEY));
 
+  // 모임 로그인인지는 플로우를 받아야 알 수 있어, 받기 전에는 어느 단계도 그리지 않는다
+  const loading = $derived(!screen.flow && !screen.notice && !requestExpired && !signedIn);
+
   // 게스트로 참여하는 폼. 처음 열 때 만들고, 회원 로그인으로 돌아갔다 와도 입력은 그대로다
   let guest = $state<{ strand: GuestStrand; turnstile: Turnstile } | null>(null);
 
   let guestOpen = $state(false);
+
+  // 게스트를 받는 모임에서 시작한 로그인에서 이메일 폼을 열었다
+  let emailOpen = $state(false);
 
   // refresh=true를 붙이면 세션 쿠키가 남은 브라우저에서도 로그인 플로우가 만들어진다
   async function start(id: string | null) {
@@ -56,6 +63,9 @@
 
     if (outcome.kind === 'request-expired') requestExpired = true;
     else await screen.apply(outcome);
+
+    // 비밀번호로 로그인하던 플로우면 그 오류가 보이게 이메일 폼부터 연다
+    if (screen.flow?.active === 'password') emailOpen = true;
   }
 
   function submit() {
@@ -136,7 +146,14 @@
   <title>로그인 | 모모밋</title>
 </svelte:head>
 
-{#if guest && guestOpen && meeting && !requestExpired}
+{#if loading}
+  <main class="flex min-h-dvh items-center justify-center bg-background text-muted-foreground">
+    <p role="status">
+      <IconLoader2 size={32} stroke={2} class="animate-spin" aria-hidden="true" />
+      <span class="sr-only">잠시만 기다려 주세요</span>
+    </p>
+  </main>
+{:else if guest && guestOpen && meeting && !requestExpired}
   {@const { strand, turnstile } = guest}
   <GuestLoginScreen
     bind:name={strand.name}
@@ -170,6 +187,7 @@
     google={screen.google}
     ongoogle={google}
     onguest={meeting && !linkEmail ? openGuest : undefined}
+    bind:emailOpen
     onsubmit={submit}
   />
 {/if}

@@ -99,11 +99,15 @@ extension GuestAuth on AuthNotifier {
     return null;
   }
 
-  /// '안전한 정규 유저로 바꾸기': 모임 게스트의 토큰을 폐기하지 않고 그 모임 칸에 따로 둔다. 모임 게스트가 아니면 false.
+  /// '안전한 정규 유저로 바꾸기': 모임 게스트의 토큰을 폐기하지 않고 그 모임 칸에 따로 둔 뒤, 부르는 쪽이 바로 회원
+  /// 로그인([login], 로그인 화면의 앱 경로)으로 가야 하면 true다. 모임 게스트가 아니면 따로 두지 않고 false다.
   ///
-  /// 상태는 게스트 그대로 둔다. 부르는 쪽이 바로 회원 로그인을 시작해 페이지를 떠나고, 돌아오면 저장된 회원 토큰으로
-  /// 다시 시작한다. 떠나지 못하면 다음 요청이 세션이 없음을 알아채 미인증이 된다.
-  Future<bool> keepGuestForImport() async {
+  /// 이 브라우저의 게스트 로그인 세션은 끝낸다(웹). 남아 있으면 로그인 화면이 그 게스트의 로그인 방법만 보인다.
+  /// 게스트의 ID 토큰이 있으면 브라우저가 인증 서버의 로그아웃 주소를 거쳐 [login]으로 돌아오므로 false다.
+  ///
+  /// 상태는 게스트 그대로 둔다. 페이지를 떠나고, 돌아오면 저장된 토큰으로 다시 시작한다. 떠나지 못하면 다음 요청이
+  /// 세션이 없음을 알아채 미인증이 된다.
+  Future<bool> keepGuestForImport({required String login}) async {
     final current = _status;
     final meetingId = current is AuthGuest ? current.guest.meetingId : null;
     if (meetingId == null) return false;
@@ -111,7 +115,8 @@ extension GuestAuth on AuthNotifier {
     if (tokens == null) return false;
     await _kept.keep(meetingId, tokens);
     await _prefs.remove(guestMeetingKey);
-    return true;
+    await _client.endBrowserSession();
+    return !await _session.leaveSignedOut(tokens.idToken, returnTo: login);
   }
 
   /// 모임 [meetingId]에 따로 둔 게스트 토큰의 액세스 토큰. 만료가 가까우면, [renew]면 언제나 새로 받아 따로 둔 것을

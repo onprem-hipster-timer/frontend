@@ -17,6 +17,7 @@
     autocomplete: FullAutoFill;
     value: string;
     hint?: string;
+    placeholder?: string;
     errors?: string[];
     inputmode?: 'numeric' | 'email';
     ref?: HTMLInputElement | null;
@@ -30,6 +31,7 @@
     autocomplete,
     value = $bindable(),
     hint,
+    placeholder,
     errors = [],
     inputmode,
     ref = $bindable(null),
@@ -62,6 +64,7 @@
       type={type === 'password' && shown ? 'text' : type}
       {autocomplete}
       {inputmode}
+      {placeholder}
       required
       autocapitalize="off"
       spellcheck="false"

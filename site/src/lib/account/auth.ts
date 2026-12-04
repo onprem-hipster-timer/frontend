@@ -22,6 +22,8 @@ export type Flow = {
   identity?: { traits?: { email?: string } };
   // 로그인 화면이 아닌 곳(Google 로그인 등)에서 Kratos가 보낸 플로우에도 인가 요청의 login_challenge가 남는다
   oauth2_login_challenge?: string;
+  // 이 플로우에 마지막으로 제출한 로그인 방법(password, oidc 등). 새 플로우면 없다
+  active?: string;
 };
 
 type ContinueWith = { action: string; flow?: { id: string } };

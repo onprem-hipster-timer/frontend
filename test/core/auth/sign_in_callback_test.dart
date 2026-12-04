@@ -3,6 +3,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:momeet/app_route.dart';
 import 'package:momeet/core/auth/oauth/oauth_session.dart';
 import 'package:momeet/core/auth/oauth/pending_authorization.dart';
 import 'package:momeet/core/auth/sign_in_callback.dart';
@@ -10,6 +11,9 @@ import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/core/providers/kept_guest_session_store.dart';
 
 import '../../helpers/auth_harness.dart';
+
+/// 모임 meeting-1로 돌아오는 로그인 화면의 앱 경로
+const meetingLogin = '/login?redirect=%2Fmeetings%2Fmeeting-1';
 
 void main() {
   late AuthTestHarness harness;
@@ -253,7 +257,7 @@ void main() {
     final auth = container.read(authProvider.notifier);
     container.read(authProvider);
     await pumpEventQueue();
-    await auth.keepGuestForImport();
+    await auth.keepGuestForImport(login: meetingLogin);
     harness.server.issueAccessToken = testJwt;
     final state = await begin('/meetings/abc');
 
@@ -265,6 +269,131 @@ void main() {
         FlutterSecureStorage(),
       ).read('abc'))?.refreshToken,
       'rt-guest',
+    );
+  });
+
+  group('로그아웃에서 돌아온 콜백', () {
+    /// ID 토큰이 있는 회원으로 로그아웃해 브라우저를 보내고 보낸 state를 돌려준다
+    Future<String> signOut(String returnTo) async {
+      await setUpHarness(authenticated: true);
+      await harness.addIdToken();
+      await reload();
+      await session().signOut(returnTo: returnTo);
+      return harness.redirects.single.queryParameters['state']!;
+    }
+
+    test('state가 맞게 돌아오면 코드를 보내지 않고 로그아웃한 채로 남긴 위치를 연다', () async {
+      final state = await signOut('/meetings/abc');
+
+      final next = await open(callback({'state': state}));
+
+      expect(next, '/meetings/abc');
+      expect(harness.server.tokenForms, isEmpty);
+      expect(await harness.storedTokens(), isNull);
+    });
+
+    String warning(String blocked) =>
+        '${AppRoute.securityWarning.path}?blocked=${Uri.encodeComponent(blocked)}';
+
+    for (final (label, stored, opened) in [
+      ('모임 화면', '/meetings/abc', '/meetings/abc'),
+      ('첫 화면', '/', '/'),
+      ('모임으로 돌아오는 로그인 화면', meetingLogin, meetingLogin),
+      ('로그인해야 보이는 화면', '/mypage', '/mypage'),
+      ('앱에 없는 경로', '/no-such-page', AppRoute.landing.path),
+      (
+        '//로 시작하는 주소',
+        '//other.example.com/x',
+        warning('//other.example.com/x'),
+      ),
+      (
+        '앱 밖 주소',
+        'https://other.example.com/',
+        warning('https://other.example.com/'),
+      ),
+      ('\\가 든 경로', r'/meetings/a\b', AppRoute.landing.path),
+      ('빈 값', '', AppRoute.landing.path),
+    ]) {
+      test('남긴 위치가 $label이면 돌아와서 로딩 화면이 기억한 주소와 같은 규칙으로 $opened을 연다', () async {
+        final state = await signOut(stored);
+
+        final next = await open(callback({'state': state}));
+
+        expect(next, opened);
+      });
+    }
+
+    test(
+      '남긴 위치의 모임 번호에 제어 문자가 있어도 로딩 화면이 기억한 주소와 같은 규칙으로 그 모임 화면 주소를 연다',
+      () async {
+        final state = await signOut('/meetings/a\u0007b');
+
+        expect(await open(callback({'state': state})), '/meetings/a\u0007b');
+      },
+    );
+
+    test('state가 다르게 돌아오면 남긴 위치가 모임으로 돌아오는 로그인 화면이어도 첫 화면을 연다', () async {
+      await signOut(meetingLogin);
+
+      expect(await open(callback({'state': 'other'})), '/');
+    });
+
+    test('state가 다르게 돌아오면 로그아웃한 채로 첫 화면을 연다', () async {
+      await signOut('/meetings/abc');
+
+      final next = await open(callback({'state': 'other'}));
+
+      expect(next, '/');
+      expect(await harness.storedTokens(), isNull);
+    });
+
+    test('로그아웃하지 않은 채 돌아올 주소를 직접 열면 로그인하지 않고 저장된 토큰도 그대로다', () async {
+      await setUpHarness(authenticated: true);
+
+      final next = await open(callback({'state': 'typed'}));
+
+      expect(next, contains('failed=restart'));
+      expect(harness.server.tokenForms, isEmpty);
+      expect(await harness.storedTokens(), isNotNull);
+    });
+
+    test(
+      '게스트가 정규 유저로 바꾸면 로그아웃 주소를 거쳐 돌아와 모임으로 돌아오는 로그인 화면을 열고, 따로 둔 게스트 토큰은 그대로다',
+      () async {
+        await setUpHarness(authenticated: true);
+        await harness.stubGuestSession();
+        await harness.addIdToken('guest-id-token');
+        await harness.prefs.setString(guestMeetingKey, 'guest-uid abc');
+        await reload();
+        container.read(authProvider);
+        await pumpEventQueue();
+
+        final goNow = await container
+            .read(authProvider.notifier)
+            .keepGuestForImport(login: meetingLogin);
+
+        expect(goNow, isFalse, reason: '로그아웃 주소를 거쳐 로그인으로 간다');
+        final out = harness.redirects.single;
+        expect(out.path, '/oauth2/sessions/logout');
+        expect(out.queryParameters['id_token_hint'], 'guest-id-token');
+
+        final next = await open(
+          callback({'state': out.queryParameters['state']!}),
+        );
+
+        expect(next, meetingLogin);
+        expect(
+          Uri.parse(next!).queryParameters,
+          isNot(contains('guest_meeting')),
+        );
+        expect(
+          (await const KeptGuestSessionStore(
+            FlutterSecureStorage(),
+          ).read('abc'))?.refreshToken,
+          'rt-guest',
+        );
+        expect(harness.server.revoked, isEmpty);
+      },
     );
   });
 }

@@ -42,7 +42,7 @@
   }: Props = $props();
 </script>
 
-<AccountFrame title="게스트로 참여" {notice} trust>
+<AccountFrame title="게스트로 참여" lead="게스트는 로그인보다 보안이 약해요" {notice} trust>
   <form
     class="flex flex-col gap-4"
     novalidate
@@ -56,9 +56,10 @@
       label="닉네임"
       type="text"
       autocomplete="username"
+      placeholder="이 모임에서 보일 닉네임"
       hint={kind === 'known'
         ? '이미 참여한 닉네임입니다. 본인이면 비밀번호를 입력하세요'
-        : '이 모임에서 보일 닉네임'}
+        : undefined}
       bind:value={name}
       errors={nameErrors}
       onblur={onnameblur}

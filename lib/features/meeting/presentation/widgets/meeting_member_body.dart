@@ -227,8 +227,11 @@ class _Account extends ConsumerWidget {
     if (meetingId == null) return;
     final wide = !MeetingLayout.narrow(MediaQuery.sizeOf(context).width);
     final auth = ref.read(authProvider.notifier);
-    if (!await askGuestUpgrade(context, wide: wide)) return;
-    if (!await auth.keepGuestForImport() || !context.mounted) return;
+    if (!await askGuestUpgrade(context, wide: wide) || !context.mounted) return;
+    final login = meetingLoginLocation(context, meetingId);
+    if (!await auth.keepGuestForImport(login: login) || !context.mounted) {
+      return;
+    }
     goToLoginForMeeting(context, meetingId);
   }
 

@@ -192,4 +192,45 @@ void main() {
 
     expect(location(router), gated);
   });
+
+  group('ID 토큰이 있으면', () {
+    setUp(() async {
+      await harness.addIdToken('id-1');
+      users = FakeUsersClient(consentRequired: false);
+    });
+
+    Future<void> requestDeletion(WidgetTester tester) async {
+      final (router, _) = await pumpRouter(tester, settle: false);
+      router.go(destination);
+      await pumpAWhile(tester);
+      showAccountDeletionDialog(tester.element(find.byType(Scaffold).last));
+      await tester.pumpAndSettle();
+      await tapText(tester, '위 내용을 확인했습니다');
+      await tapText(tester, '탈퇴 신청');
+    }
+
+    testWidgets('탈퇴를 신청하면 신청을 마친 뒤 브라우저를 인증 서버의 로그아웃 주소로 보낸다', (tester) async {
+      final requestsAtRedirect = <int>[];
+      harness.redirect = (url) async {
+        requestsAtRedirect.add(users.deletionRequests);
+        harness.redirects.add(url);
+      };
+
+      await requestDeletion(tester);
+
+      expect(harness.redirects.single.path, '/oauth2/sessions/logout');
+      expect(harness.redirects.single.queryParameters['id_token_hint'], 'id-1');
+      expect(requestsAtRedirect, [1]);
+      expect(await tester.runAsync(harness.storedTokens), isNull);
+    });
+
+    testWidgets('탈퇴 신청이 실패하면 로그아웃하지 않는다', (tester) async {
+      users.deletionError = httpError('/v1/users/me/deletion', 500);
+
+      await requestDeletion(tester);
+
+      expect(harness.redirects, isEmpty);
+      expect(await tester.runAsync(harness.storedTokens), isNotNull);
+    });
+  });
 }

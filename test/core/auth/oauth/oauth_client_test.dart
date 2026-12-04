@@ -378,6 +378,37 @@ void main() {
     });
   });
 
+  group('로그아웃 주소', () {
+    test(
+      '인증 서버의 /oauth2/sessions/logout에 ID 토큰과 돌아올 주소, state만 담고 요청은 보내지 않는다',
+      () {
+        final uri = client.logoutUri(
+          idToken: 'id-1',
+          postLogoutRedirectUri: _redirect,
+          state: 'state-1',
+        );
+
+        expect(uri.scheme, 'https');
+        expect(uri.host, 'auth.example.com');
+        expect(uri.path, '/oauth2/sessions/logout');
+        expect(uri.queryParametersAll, {
+          'id_token_hint': ['id-1'],
+          'post_logout_redirect_uri': [
+            'https://app.example.com/oauth/callback',
+          ],
+          'state': ['state-1'],
+        });
+        expect(
+          uri.query,
+          contains(
+            'post_logout_redirect_uri=${Uri.encodeQueryComponent(_redirect.toString())}',
+          ),
+        );
+        expect(requests, isEmpty);
+      },
+    );
+  });
+
   test('웹의 redirect_uri는 앱 origin의 /oauth/callback 경로이고 # 조각이 없다', () {
     final container = ProviderContainer(
       overrides: [

@@ -108,7 +108,7 @@ describe('Turnstile', () => {
     await expect(waiting).resolves.toBe('token-after-retry');
   });
 
-  it('위젯에 설정을 앱과 같게 넘긴다', async () => {
+  it('위젯에 설정을 넘기고, 상자는 눌러야 할 때만 보이게 한다', async () => {
     const state = fakeApi();
 
     new Turnstile('site-key').mount(document.createElement('div'), {
@@ -123,7 +123,7 @@ describe('Turnstile', () => {
       size: 'compact',
       theme: 'dark',
       language: 'ko',
-      appearance: 'always',
+      appearance: 'interaction-only',
       execution: 'render',
       retry: 'auto',
       'refresh-expired': 'auto',
