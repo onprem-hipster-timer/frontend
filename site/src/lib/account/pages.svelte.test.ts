@@ -600,7 +600,7 @@ describe('Google 로그인', () => {
       .not.toBeInTheDocument();
   });
 
-  it('플로우를 받는 동안은 같은 자리에 막힌 Google 버튼을 두고, Google이 없으면 받은 뒤 버튼을 뺀다', async () => {
+  it('플로우를 받는 동안은 기다리는 표시만 두고, 받은 뒤 Google이 없으면 Google 버튼 없이 로그인 폼을 보인다', async () => {
     let finish: (answer: { status: number; body: AuthBody }) => void = () => {};
 
     const pending = new Promise<{ status: number; body: AuthBody }>(
@@ -611,13 +611,13 @@ describe('Google 로그인', () => {
 
     const screen = await render(LoginPage);
 
-    await expect
-      .element(screen.getByRole('button', { name: '잠시만 기다려 주세요' }))
-      .toBeDisabled();
+    await expect.element(screen.getByRole('status')).toHaveTextContent('잠시만 기다려 주세요');
+    expect(screen.container.querySelectorAll('input, button, h1')).toHaveLength(0);
     finish({ status: 200, body: flow('l1') });
     await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    await expect.element(screen.getByRole('status')).not.toBeInTheDocument();
     await expect
-      .element(screen.getByRole('button', { name: '잠시만 기다려 주세요' }))
+      .element(screen.getByRole('button', { name: /Google|기다려/ }))
       .not.toBeInTheDocument();
   });
 
@@ -961,6 +961,24 @@ describe('게스트 참여', () => {
     await expect.element(screen.getByRole('button', { name: '이메일로 로그인' })).toBeVisible();
     expect(screen.container.querySelectorAll('input')).toHaveLength(0);
     await expect.element(screen.getByRole('button', { name: '로그인' })).not.toBeInTheDocument();
+  });
+
+  it('모임 로그인은 플로우를 받는 동안 이메일 폼을 그리지 않고, 받으면 참여 방법부터 보인다', async () => {
+    let finish: (answer: { status: number; body: AuthBody }) => void = () => {};
+
+    const pending = new Promise<{ status: number; body: AuthBody }>(
+      (resolve) => (finish = resolve)
+    );
+
+    auth([['/login/browser', [pending]]]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.container.querySelectorAll('input, form, h1')).toHaveLength(0);
+    finish({ status: 200, body: meetingFlow('l1', [googleNode]) });
+    await expect.element(screen.getByRole('heading', { name: '모임 참여' })).toBeVisible();
+    expect(screen.container.querySelectorAll('input')).toHaveLength(0);
   });
 
   it('참여 방법에서 이메일로 로그인을 누르면 이메일 폼을 열고, 돌아가기를 누르면 입력한 값을 둔 채 참여 방법으로 돌아간다', async () => {
