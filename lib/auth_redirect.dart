@@ -61,8 +61,7 @@ String? authRedirect({
   // 1-1. 로딩이 끝났는데 로딩 페이지에 남아 있으면 기억한 주소로 돌아간다. 그 주소의 규칙은 다음
   //      리다이렉트가 본다
   if (matchedLocation == AppRoute.loading.path) {
-    if (_resumable(redirectAfterLogin) case final resume?) return resume;
-    if (_leavesApp(redirectAfterLogin)) return _warning(redirectAfterLogin!);
+    if (resumeLocation(redirectAfterLogin) case final resume?) return resume;
     if (isGuest) return _guestHome(guestMeetingId);
     return isAuthenticated ? AppRoute.calendar.path : AppRoute.landing.path;
   }
@@ -183,6 +182,11 @@ String _gate(String page, {required String? from}) {
 String _guestHome(String? meetingId) => meetingId == null
     ? AppRoute.guestSession.path
     : AppRoute.meeting.path.replaceFirst(':meetingId', meetingId);
+
+/// 앱을 새로 띄울 때 기억한 주소 [location]으로 열 곳(로그인 여부와 상관없이). 앱에 있는 경로면 그 주소,
+/// 앱 밖을 가리키면 보안 경고이고, 그 밖에는 null이다(부르는 쪽이 처음 화면으로 보낸다)
+String? resumeLocation(String? location) =>
+    _resumable(location) ?? (_leavesApp(location) ? _warning(location!) : null);
 
 /// 로딩 화면이 기억한 주소. 앱에 있는 경로(로딩 화면 밖)의 내부 주소만 돌려주고, 아니면 null
 String? _resumable(String? location) {
