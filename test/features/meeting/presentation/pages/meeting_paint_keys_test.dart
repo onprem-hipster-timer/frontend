@@ -136,6 +136,27 @@ void main() {
 
     expect(finish(), findsOneWidget);
     expect(find.text('입력을 마쳤어요'), findsNothing);
+    expect(find.text('내 시간 선택하기'), findsOneWidget, reason: '다시 칠하는 상태다');
+    semantics.dispose();
+  });
+
+  testWidgets('답해 둔 모임을 열어 보는 동안 Ctrl+Z는 아무것도 바꾸지 않는다', (tester) async {
+    final semantics = tester.ensureSemantics();
+    meetings.availability = [
+      availabilityOf(
+        'me',
+        userId: 'user-1',
+        slots: [(seoul(1, 6), seoul(1, 7))],
+      ),
+    ];
+    await pumpMeeting(tester);
+
+    await press(tester, [ctrl, z]);
+    await settleSave(tester);
+
+    expect(valueOf(first), '가능');
+    expect(meetings.puts, isEmpty);
+    expect(find.text('모두의 시간'), findsOneWidget);
     semantics.dispose();
   });
 

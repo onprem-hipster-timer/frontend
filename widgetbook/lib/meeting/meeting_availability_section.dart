@@ -30,6 +30,12 @@ Widget meetingAvailabilitySection(BuildContext context) {
     description: '주인·참여자·게스트일 때 이미 칠해 둔 내 칸. 끄면 처음 들어온 것처럼 비어 있다',
     initialValue: true,
   );
+  final viewing = knobs.boolean(
+    label: '모두의 시간 보기',
+    description:
+        "답해 둔 참여자가 처음 보는 모습. 나도 사람 수에 들고 내 칸은 테두리만 두르며, 칠하려면 '수정하기'를 누른다. "
+        '끄면 칠하는 중(입력)이다. 로그인 전에는 쓰지 않는다',
+  );
   final meeting = gridMeeting(mode);
   final visitor = viewer == GridViewer.visitor;
   // 시간별 날짜 머리로 하루를 지우면 되돌리기 알림이 뜨므로 앱의 모임 화면처럼 Scaffold 안에 둔다
@@ -45,6 +51,7 @@ Widget meetingAvailabilitySection(BuildContext context) {
           onPaint: visitor ? null : host.paint,
           onLocked: visitor ? () {} : null,
           highlight: host.highlight,
+          viewing: viewing && !visitor,
         ),
       ),
     ),

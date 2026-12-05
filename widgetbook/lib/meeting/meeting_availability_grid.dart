@@ -33,6 +33,10 @@ Widget meetingAvailabilityGrid(BuildContext context) {
     label: '추천 시간 카드 고정',
     description: '추천 시간 카드를 누르거나 마우스를 올리면 격자의 그 칸을 테두리로 강조한다',
   );
+  final viewing = knobs.boolean(
+    label: '모두의 시간 보기',
+    description: '나도 사람 수에 들고 내 가능 칸은 테두리만 두른다. 칠할 수 없고, 색 설명에 내 시간 테두리가 더해진다',
+  );
   final meeting = gridMeeting(mode);
   return SingleChildScrollView(
     padding: const EdgeInsets.all(16),
@@ -46,6 +50,7 @@ Widget meetingAvailabilityGrid(BuildContext context) {
         onPaint: viewer == GridViewer.visitor ? null : host.paint,
         onLocked: () {},
         highlight: host.highlight,
+        viewing: viewing && viewer != GridViewer.visitor,
       ),
     ),
   );

@@ -112,12 +112,18 @@ class _FailedSave extends MeetingBoardNotifier {
   Future<bool> finishSaving() async => true;
 }
 
-/// 모임 화면을 불러온 뒤 [label] 단추를 한 번 누른 화면(예: 주인의 '편집', '저장하기')
+/// 모임 화면을 불러온 뒤 [label] 단추를 한 번 누른 화면(예: 주인의 '편집', '저장하기'). 같은 글자의 단추가 여럿이면
+/// [filled]로 채운 단추만 고른다
 class _PressWhenLoaded extends ConsumerStatefulWidget {
-  const _PressWhenLoaded({required this.label, required this.child});
+  const _PressWhenLoaded({
+    required this.label,
+    required this.child,
+    this.filled = false,
+  });
 
   final String label;
   final Widget child;
+  final bool filled;
 
   @override
   ConsumerState<_PressWhenLoaded> createState() => _PressWhenLoadedState();
@@ -134,7 +140,9 @@ class _PressWhenLoadedState extends ConsumerState<_PressWhenLoaded> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final button = find.ancestor(
           of: find.text(widget.label),
-          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+          matching: find.byWidgetPredicate(
+            (w) => widget.filled ? w is FilledButton : w is ButtonStyleButton,
+          ),
         );
         (button.evaluate().first.widget as ButtonStyleButton).onPressed!();
       });
@@ -858,6 +866,45 @@ void main() {
       ),
     ),
     verify: (tester) => expect(find.byTooltip('내 닉네임 바꾸기'), findsOneWidget),
+  );
+
+  for (final mode in ['hourly', 'daily', 'weekly']) {
+    testLayoutAudit(
+      'meeting_page_viewing_$mode',
+      subject: '참여자 이름',
+      build: (text) => routed(
+        const MeetingPage(meetingId: 'meeting-1'),
+        meetingOverrides(
+          meetings: FakeMeetingsClient(meeting: meetingIn(mode, title: '팀 회의'))
+            ..availability = _fivePeople(text.value),
+        ),
+      ),
+      verify: (tester) {
+        expect(find.text('모두의 시간'), findsOneWidget);
+        expect(find.widgetWithText(FilledButton, '수정하기'), findsOneWidget);
+      },
+    );
+  }
+
+  testLayoutAudit(
+    'meeting_page_editing_reopened',
+    subject: '참여자 이름',
+    build: (text) => routed(
+      const _PressWhenLoaded(
+        label: '수정하기',
+        filled: true,
+        child: MeetingPage(meetingId: 'meeting-1'),
+      ),
+      meetingOverrides(
+        meetings: FakeMeetingsClient(
+          meeting: meetingIn('hourly', title: '팀 회의'),
+        )..availability = _fivePeople(text.value),
+      ),
+    ),
+    verify: (tester) {
+      expect(find.text('내 시간 선택하기'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, '저장하기'), findsOneWidget);
+    },
   );
 
   /// 주인(user-1)의 모임 설정. [audience]는 지금 공개 범위이고, [steps]를 차례로 한 화면이다

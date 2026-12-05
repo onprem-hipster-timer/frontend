@@ -19,6 +19,9 @@ import 'package:momeet/shared/ui/ui.dart';
 ///
 /// 붓은 '가능'으로 시작한다([MeetingBrushZone]). 끌기와 붓 쓰는 법은 도움말에 둔다. [onPaint]가 없으면(로그인 전) 도움말·붓
 /// 대신 조작 자리에 로그인하면 칠할 수 있다고 적고, 칸을 누르면 [onLocked]를 부른다.
+///
+/// [viewing]이면 한눈에 보기다: 제목은 '모두의 시간'이고, 붓 대신 조작 자리에 색 읽는 법 한 줄을 두며 격자는 칠할
+/// 수 없다([MeetingAvailabilityGrid.viewing]).
 class MeetingAvailabilitySection extends StatefulWidget {
   const MeetingAvailabilitySection({
     super.key,
@@ -27,12 +30,16 @@ class MeetingAvailabilitySection extends StatefulWidget {
     this.onPaint,
     this.onLocked,
     this.highlight,
+    this.viewing = false,
   });
 
   final MeetingRead meeting;
   final MeetingShading shading;
   final MeetingPaint? onPaint;
   final VoidCallback? onLocked;
+
+  /// 한눈에 보기인지
+  final bool viewing;
 
   /// 강조할 추천 시간 카드
   final MeetingRunHighlight? highlight;
@@ -64,7 +71,8 @@ class _MeetingAvailabilitySectionState
 
   @override
   Widget build(BuildContext context) {
-    final MeetingAvailabilitySection(:shading, :onPaint, :onLocked) = widget;
+    final MeetingAvailabilitySection(:shading, :onPaint, :onLocked, :viewing) =
+        widget;
     final touch = switch (Theme.of(context).platform) {
       TargetPlatform.android ||
       TargetPlatform.iOS ||
@@ -76,13 +84,16 @@ class _MeetingAvailabilitySectionState
       children: [
         _Heading(
           meeting: widget.meeting,
+          title: viewing ? '모두의 시간' : '내 시간 선택하기',
           hourly: shading.grid.mode == MeetingMode.hourly,
-          help: onPaint == null
+          help: onPaint == null || viewing
               ? null
               : meetingBrushHelp(shading.grid.mode, touch: touch),
         ),
         const SizedBox(height: _zoneGap),
-        if (onPaint == null)
+        if (viewing)
+          const _Hint(icon: Icons.groups_outlined, text: '진할수록 되는 사람이 많아요')
+        else if (onPaint == null)
           const _Hint(icon: Icons.lock_outline, text: '로그인하면 내 시간을 칠할 수 있어요')
         else
           MeetingBrushZone(
@@ -98,21 +109,24 @@ class _MeetingAvailabilitySectionState
           onResetDay: _resetDay,
           highlight: widget.highlight,
           onLocked: onLocked,
+          viewing: viewing,
         ),
       ],
     );
   }
 }
 
-/// 제목 영역: '내 시간 선택하기'와 하루 범위·도움말([help]가 있을 때), 그 아래 시간 기준 한 줄
+/// 제목 영역: [title]과 하루 범위·도움말([help]가 있을 때), 그 아래 시간 기준 한 줄
 class _Heading extends StatelessWidget {
   const _Heading({
     required this.meeting,
+    required this.title,
     required this.hourly,
     required this.help,
   });
 
   final MeetingRead meeting;
+  final String title;
   final bool hourly;
   final String? help;
 
@@ -131,7 +145,7 @@ class _Heading extends StatelessWidget {
             Semantics(
               header: true,
               child: Text(
-                '내 시간 선택하기',
+                title,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),

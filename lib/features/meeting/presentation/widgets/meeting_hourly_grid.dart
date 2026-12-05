@@ -10,13 +10,14 @@ import 'package:momeet/features/meeting/presentation/utils/meeting_run_highlight
 import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_cells.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_geometry.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_hourly_band.dart';
-import 'package:momeet/shared/ui/ui.dart';
+import 'package:momeet/features/meeting/presentation/widgets/meeting_hourly_day_heads.dart';
 
 /// 시간별 격자: 위에 날짜, 왼쪽에 정각 시각, 가운데 칸. 하루 범위 밖의 시간은 칸 위아래에 한 시간 높이의 '받지
 /// 않는 시간' 띠([MeetingHourlyBand])로 보이고, 축에 띠의 위 끝 시각(0:00, 범위의 끝)을 적어 실제 시각을 알린다.
 /// 띠는 칸이 아니라 칠할 수 없고, 칸에서 띠로 끈 붓질은 범위 끝 칸에서 멈춘다.
 ///
 /// 날짜 머리를 누르면 답하지 않은 날은 그날 전체를 되는 칸으로 칠하고, 답한 날은 그날을 지운다([brushDay]).
+/// 칠할 수도 알릴 수도 없으면([onPaint]·[onLocked]가 없으면) 날짜 머리는 누를 수 없다.
 /// 날짜 열이 너무 좁아지면 시각은 왼쪽에 둔 채 날짜와 칸을 옆으로 굴린다.
 class MeetingHourlyGrid extends StatelessWidget {
   const MeetingHourlyGrid({
@@ -27,12 +28,16 @@ class MeetingHourlyGrid extends StatelessWidget {
     required this.onLocked,
     this.onResetDay,
     this.highlight,
+    this.viewing = false,
   });
 
   final MeetingShading shading;
   final MeetingAnswer brush;
   final MeetingPaint? onPaint;
   final VoidCallback? onLocked;
+
+  /// 한눈에 보기인지([MeetingGridCells.viewing])
+  final bool viewing;
 
   /// 답한 날을 지운다. 없으면 바로 지운다
   final ValueChanged<List<MeetingCell>>? onResetDay;
@@ -165,10 +170,11 @@ class MeetingHourlyGrid extends StatelessWidget {
             onPaint: onPaint,
             onLocked: onLocked,
             highlight: highlight,
+            viewing: viewing,
             headHeight: headHeight,
             bands: (upper: bands.upper, lower: bands.lower),
             bandHeight: bandHeight,
-            onTapDay: _paintDay,
+            onTapDay: onPaint == null && onLocked == null ? null : _paintDay,
           ),
         ),
       ],
@@ -185,6 +191,7 @@ class _Columns extends StatelessWidget {
     required this.onPaint,
     required this.onLocked,
     required this.highlight,
+    required this.viewing,
     required this.headHeight,
     required this.bands,
     required this.bandHeight,
@@ -197,12 +204,15 @@ class _Columns extends StatelessWidget {
   final MeetingPaint? onPaint;
   final VoidCallback? onLocked;
   final MeetingRunHighlight? highlight;
+  final bool viewing;
   final double headHeight;
 
   /// 위아래 띠의 글. 없으면 그 띠는 없다
   final ({String? upper, String? lower}) bands;
   final double bandHeight;
-  final ValueChanged<int> onTapDay;
+
+  /// 날짜 머리를 누르면 부른다. 없으면 누를 수 없다
+  final ValueChanged<int>? onTapDay;
 
   @override
   Widget build(BuildContext context) {
@@ -218,7 +228,7 @@ class _Columns extends StatelessWidget {
           children: [
             SizedBox(
               height: headHeight,
-              child: _DayHeads(
+              child: MeetingHourlyDayHeads(
                 shading: shading,
                 gap: MeetingHourlyGrid._columnGap,
                 onTap: onTapDay,
@@ -236,6 +246,7 @@ class _Columns extends StatelessWidget {
               onPaint: onPaint,
               highlight: highlight,
               onLocked: onLocked,
+              viewing: viewing,
             ),
             if (bands.lower case final text?) ...[
               const SizedBox(height: gap),
@@ -249,41 +260,6 @@ class _Columns extends StatelessWidget {
           child: SizedBox(width: needed, child: body),
         );
       },
-    );
-  }
-}
-
-/// 날짜 머리 줄
-class _DayHeads extends StatelessWidget {
-  const _DayHeads({
-    required this.shading,
-    required this.gap,
-    required this.onTap,
-  });
-
-  final MeetingShading shading;
-  final double gap;
-  final ValueChanged<int> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final grid = shading.grid;
-    return Row(
-      children: [
-        for (final (i, day) in grid.columnDays.indexed) ...[
-          if (i > 0) SizedBox(width: gap),
-          Expanded(
-            child: _DayHead(
-              day: day,
-              answers: [
-                for (final cell in grid.cells)
-                  if (cell.column == i) shading.answerAt(cell),
-              ],
-              onTap: () => onTap(i),
-            ),
-          ),
-        ],
-      ],
     );
   }
 }
@@ -335,63 +311,6 @@ class _HourLabels extends StatelessWidget {
                   ),
                 ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 시간별의 날짜 머리: 요일과 '3.1'. 누르면 답하지 않은 날은 그날 전체를 되는 칸으로, 답한 날은 지운다
-class _DayHead extends StatelessWidget {
-  const _DayHead({
-    required this.day,
-    required this.answers,
-    required this.onTap,
-  });
-
-  final DateTime day;
-
-  /// 그날 칸마다 내 답
-  final List<MeetingAnswer> answers;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final hint = answers.any((answer) => answer != MeetingAnswer.unanswered)
-        ? '그날 일정을 초기화합니다'
-        : '하루 전체를 되는 시간으로 칠합니다';
-    return Semantics(
-      label: '${meetingDayLabel(day)} 하루 전체',
-      hint: hint,
-      button: true,
-      excludeSemantics: true,
-      child: Tooltip(
-        message: hint,
-        child: InkWell(
-          borderRadius: AppRadius.smAll,
-          onTap: onTap,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              children: [
-                Text(
-                  weekdayName(day.weekday - 1),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color:
-                        meetingWeekendColor(context, day.weekday % 7) ??
-                        theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                Text(
-                  '${day.month}.${day.day}',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),

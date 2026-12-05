@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/gestures.dart';
 import 'package:momeet/shared/api/rest/export.dart';
+import 'package:momeet/features/meeting/domain/my_availability.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_availability_section.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_finish_slot.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_slots_panel.dart';
@@ -207,6 +208,9 @@ void main() {
     const cell = '3월 1일 (월) 6:00 ~ 6:30';
     Finder finish() => find.widgetWithText(FilledButton, '저장하기');
 
+    /// 저장하기 자리의 '수정하기'(링크 상자의 모임 '수정하기'와 다르다)
+    Finder edit() => find.widgetWithText(FilledButton, '수정하기');
+
     /// '추천 시간' 제목이 화면(아래 붙은 단추 위) 안에 있는지
     void expectSlotsInView(WidgetTester tester, {required double bottom}) {
       final title = tester.getRect(find.text('추천 시간'));
@@ -262,8 +266,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('입력을 마쳤어요'), findsOneWidget);
-      expect(find.text('언제든 다시 고칠 수 있어요'), findsOneWidget);
-      expect(finish(), findsNothing, reason: '다음에 바꿀 때까지 조용하다');
+      expect(edit(), findsOneWidget);
+      expect(finish(), findsNothing);
       expect(meetings.puts, hasLength(1), reason: '이미 보낸 것을 또 보내지 않는다');
       final bar = tester.getRect(find.text('입력을 마쳤어요'));
       expectSlotsInView(tester, bottom: bar.top);
@@ -310,7 +314,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('마친 뒤 또 칠하면 자동 저장 중과 저장하기부터 다시 보인다', (tester) async {
+    testWidgets('마친 뒤 수정하기로 돌아와 또 칠하면 자동 저장 중과 저장하기부터 다시 보인다', (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpMeeting(tester, size: const Size(400, 800));
       await tester.tapAt(cellCenter(tester, cell));
@@ -319,6 +323,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('입력을 마쳤어요'), findsOneWidget);
 
+      await tester.tap(edit());
+      await tester.pumpAndSettle();
       await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
       await tester.pumpAndSettle();
       await tester.tapAt(cellCenter(tester, '3월 2일 (화) 6:00 ~ 6:30'));
@@ -503,6 +509,217 @@ void main() {
         expect(meetings.puts, hasLength(1));
         semantics.dispose();
       }, variant: platforms);
+    });
+  });
+
+  group('한눈에 보기와 입력', () {
+    const mine = '3월 1일 (월) 9:00 ~ 9:30';
+    const empty = '3월 2일 (화) 7:00 ~ 7:30';
+
+    /// 나(1일 9~10시)와 민수(1일 9~10시)가 답한 모임
+    void answered() => meetings.availability = [
+      availabilityOf(
+        'me',
+        name: '지현',
+        userId: 'user-1',
+        slots: [(seoul(1, 9), seoul(1, 10))],
+      ),
+      availabilityOf('a', name: '민수', slots: [(seoul(1, 9), seoul(1, 10))]),
+    ];
+
+    Finder edit() => find.widgetWithText(FilledButton, '수정하기');
+    Finder finish() => find.widgetWithText(FilledButton, '저장하기');
+    Finder brushes() => find.byType(SegmentedButton<MeetingAnswer>);
+
+    Future<void> startEditing(WidgetTester tester) async {
+      await tester.ensureVisible(edit());
+      await tester.pumpAndSettle();
+      await tester.tap(edit());
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('내 답이 없으면 붓을 들고 칠할 수 있는 입력으로 시작한다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpMeeting(tester, size: const Size(400, 800));
+
+      expect(find.text('내 시간 선택하기'), findsOneWidget);
+      expect(brushes(), findsOneWidget);
+      expect(edit(), findsNothing);
+      expect(cellData(empty).flagsCollection.isButton, isTrue);
+      semantics.dispose();
+    });
+
+    testWidgets('내 답이 있으면 붓 없이 모두의 시간을 보는 상태로 시작하고 저장하기 자리에 수정하기를 둔다', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      answered();
+      await pumpMeeting(tester, size: const Size(400, 800));
+
+      expect(find.text('모두의 시간'), findsOneWidget);
+      expect(find.text('진할수록 되는 사람이 많아요'), findsOneWidget);
+      expect(brushes(), findsNothing);
+      expect(edit(), findsOneWidget);
+      expect(
+        tester.getRect(edit()).bottom,
+        greaterThan(800 - 80),
+        reason: '좁으면 화면 아래 띠에 붙는다',
+      );
+      expect(cellData(mine).flagsCollection.isButton, isFalse);
+      semantics.dispose();
+    });
+
+    testWidgets('보는 동안 칸을 누르거나 끌어도 내 답은 그대로이고 저장하지 않는다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      answered();
+      await pumpMeeting(tester, size: const Size(1280, 900));
+
+      await tester.tapAt(cellCenter(tester, empty));
+      await tester.dragFrom(
+        cellCenter(tester, mine),
+        cellCenter(tester, empty) - cellCenter(tester, mine),
+        kind: PointerDeviceKind.mouse,
+        buttons: kPrimaryMouseButton,
+      );
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      expect(cellData(mine).value, '가능');
+      expect(cellData(empty).value, isEmpty);
+      expect(meetings.puts, isEmpty);
+      expect(edit(), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('보는 동안은 나를 넣어 세고, 수정하기를 누르면 다른 참여자만 센다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      answered();
+      await pumpMeeting(tester, size: const Size(1280, 900));
+      expect(cellData(mine).hint, '참여자 2명');
+      expect(find.text('참여자 1명'), findsOneWidget);
+      expect(find.text('2명'), findsOneWidget);
+      expect(find.text('내 시간'), findsOneWidget);
+
+      await startEditing(tester);
+
+      expect(cellData(mine).hint, '다른 참여자 1명');
+      expect(find.text('다른 참여자 1명'), findsOneWidget);
+      expect(find.text('내 시간'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('수정하기를 누르면 붓이 나오고 칸을 눌러 칠하면 저절로 저장한다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      answered();
+      await pumpMeeting(tester, size: const Size(400, 800));
+
+      await startEditing(tester);
+      expect(find.text('내 시간 선택하기'), findsOneWidget);
+      expect(brushes(), findsOneWidget);
+      expect(edit(), findsNothing);
+      expect(finish(), findsOneWidget, reason: '바꾸기 전에도 보기로 돌아갈 수 있다');
+      expect(inFinish(find.text('자동 저장 중')), findsNothing);
+
+      await tester.tapAt(cellCenter(tester, empty));
+      await tester.pump();
+      expect(cellData(empty).value, '가능');
+      expect(inFinish(find.text('자동 저장 중')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(meetings.puts, hasLength(1));
+      semantics.dispose();
+    });
+
+    testWidgets('칠한 뒤 저장하기로 마치면 마쳤다고 알리고 다시 보는 상태가 된다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      answered();
+      await pumpMeeting(tester, size: const Size(400, 800));
+      await startEditing(tester);
+      await tester.tapAt(cellCenter(tester, empty));
+      await tester.pump();
+
+      await tester.tap(finish());
+      await tester.pumpAndSettle();
+
+      expect(find.text('입력을 마쳤어요'), findsOneWidget);
+      expect(edit(), findsOneWidget);
+      expect(find.text('모두의 시간'), findsOneWidget);
+      expect(brushes(), findsNothing);
+      expect(cellData(empty).value, '가능');
+      expect(cellData(empty).flagsCollection.isButton, isFalse);
+      semantics.dispose();
+    });
+
+    testWidgets('수정하기 뒤 바꾸지 않고 저장하기를 누르면 보내지 않고 보는 상태로 돌아간다', (tester) async {
+      answered();
+      await pumpMeeting(tester, size: const Size(400, 800));
+      await startEditing(tester);
+
+      await tester.tap(finish());
+      await tester.pumpAndSettle();
+
+      expect(meetings.puts, isEmpty);
+      expect(find.text('모두의 시간'), findsOneWidget);
+      expect(edit(), findsOneWidget);
+    });
+
+    testWidgets('처음 칠한 사람도 저장하기로 마치면 보는 상태가 된다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpMeeting(tester, size: const Size(400, 800));
+      await tester.tapAt(cellCenter(tester, empty));
+      await tester.pump();
+
+      await tester.tap(finish());
+      await tester.pumpAndSettle();
+
+      expect(find.text('모두의 시간'), findsOneWidget);
+      expect(edit(), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('저장하지 못하면 칠하던 상태 그대로 다시 저장하기를 둔다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      answered();
+      meetings.putError = Exception('끊김');
+      await pumpMeeting(tester, size: const Size(400, 800));
+      await startEditing(tester);
+      await tester.tapAt(cellCenter(tester, empty));
+      await tester.pump();
+
+      await tester.tap(finish());
+      await tester.pumpAndSettle();
+
+      expect(find.text('저장하지 못했어요'), findsOneWidget);
+      expect(find.text('다시 저장하기'), findsOneWidget);
+      expect(find.text('내 시간 선택하기'), findsOneWidget);
+      expect(brushes(), findsOneWidget);
+      expect(edit(), findsNothing);
+      expect(cellData(empty).flagsCollection.isButton, isTrue);
+      semantics.dispose();
+    });
+
+    testWidgets('보는 동안 Ctrl+S는 저장하지 않고 상태도 바꾸지 않는다', (tester) async {
+      answered();
+      await pumpMeeting(tester, size: const Size(400, 800));
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+
+      expect(meetings.puts, isEmpty);
+      expect(find.text('입력을 마쳤어요'), findsNothing);
+      expect(edit(), findsOneWidget);
+    });
+
+    testWidgets('넓은 화면에서는 수정하기를 격자 아래 오른쪽 끝에 둔다', (tester) async {
+      answered();
+      await pumpMeeting(tester, size: const Size(1280, 900));
+
+      final grid = tester.getRect(find.byType(MeetingAvailabilitySection));
+      final button = tester.getRect(edit());
+      expect(button.top, greaterThan(grid.bottom));
+      expect(button.right, moreOrLessEquals(grid.right, epsilon: 1));
     });
   });
 
@@ -953,14 +1170,14 @@ void main() {
     testWidgets('빼면 칩·격자·카드에서 바로 빠지고 되돌리기 알림이 저절로 닫힐 때 보낸다', (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpMeeting(tester, size: const Size(1280, 900));
-      expect(cellData(cell).hint, '다른 참여자 2명');
+      expect(cellData(cell).hint, '참여자 3명');
       await openEdit(tester);
 
       await removeChip(tester, '민수');
 
       expect(find.text('민수를 뺐습니다'), findsOneWidget);
       expect(find.bySemanticsLabel('민수'), findsNothing);
-      expect(cellData(cell).hint, '다른 참여자 1명');
+      expect(cellData(cell).hint, '참여자 2명');
       expect(find.text('2'), findsOneWidget, reason: '카드 인원수');
       expect(meetings.removedParticipants, isEmpty);
 
@@ -985,7 +1202,7 @@ void main() {
       await letUndoPass(tester);
 
       expect(find.bySemanticsLabel('민수'), findsOneWidget);
-      expect(cellData(cell).hint, '다른 참여자 2명');
+      expect(cellData(cell).hint, '참여자 3명');
       expect(meetings.removedParticipants, isEmpty);
       semantics.dispose();
     });

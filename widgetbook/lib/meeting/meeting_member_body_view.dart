@@ -20,7 +20,9 @@ const _widths = <String, double?>{'기기 폭 그대로': null, '1024 (넓은 �
 
 /// '저장하기' 자리 노브의 선택지
 const _phases = {
+  '모두의 시간 보기': MeetingFinishPhase.viewing,
   '바꾸기 전': null,
+  '수정하기를 누른 뒤': MeetingFinishPhase.unchanged,
   '자동 저장 중': MeetingFinishPhase.autosaving,
   '자동 저장됨': MeetingFinishPhase.autosaved,
   '입력을 마침': MeetingFinishPhase.done,
@@ -76,7 +78,9 @@ Widget meetingMemberBodyView(BuildContext context) {
   final longNames = knobs.boolean(label: '긴 이름');
   final phase = knobs.object.dropdown(
     label: '저장하기',
-    description: '내 시간을 바꾸기 전에는 없고, 바꾸면 저절로 저장하는 상태와 저장하기가 보인다. 좁으면 화면 아래에 붙는다',
+    description:
+        "답해 둔 참여자는 '모두의 시간 보기'로 시작해 '수정하기'로 칠한다. 처음 칠하는 사람은 바꾸기 전에 없고, 바꾸면 "
+        '저절로 저장하는 상태와 저장하기가 보인다. 저장하기로 마치면 다시 모두의 시간을 본다. 좁으면 화면 아래에 붙는다',
     options: _phases.keys.toList(),
   );
   final import = knobs.object.dropdown(
@@ -129,6 +133,7 @@ Widget meetingMemberBodyView(BuildContext context) {
                   phase: importPhase,
                   onRetry: () {},
                 ),
+          viewing: _phases[phase]?.startsEditing ?? false,
           action: (pinned) => MeetingFinishSlotView(
             phase: _phases[phase],
             pinned: pinned,
