@@ -1487,8 +1487,8 @@ describe('게스트 참여', () => {
   });
 
   it.each([
-    [403, 'guest_verification_failed', '사람인지 확인하지 못했습니다. 다시 시도해 주세요'],
-    [503, 'guest_verification_unavailable', '지금은 확인할 수 없습니다. 잠시 뒤 다시 시도해 주세요']
+    [403, 'verification_failed', '사람인지 확인하지 못했습니다. 다시 시도해 주세요'],
+    [503, 'verification_unavailable', '지금은 확인할 수 없습니다. 잠시 뒤 다시 시도해 주세요']
   ])('로그인 제출이 %i %s로 거절되면 알린다', async (status, id, text) => {
     const { screen } = await openGuestForm([
       [guestLookup, [{ status: 200, body: { handle: 'g1@guest.invalid' } }]],
