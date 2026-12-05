@@ -48,6 +48,9 @@
   // 등록을 마칠 때까지 보이는 QR 코드와 키
   let setup = $state<{ qr: string; secret: string } | null>(null);
 
+  // Kratos가 허용한 돌아갈 주소. 복구 코드를 만든 응답부터는 플로우에 없어 처음 받은 값을 둔다
+  let backTo = $state<string | null>(null);
+
   // 이 화면의 제출에 실을 사람 확인. 사이트 키가 없으면 토큰 없이 보낸다
   const turnstile = TURNSTILE_SITE_KEY ? new Turnstile(TURNSTILE_SITE_KEY) : null;
 
@@ -55,9 +58,7 @@
 
   const view = $derived(screen.flow && (enrolling ? 'enrol' : twoFactorView(screen.flow)));
 
-  const returnHref = $derived(
-    !challenge && screen.flow?.return_to ? safeTarget(screen.flow.return_to, location.href) : null
-  );
+  const returnHref = $derived(!challenge && backTo ? safeTarget(backTo, location.href) : null);
 
   // 다시 로그인한 뒤 돌아올 이 화면의 주소. 플로우가 있으면 그 플로우로 돌아온다
   function here(): string {
@@ -68,6 +69,14 @@
       : location.href;
   }
 
+  // 받은 플로우의 QR 코드와 돌아갈 주소를 둔다
+  function keep() {
+    if (!screen.flow) return;
+
+    setup = totpSetup(screen.flow) ?? setup;
+    backTo = screen.flow.return_to ?? backTo;
+  }
+
   async function start(id: string | null) {
     const res = await loadFlow(fetch, 'settings', id, { return_to: returnTo });
 
@@ -75,7 +84,7 @@
 
     await screen.apply(reauth ? { kind: 'go', url: reauth } : settle(res));
 
-    if (screen.flow) setup = totpSetup(screen.flow) ?? setup;
+    keep();
 
     // 이미 인증 앱을 등록한 계정이면 로그인 중에 더 할 일이 없다
     if (challenge && screen.flow && twoFactorView(screen.flow) === 'manage') await continueLogin();
@@ -99,7 +108,7 @@
 
     await screen.apply(reauth ? { kind: 'go', url: reauth } : settle(res));
 
-    if (screen.flow) setup = totpSetup(screen.flow) ?? setup;
+    keep();
 
     return !reauth && res.status === 200;
   }

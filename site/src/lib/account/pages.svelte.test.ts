@@ -2043,17 +2043,28 @@ describe('2차 인증 화면', () => {
   it('돌아갈 주소를 붙여 열면 그 주소로 설정 플로우를 만들고, 등록을 마치면 켰다고 알리며 Kratos가 허용한 주소로 돌아가는 링크를 둔다', async () => {
     const back = 'https://mo.momeet.date/#/settings';
 
+    // Kratos는 복구 코드를 만든 응답부터 플로우에 return_to를 싣지 않는다
     const sent = auth([
       [
         '/settings/browser',
-        [{ status: 200, body: settingsFlow('s1', 'codes', { return_to: back }) }]
+        [{ status: 200, body: settingsFlow('s1', 'enrol', { return_to: back }) }]
       ],
-      ['/submit', [saved('s1', 'manage', { return_to: back })]]
+      [
+        '/submit',
+        [
+          saved('s1', 'enrolled', { return_to: back }),
+          { status: 200, body: settingsFlow('s1', 'codes') },
+          saved('s1', 'manage')
+        ]
+      ]
     ]);
 
     openAt(`?return_to=${encodeURIComponent(back)}`);
     const screen = await render(TwoFactorPage);
 
+    await expect.element(screen.getByRole('link', { name: '돌아가기' })).not.toBeInTheDocument();
+    await screen.getByLabelText('인증 앱 코드').fill('123456');
+    await screen.getByRole('button', { name: '인증 앱 등록' }).click();
     await screen.getByRole('button', { name: '계속하기' }).click();
 
     await expect.element(screen.getByRole('heading', { name: '2차 인증' })).toBeVisible();
