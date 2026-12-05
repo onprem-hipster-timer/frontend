@@ -41,15 +41,20 @@ const routes: Route[] = JSON.parse(
 
 const cspRoutes = routes.filter((route) => route.headers?.['Content-Security-Policy']);
 
-const policy = cspRoutes[0]?.headers?.['Content-Security-Policy'] ?? '';
+// 계정 화면의 정책과, 인증 앱 QR 코드(data: 그림)를 보이는 2차 인증 화면의 정책
+const [accountRoute, twoFactorRoute] = cspRoutes;
+
+const policy = accountRoute?.headers?.['Content-Security-Policy'] ?? '';
+
+const twoFactorPolicy = twoFactorRoute?.headers?.['Content-Security-Policy'] ?? '';
 
 // Vercel은 src를 주소 전체에 맞춰 본다
 function matches(route: Route, pathname: string): boolean {
   return new RegExp(`^${route.src}$`).test(pathname);
 }
 
-function directive(name: string): string[] {
-  const found = policy
+function directive(name: string, from = policy): string[] {
+  const found = from
     .split(';')
     .map((part) => part.trim().split(/\s+/))
     .find(([key]) => key === name);
@@ -138,22 +143,35 @@ describe('계정 화면이 아닌 페이지', () => {
 });
 
 describe('계정 화면의 Content-Security-Policy 헤더(vercel.json)', () => {
-  it('정책을 붙이는 규칙은 하나다', () => {
-    assert.equal(cspRoutes.length, 1);
+  it('정책을 붙이는 규칙은 계정 화면과 2차 인증 화면 둘이고, 2차 인증 화면만 data: 그림을 더 받는다', () => {
+    assert.equal(cspRoutes.length, 2);
+    assert.deepEqual(directive('img-src'), ["'self'"]);
+    assert.deepEqual(directive('img-src', twoFactorPolicy), ["'self'", 'data:']);
+    assert.equal(twoFactorPolicy, policy.replace("img-src 'self';", "img-src 'self' data:;"));
   });
 
-  it('계정 화면과 그 시작 스크립트에만 붙는다', () => {
-    const [route] = cspRoutes;
-
+  it('계정 화면과 그 시작 스크립트에는 정책이 하나씩 붙고, data: 그림은 2차 인증 화면에만 허용한다', () => {
     for (const page of accountPages) {
       const name = path.basename(page, '.html');
 
-      assert.ok(matches(route, `/account/${name}`));
-      assert.ok(matches(route, `/account/${name}.start.js`));
+      for (const pathname of [`/account/${name}`, `/account/${name}/`]) {
+        const matched = cspRoutes.filter((route) => matches(route, pathname));
+
+        assert.deepEqual(
+          matched,
+          [name === 'two-factor' ? twoFactorRoute : accountRoute],
+          pathname
+        );
+      }
+
+      assert.deepEqual(
+        cspRoutes.filter((route) => matches(route, `/account/${name}.start.js`)),
+        [accountRoute]
+      );
     }
 
     for (const pathname of ['/', '/demo', '/meet', '/privacy', '/accounting', '/x/account/login']) {
-      assert.ok(!matches(route, pathname), pathname);
+      assert.ok(!cspRoutes.some((route) => matches(route, pathname)), pathname);
     }
   });
 
