@@ -1,5 +1,4 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/features/meeting/domain/meeting_brush.dart';
 import 'package:momeet/features/meeting/domain/meeting_grid.dart';
@@ -9,15 +8,9 @@ import 'package:momeet/features/meeting/presentation/utils/meeting_run_highlight
 import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_auto_scroll.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_fades.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_geometry.dart';
+import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_gestures.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_painter.dart';
 import 'package:momeet/shared/ui/ui.dart';
-
-const _touchDevices = {
-  PointerDeviceKind.touch,
-  PointerDeviceKind.stylus,
-  PointerDeviceKind.invertedStylus,
-  PointerDeviceKind.unknown,
-};
 
 /// 격자 칸 자리. 칸을 그리고 칠하기 동작을 받는다.
 ///
@@ -217,7 +210,7 @@ class _MeetingGridCellsState extends State<MeetingGridCells>
             onPointerCancel: (_) => _pointerUp(null),
             child: RawGestureDetector(
               excludeFromSemantics: true,
-              gestures: _touchGestures(
+              gestures: meetingTouchGestures(
                 onTap: (at) => _tapAt(geometry, at),
                 onStart: (global) => _begin(geometry, global),
                 onMove: _moveTo,
@@ -244,7 +237,7 @@ class _MeetingGridCellsState extends State<MeetingGridCells>
 }
 
 /// 칸 그림([MeetingGridPainter]). 입력과 한눈에 보기 사이는 섞여 바뀐다([MeetingViewFade])
-class _GridPaint extends StatelessWidget {
+class _GridPaint extends StatefulWidget {
   const _GridPaint({
     required this.cells,
     required this.geometry,
@@ -260,16 +253,40 @@ class _GridPaint extends StatelessWidget {
   final ValueChanged<MeetingCell>? onToggle;
 
   @override
+  State<_GridPaint> createState() => _GridPaintState();
+}
+
+class _GridPaintState extends State<_GridPaint>
+    with SingleTickerProviderStateMixin {
+  late final _view = MeetingViewFade(this, viewing: widget.cells.viewing);
+
+  @override
+  void didUpdateWidget(_GridPaint oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _view.show(
+      widget.cells.viewing,
+      animate: !MediaQuery.disableAnimationsOf(context),
+    );
+  }
+
+  @override
+  void dispose() {
+    _view.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final _GridPaint(:cells, :fade) = widget;
     final highlight = cells.highlight;
-    return MeetingViewFade(
-      viewing: cells.viewing,
-      builder: (share) => CustomPaint(
-        size: geometry.size,
+    final share = _view.controller;
+    return RepaintBoundary(
+      child: CustomPaint(
+        size: widget.geometry.size,
         painter: MeetingGridPainter(
           shading: cells.shading,
-          geometry: geometry,
-          preview: preview,
+          geometry: widget.geometry,
+          preview: widget.preview,
           transition: fade.value,
           viewing: cells.viewing,
           viewShare: () => share.value,
@@ -279,7 +296,7 @@ class _GridPaint extends StatelessWidget {
           textStyle: Theme.of(context).textTheme.bodyMedium!,
           scaler: MediaQuery.textScalerOf(context),
           direction: Directionality.of(context),
-          onToggle: onToggle,
+          onToggle: widget.onToggle,
         ),
       ),
     );
@@ -292,38 +309,6 @@ Offset? _localIn(BuildContext context, Offset global) {
   final box = context.mounted ? context.findRenderObject() : null;
   return box is RenderBox && box.attached ? box.globalToLocal(global) : null;
 }
-
-/// 터치의 누르기(한 칸)와 길게 누른 뒤 끌기(여러 칸)
-Map<Type, GestureRecognizerFactory> _touchGestures({
-  required ValueChanged<Offset> onTap,
-  required ValueChanged<Offset> onStart,
-  required ValueChanged<Offset> onMove,
-  required ValueChanged<Offset> onEnd,
-  required VoidCallback onCancel,
-}) => {
-  TapGestureRecognizer:
-      GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-        () => TapGestureRecognizer(supportedDevices: _touchDevices),
-        (recognizer) =>
-            recognizer.onTapUp = (details) => onTap(details.localPosition),
-      ),
-  LongPressGestureRecognizer:
-      GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-        () => LongPressGestureRecognizer(supportedDevices: _touchDevices),
-        (recognizer) => recognizer
-          ..onLongPressStart = (details) {
-            HapticFeedback.selectionClick();
-            onStart(details.globalPosition);
-          }
-          ..onLongPressMoveUpdate = (details) {
-            onMove(details.globalPosition);
-          }
-          ..onLongPressEnd = (details) {
-            onEnd(details.globalPosition);
-          }
-          ..onLongPressCancel = onCancel,
-      ),
-};
 
 /// 추천 시간 카드를 고정하면 그 칸이 화면에 보이게 굴린다(애니메이션을 줄였으면 바로). 마우스를 올린 것만으로는
 /// 굴리지 않는다

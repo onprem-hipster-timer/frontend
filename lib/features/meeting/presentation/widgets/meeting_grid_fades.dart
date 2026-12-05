@@ -4,51 +4,32 @@ import 'package:momeet/features/meeting/domain/meeting_shading.dart';
 import 'package:momeet/features/meeting/domain/my_availability.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_painter.dart';
 
-/// [viewing]이 바뀌면 입력과 한눈에 보기 사이를 짧게 섞는다(애니메이션을 줄였으면 바로). [builder]는 한눈에 보기
-/// 모양의 몫(0이면 입력, 1이면 한눈에 보기)을 받아 그릴 때마다 읽는다. 다시 그리는 범위는 [builder]의 그림으로 묶는다
-class MeetingViewFade extends StatefulWidget {
-  const MeetingViewFade({
-    super.key,
-    required this.viewing,
-    required this.builder,
-  });
+/// 입력과 한눈에 보기 사이를 짧게 섞는다. [controller]의 값이 한눈에 보기 모양의 몫(0이면 입력, 1이면 한눈에 보기)이다
+class MeetingViewFade {
+  MeetingViewFade(TickerProvider vsync, {required bool viewing})
+    : _viewing = viewing,
+      controller = AnimationController(
+        vsync: vsync,
+        duration: const Duration(milliseconds: 240),
+        value: viewing ? 1 : 0,
+      );
 
-  final bool viewing;
-  final Widget Function(Animation<double> share) builder;
+  final AnimationController controller;
+  bool _viewing;
 
-  @override
-  State<MeetingViewFade> createState() => _MeetingViewFadeState();
-}
-
-class _MeetingViewFadeState extends State<MeetingViewFade>
-    with SingleTickerProviderStateMixin {
-  late final _share = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 240),
-    value: widget.viewing ? 1 : 0,
-  );
-
-  @override
-  void didUpdateWidget(MeetingViewFade oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.viewing == widget.viewing) return;
-    final target = widget.viewing ? 1.0 : 0.0;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _share.value = target;
+  /// [viewing]으로 바뀌었으면 섞는다([animate]가 아니면 바로)
+  void show(bool viewing, {required bool animate}) {
+    if (viewing == _viewing) return;
+    _viewing = viewing;
+    final target = viewing ? 1.0 : 0.0;
+    if (animate) {
+      controller.animateTo(target, curve: Curves.easeOut);
     } else {
-      _share.animateTo(target, curve: Curves.easeOut);
+      controller.value = target;
     }
   }
 
-  @override
-  void dispose() {
-    _share.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      RepaintBoundary(child: widget.builder(_share));
+  void dispose() => controller.dispose();
 }
 
 /// 바뀐 내 칸을 이전 답에서 지금 답으로 짧게 섞는다
