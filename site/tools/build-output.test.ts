@@ -74,7 +74,7 @@ async function configured(name: keyof typeof variables): Promise<string> {
 }
 
 describe('계정 화면', () => {
-  it('일곱 화면을 모두 만든다', () => {
+  it('여덟 화면을 모두 만든다', () => {
     assert.deepEqual(
       accountPages.toSorted(),
       [
@@ -84,6 +84,7 @@ describe('계정 화면', () => {
         'registration.html',
         'recovery.html',
         'settings.html',
+        'two-factor.html',
         'verification.html'
       ].toSorted()
     );

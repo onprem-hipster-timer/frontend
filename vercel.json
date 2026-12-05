@@ -51,7 +51,7 @@
       "dest": "/demo.html"
     },
     {
-      "src": "/account/(login|registration|verification|recovery|settings|consent|error)/?",
+      "src": "/account/(login|registration|verification|recovery|settings|consent|error|two-factor)/?",
       "dest": "/account/$1.html"
     },
     {
