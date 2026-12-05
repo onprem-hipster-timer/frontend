@@ -112,7 +112,9 @@
           QR 코드를 찍을 수 없으면 이 키를 입력해주세요.
         </p>
         <div class="flex w-full flex-wrap items-center justify-center gap-2">
-          <code class="rounded-md bg-muted px-2 py-1 font-mono text-sm break-all select-all">
+          <code
+            class="max-w-[24ch] rounded-md bg-muted px-2 py-1 text-center font-mono text-sm select-all"
+          >
             {groupedSecret}
           </code>
           <Button variant="outline" size="sm" {disabled} onclick={() => copy('secret')}>
