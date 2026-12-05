@@ -19,7 +19,7 @@ export const variables = defineEnvVars({
     public: true,
     static: true,
     description:
-      '게스트 참여의 Cloudflare Turnstile 사이트 키(앱의 TURNSTILE_SITE_KEY). 빈 값이면 로그인 화면에 게스트 참여를 두지 않는다. 정하지 않으면 앱의 assets/.env.example처럼 Cloudflare의 테스트 사이트 키(늘 통과)다',
+      '게스트 참여와 2차 인증 제출의 Cloudflare Turnstile 사이트 키(앱의 TURNSTILE_SITE_KEY). 빈 값이면 로그인 화면에 게스트 참여를 두지 않고, 2차 인증 제출은 토큰 없이 보낸다. 정하지 않으면 앱의 assets/.env.example처럼 Cloudflare의 테스트 사이트 키(늘 통과)다',
     schema: (value) => value ?? '1x00000000000000000000AA'
   }
 });
