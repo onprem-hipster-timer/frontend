@@ -1531,6 +1531,315 @@ describe('게스트 참여', () => {
   });
 });
 
+// Kratos가 2차 인증을 받으려고 만든 로그인 플로우(requested_aal이 aal2). methods는 플로우에 있는 2차 인증 칸이다
+function secondFactorFlow(
+  id: string,
+  methods: Array<'totp' | 'lookup_secret'>,
+  extra: Partial<Flow> = {}
+): Flow {
+  const nodes: Flow['ui']['nodes'] = methods.flatMap((method) => [
+    {
+      group: method,
+      attributes: { name: method === 'totp' ? 'totp_code' : 'lookup_secret', value: '' },
+      messages: []
+    },
+    { group: method, attributes: { name: 'method', value: method }, messages: [] }
+  ]);
+
+  return { ...flow(id, nodes), requested_aal: 'aal2', ...extra };
+}
+
+// 틀린 코드를 내면 Kratos가 400으로 돌려주는 같은 플로우. csrf_token은 새 값이다
+function wrongCode(id: string, methods: Array<'totp' | 'lookup_secret'>, messageId: number) {
+  const again = secondFactorFlow(id, methods);
+
+  again.ui.nodes[0].attributes.value = `csrf-${id}-2`;
+  again.ui.messages = [{ id: messageId, text: '', type: 'error' }];
+
+  return { status: 400, body: again };
+}
+
+describe('2차 인증 단계', () => {
+  beforeEach(() => {
+    // 비밀번호를 마치면 Kratos가 2차 인증 플로우를 만들어 flow만 붙여 보낸다
+    openAt('?flow=l2');
+    fakeTurnstile();
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'turnstile');
+  });
+
+  it('인증 앱을 등록한 계정이면 인증 앱 코드 칸만 보이고 복구 코드로 바꾸는 링크를 둔다', async () => {
+    auth([
+      ['/login/flows', [{ status: 200, body: secondFactorFlow('l2', ['totp', 'lookup_secret']) }]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('heading', { name: '2차 인증' })).toBeVisible();
+    await expect
+      .element(screen.getByLabelText('인증 앱 코드'))
+      .toHaveAttribute('autocomplete', 'one-time-code');
+    await expect.element(screen.getByRole('button', { name: '복구 코드로 로그인' })).toBeVisible();
+    await expect
+      .element(screen.getByLabelText('비밀번호', { exact: true }))
+      .not.toBeInTheDocument();
+    expect(screen.container.querySelectorAll('input:not([hidden])')).toHaveLength(1);
+  });
+
+  it('코드를 내면 사람 확인의 토큰을 싣고 인가 요청을 이어 가며 로그인 화면은 방문 기록에 남기지 않는다', async () => {
+    const sent = auth([
+      ['/login/flows', [{ status: 200, body: secondFactorFlow('l2', ['totp']) }]],
+      ['/submit', [signedInRedirect()]]
+    ]);
+
+    const visits = watchNavigation();
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('인증 앱 코드').fill('123 456');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await vi.waitFor(() => expect(visits).toEqual([{ url: hydraContinue(), type: 'replace' }]));
+
+    const post = sent.find((s) => s.method === 'POST');
+
+    expect(JSON.parse(post?.body ?? '')).toEqual({
+      method: 'totp',
+      totp_code: '123456',
+      csrf_token: 'csrf-l2'
+    });
+    expect(post?.headers.get('X-Turnstile-Token')).toBe('token-1');
+  });
+
+  it('코드가 틀리면 알리고, 다시 낼 때는 응답의 새 csrf_token과 새 토큰을 쓴다', async () => {
+    const sent = auth([
+      ['/login/flows', [{ status: 200, body: secondFactorFlow('l2', ['totp']) }]],
+      ['/submit', [wrongCode('l2', ['totp'], 4000008), signedInRedirect()]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('인증 앱 코드').fill('000000');
+    await screen.getByRole('button', { name: '로그인' }).click();
+    await expect.element(screen.getByRole('alert')).toHaveTextContent('코드가 올바르지 않습니다');
+
+    await screen.getByLabelText('인증 앱 코드').fill('123456');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await vi.waitFor(() => expect(sent.filter((s) => s.method === 'POST')).toHaveLength(2));
+
+    const posts = sent.filter((s) => s.method === 'POST');
+
+    expect(JSON.parse(posts[1].body).csrf_token).toBe('csrf-l2-2');
+    expect(posts.map((s) => s.headers.get('X-Turnstile-Token'))).toEqual(['token-1', 'token-2']);
+  });
+
+  it('복구 코드로 로그인을 누르면 복구 코드 칸으로 바꾸고, 낸 코드가 이미 쓴 것이면 알린다', async () => {
+    const sent = auth([
+      ['/login/flows', [{ status: 200, body: secondFactorFlow('l2', ['totp', 'lookup_secret']) }]],
+      ['/submit', [wrongCode('l2', ['totp', 'lookup_secret'], 4000012)]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('인증 앱 코드').fill('12');
+    await screen.getByRole('button', { name: '복구 코드로 로그인' }).click();
+    await expect.element(screen.getByLabelText('복구 코드')).toHaveFocus();
+    await expect.element(screen.getByLabelText('복구 코드')).toHaveValue('');
+    await screen.getByLabelText('복구 코드').fill('dofv46as');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('이미 사용한 복구 코드입니다');
+
+    const post = sent.find((s) => s.method === 'POST');
+
+    expect(JSON.parse(post?.body ?? '')).toEqual({
+      method: 'lookup_secret',
+      lookup_secret: 'dofv46as',
+      csrf_token: 'csrf-l2'
+    });
+    expect(post?.headers.get('X-Turnstile-Token')).toBe('token-1');
+
+    await screen.getByRole('button', { name: '인증 앱 코드로 로그인' }).click();
+    await expect.element(screen.getByLabelText('인증 앱 코드')).toBeVisible();
+  });
+
+  it('복구 코드만 남은 계정이면 복구 코드 칸을 바로 보이고 바꾸는 링크를 두지 않는다', async () => {
+    auth([['/login/flows', [{ status: 200, body: secondFactorFlow('l2', ['lookup_secret']) }]]]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByLabelText('복구 코드')).toBeVisible();
+    await expect
+      .element(screen.getByRole('button', { name: '인증 앱 코드로 로그인' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('2차 인증을 등록하지 않은 계정이면 폼 없이 같은 인가 요청으로 2차 인증 화면에 간다', async () => {
+    auth([
+      [
+        '/login/flows',
+        [{ status: 200, body: secondFactorFlow('l2', [], { oauth2_login_challenge: 'ch-9' }) }]
+      ]
+    ]);
+
+    const visits = watchNavigation();
+    const screen = await render(LoginPage);
+
+    await vi.waitFor(() =>
+      expect(visits).toEqual([
+        {
+          url: new URL('/account/two-factor?login_challenge=ch-9', location.href).href,
+          type: 'replace'
+        }
+      ])
+    );
+    expect(screen.container.querySelectorAll('input, form')).toHaveLength(0);
+  });
+
+  it('코드 단계의 플로우가 만료되었으면 새 로그인 플로우로 처음부터 하게 하고 알린다', async () => {
+    const sent = auth([
+      [
+        '/login/flows',
+        [
+          {
+            status: 200,
+            body: secondFactorFlow('l2', ['totp'], { oauth2_login_challenge: 'ch-1' })
+          }
+        ]
+      ],
+      ['/login/browser', [{ status: 200, body: flow('l3') }]],
+      ['/submit', [{ status: 410, body: { error: { id: 'self_service_flow_expired' } } }]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('인증 앱 코드').fill('123456');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('요청 시간이 지났습니다. 처음부터 다시 시도해주세요');
+    await expect.element(screen.getByLabelText('이메일')).toBeVisible();
+    expect(sent.at(-1)?.url).toBe(
+      `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&login_challenge=ch-1`
+    );
+  });
+
+  it.each([
+    [403, 'verification_failed', '사람인지 확인하지 못했습니다. 다시 시도해주세요'],
+    [503, 'verification_unavailable', '지금은 확인할 수 없습니다. 잠시 후 다시 시도해주세요']
+  ])('코드 제출이 사람 확인에서 %i %s로 거절되면 그 까닭을 알린다', async (status, id, text) => {
+    auth([
+      ['/login/flows', [{ status: 200, body: secondFactorFlow('l2', ['totp']) }]],
+      ['/submit', [{ status, body: { error: { id } } }]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('인증 앱 코드').fill('123456');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await expect.element(screen.getByRole('alert')).toHaveTextContent(text);
+  });
+
+  it('확인 상자를 불러오지 못하면 코드를 보내지 않고 알린다', async () => {
+    fakeTurnstile({ failing: true });
+
+    const sent = auth([
+      ['/login/flows', [{ status: 200, body: secondFactorFlow('l2', ['totp']) }]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('인증 앱 코드').fill('123456');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await expect
+      .element(screen.getByText('지금은 확인할 수 없습니다. 잠시 후 다시 시도해주세요'))
+      .toBeVisible();
+    await expect.element(screen.getByRole('button', { name: '다시 불러오기' })).toBeVisible();
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(0);
+  });
+
+  it('돌아갈 곳이 있는 플로우에서 코드를 내면 Kratos가 준 그 주소로 간다', async () => {
+    const back = new URL('/account/two-factor?flow=s1', location.href).href;
+
+    auth([
+      [
+        '/login/flows',
+        [{ status: 200, body: secondFactorFlow('l2', ['totp'], { return_to: back }) }]
+      ],
+      [
+        '/submit',
+        [
+          {
+            status: 200,
+            body: {
+              session: { id: 's' },
+              continue_with: [{ action: 'redirect_browser_to', redirect_browser_to: back }]
+            }
+          }
+        ]
+      ]
+    ]);
+
+    const visits = watchNavigation();
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('인증 앱 코드').fill('123456');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await vi.waitFor(() => expect(visits).toEqual([{ url: back, type: 'replace' }]));
+  });
+});
+
+describe('2차 인증을 요구하는 클라이언트의 로그인', () => {
+  beforeEach(() => openAt('?login_challenge=ch-1'));
+
+  function clientFlow(owner: string): Flow {
+    return { ...flow('l1'), oauth2_login_request: { client: { owner } } };
+  }
+
+  async function signInWithPassword(owner: string) {
+    auth([
+      ['/login/browser', [{ status: 200, body: clientFlow(owner) }]],
+      ['/submit', [signedInRedirect()]]
+    ]);
+
+    const visits = watchNavigation();
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    return visits;
+  }
+
+  it('비밀번호를 마치면 Hydra 대신 같은 인가 요청의 2차 인증 플로우를 만들러 간다', async () => {
+    const visits = await signInWithPassword('client-id-metadata-document');
+
+    await vi.waitFor(() =>
+      expect(visits).toEqual([
+        {
+          url: `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&aal=aal2&login_challenge=ch-1`,
+          type: 'replace'
+        }
+      ])
+    );
+  });
+
+  it('다른 클라이언트면 비밀번호를 마치고 Kratos가 준 주소로 간다', async () => {
+    const visits = await signInWithPassword('first-party');
+
+    await vi.waitFor(() => expect(visits).toEqual([{ url: hydraContinue(), type: 'replace' }]));
+  });
+});
+
 describe('비밀번호 재설정 화면', () => {
   const self = `${AUTH_PUBLIC_URL}/identity/self-service`;
   const refused = { status: 400, body: { error: { id: 'session_already_available' } } };
@@ -2282,6 +2591,49 @@ describe('작은 휴대폰 화면', () => {
       await screen.getByRole('button', { name: '돌아가기' }).click();
       await screen.getByRole('button', { name: '게스트로 참여' }).click();
       await expect.element(screen.getByLabelText('닉네임')).toBeVisible();
+      expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(height);
+    }
+  );
+});
+
+describe('작은 휴대폰 화면의 2차 인증 단계', () => {
+  beforeEach(() => fakeTurnstile());
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'turnstile');
+  });
+
+  it.each([
+    [360, 640],
+    [375, 667]
+  ])(
+    '%i×%i 화면에서 모임 로그인의 인증 앱 코드와 복구 코드 단계는 오류가 있어도 세로로 넘치지 않는다',
+    async (width, height) => {
+      await page.viewport(width, height);
+      openAt('?flow=l2');
+
+      const meetingSecondFactor: Flow = {
+        ...secondFactorFlow('l2', ['totp', 'lookup_secret']),
+        oauth2_login_request: challengedFlow('l2').oauth2_login_request
+      };
+
+      auth([
+        ['/login/flows', [{ status: 200, body: meetingSecondFactor }]],
+        ['/submit', [wrongCode('l2', ['totp', 'lookup_secret'], 4000016)]]
+      ]);
+
+      const screen = await render(LoginPage);
+
+      await expect.element(screen.getByLabelText('인증 앱 코드')).toBeVisible();
+      await document.fonts.ready;
+      expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(height);
+
+      await screen.getByRole('button', { name: '복구 코드로 로그인' }).click();
+      await screen.getByLabelText('복구 코드').fill('wrongcode');
+      await screen.getByRole('button', { name: '로그인' }).click();
+      await expect
+        .element(screen.getByRole('alert'))
+        .toHaveTextContent('복구 코드가 올바르지 않습니다');
       expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(height);
     }
   );

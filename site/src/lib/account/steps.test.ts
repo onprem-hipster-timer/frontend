@@ -39,7 +39,8 @@ describe('afterLogin', () => {
           }
         }
       }),
-      'ch1'
+      'ch1',
+      loginFlow()
     );
 
     expect(outcome).toEqual({
@@ -49,7 +50,9 @@ describe('afterLogin', () => {
   });
 
   it('login_challenge 없이 로그인하면 세션만 받고 로그인했다고 본다', () => {
-    expect(afterLogin(res(200, { session: { id: 's' } }), null)).toEqual({ kind: 'signed-in' });
+    expect(afterLogin(res(200, { session: { id: 's' } }), null, loginFlow())).toEqual({
+      kind: 'signed-in'
+    });
   });
 
   it('로그인하면 Hydra가 준 주소로 가게 한다', () => {
@@ -58,7 +61,8 @@ describe('afterLogin', () => {
         error: { id: 'browser_location_change_required' },
         redirect_browser_to: 'http://localhost:8080/oauth2/auth?login_verifier=x'
       }),
-      'ch1'
+      'ch1',
+      loginFlow()
     );
 
     expect(outcome).toEqual({
@@ -67,7 +71,102 @@ describe('afterLogin', () => {
       replace: true
     });
   });
+
+  it('돌아갈 곳이 있는 플로우로 로그인하면 Kratos가 준 그 주소로 가고 로그인 화면은 방문 기록에 남기지 않는다', () => {
+    const outcome = afterLogin(
+      res(200, {
+        session: { id: 's' },
+        continue_with: [
+          {
+            action: 'redirect_browser_to',
+            redirect_browser_to: 'http://localhost:5173/account/two-factor?flow=s1'
+          }
+        ]
+      }),
+      null,
+      loginFlow({ return_to: 'http://localhost:5173/account/two-factor?flow=s1' })
+    );
+
+    expect(outcome).toEqual({
+      kind: 'go',
+      url: 'http://localhost:5173/account/two-factor?flow=s1',
+      replace: true
+    });
+  });
+
+  it('돌아갈 곳이 없는 플로우면 Kratos가 기본 주소를 주어도 로그인했다는 것만 알린다', () => {
+    const outcome = afterLogin(
+      res(200, {
+        session: { id: 's' },
+        continue_with: [
+          { action: 'redirect_browser_to', redirect_browser_to: 'http://localhost:5173/' }
+        ]
+      }),
+      null,
+      loginFlow()
+    );
+
+    expect(outcome).toEqual({ kind: 'signed-in' });
+  });
+
+  const toHydra = res(422, {
+    error: { id: 'browser_location_change_required' },
+    redirect_browser_to: 'http://localhost:8080/oauth2/auth?login_verifier=x'
+  });
+
+  const toSecondFactor = `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&aal=aal2&login_challenge=ch1`;
+
+  it('2차 인증을 요구하는 클라이언트면 비밀번호 단계 뒤 Hydra 대신 같은 인가 요청의 2차 인증으로 간다', () => {
+    const outcome = afterLogin(toHydra, 'ch1', loginFlow({ owner: 'client-id-metadata-document' }));
+
+    expect(outcome).toEqual({ kind: 'go', url: toSecondFactor, replace: true });
+  });
+
+  it('2차 인증을 요구하는 클라이언트라도 2차 인증 단계를 마치면 Hydra가 준 주소로 간다', () => {
+    const outcome = afterLogin(
+      toHydra,
+      'ch1',
+      loginFlow({ owner: 'client-id-metadata-document', requested_aal: 'aal2' })
+    );
+
+    expect(outcome).toEqual({
+      kind: 'go',
+      url: 'http://localhost:8080/oauth2/auth?login_verifier=x',
+      replace: true
+    });
+  });
+
+  it('2차 인증을 요구하지 않는 클라이언트면 등록하지 않은 계정은 비밀번호만으로 Hydra가 준 주소로 간다', () => {
+    const outcome = afterLogin(toHydra, 'ch1', loginFlow({ owner: 'first-party' }));
+
+    expect(outcome).toEqual({
+      kind: 'go',
+      url: 'http://localhost:8080/oauth2/auth?login_verifier=x',
+      replace: true
+    });
+  });
+
+  it('2차 인증을 요구하는 클라이언트라도 비밀번호가 틀리면 그 플로우로 남는다', () => {
+    const wrong = loginFlow({ owner: 'client-id-metadata-document' });
+
+    const outcome = afterLogin(res(400, wrong), 'ch1', wrong);
+
+    expect(outcome.kind).toBe('flow');
+  });
 });
+
+// 로그인 플로우. owner는 인가 요청 클라이언트의 owner다
+function loginFlow(
+  options: { owner?: string; requested_aal?: string; return_to?: string } = {}
+): Flow {
+  return {
+    id: 'l1',
+    requested_aal: options.requested_aal ?? 'aal1',
+    return_to: options.return_to,
+    oauth2_login_request: options.owner ? { client: { owner: options.owner } } : undefined,
+    ui: { action: `${AUTH_PUBLIC_URL}/identity/self-service/login?flow=l1`, nodes: [] }
+  };
+}
 
 describe('afterLoginStart', () => {
   const unknownChallenge = res(400, {
