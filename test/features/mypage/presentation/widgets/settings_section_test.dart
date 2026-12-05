@@ -35,8 +35,9 @@ void main() {
 
   Future<void> pumpSettings(
     WidgetTester tester,
-    AnalyticsConsentBridge bridge,
-  ) async {
+    AnalyticsConsentBridge bridge, {
+    bool web = true,
+  }) async {
     await tester.pumpWidget(
       pumpApp(
         Scaffold(
@@ -44,7 +45,7 @@ void main() {
         ),
         overrides: [
           ...harness.overrides,
-          isWebProvider.overrideWithValue(true),
+          isWebProvider.overrideWithValue(web),
           appOriginProvider.overrideWithValue('https://app.example.com'),
           analyticsConsentBridgeProvider.overrideWithValue(bridge),
           usersApiProvider.overrideWithValue(users),
@@ -73,6 +74,64 @@ void main() {
     await pumpSettings(tester, InMemoryAnalyticsConsentBridge());
     await tapText(tester, '비밀번호 변경');
     expect(opened, [Uri.parse('https://app.example.com/account/recovery')]);
+  });
+
+  testWidgets('2차 인증은 마치면 마이페이지로 돌아올 주소를 붙여 2차 인증 화면으로 현재 탭을 보낸다', (
+    tester,
+  ) async {
+    await pumpSettings(tester, InMemoryAnalyticsConsentBridge());
+    await tapText(tester, '2차 인증');
+    expect(opened, [
+      Uri.parse(
+        'https://app.example.com/account/two-factor?return_to=https%3A%2F%2Fapp.example.com%2F%23%2Fmypage',
+      ),
+    ]);
+  });
+
+  testWidgets('연결된 앱은 마치면 마이페이지로 돌아올 주소를 붙여 연결된 앱 화면으로 현재 탭을 보낸다', (
+    tester,
+  ) async {
+    await pumpSettings(tester, InMemoryAnalyticsConsentBridge());
+    await tapText(tester, '연결된 앱');
+    expect(opened.single.path, '/account/connected-apps');
+    expect(
+      opened.single.queryParameters['return_to'],
+      'https://app.example.com/#/mypage',
+    );
+  });
+
+  testWidgets(
+    '계정 화면으로 가는 줄은 다크 모드·타임존 뒤, 사용성 분석 앞에 비밀번호 변경, 2차 인증, 연결된 앱 차례로 놓인다',
+    (tester) async {
+      await pumpSettings(tester, InMemoryAnalyticsConsentBridge());
+
+      final tops = [
+        '타임존 설정',
+        '비밀번호 변경',
+        '2차 인증',
+        '연결된 앱',
+        _analytics,
+      ].map((text) => tester.getTopLeft(find.text(text)).dy).toList();
+
+      expect(tops, [...tops]..sort());
+    },
+  );
+
+  testWidgets('웹이 아니면 계정 화면으로 가는 줄을 두지 않는다', (tester) async {
+    await pumpSettings(tester, InMemoryAnalyticsConsentBridge(), web: false);
+
+    expect(find.text('비밀번호 변경'), findsNothing);
+    expect(find.text('2차 인증'), findsNothing);
+    expect(find.text('연결된 앱'), findsNothing);
+  });
+
+  testWidgets('연결된 앱 화면을 열지 못하면 알린다', (tester) async {
+    harness.redirect = (url) async => throw StateError('막힘');
+    await pumpSettings(tester, InMemoryAnalyticsConsentBridge());
+
+    await tapText(tester, '연결된 앱');
+
+    expect(find.text('연결된 앱 화면을 열지 못했습니다'), findsOneWidget);
   });
 
   group('사용성 분석 허용', () {
