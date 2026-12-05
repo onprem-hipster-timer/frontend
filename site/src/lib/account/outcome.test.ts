@@ -258,6 +258,36 @@ describe('errorNotice', () => {
       '이메일은 영문, 숫자, 기호로만 입력해주세요'
     );
   });
+
+  it('사람 확인에 실패했거나 지금 확인할 수 없으면 503이어도 그 까닭을 알린다', () => {
+    expect(errorNotice(res(403, { error: { id: 'verification_failed' } })).text).toBe(
+      '사람인지 확인하지 못했습니다. 다시 시도해주세요'
+    );
+    expect(errorNotice(res(503, { error: { id: 'verification_unavailable' } })).text).toBe(
+      '지금은 확인할 수 없습니다. 잠시 후 다시 시도해주세요'
+    );
+  });
+
+  it('바뀌기 전의 게스트 확인 오류 id는 모르는 오류로 본다', () => {
+    expect(errorNotice(res(403, { error: { id: 'guest_verification_failed' } })).text).toBe(
+      '오류가 발생했습니다. 잠시 후 다시 시도해주세요'
+    );
+  });
+});
+
+describe('2차 인증 코드의 메시지', () => {
+  it.each([
+    [4000008, '코드가 올바르지 않습니다'],
+    [4000016, '복구 코드가 올바르지 않습니다'],
+    [4000012, '이미 사용한 복구 코드입니다']
+  ])('Kratos 메시지 %i는 %s로 알린다', (id, text) => {
+    const wrong: Flow = {
+      ...flow,
+      ui: { ...flow.ui, messages: [{ id, text: '', type: 'error' }] }
+    };
+
+    expect(flowMessages(wrong, []).notice).toEqual({ text, tone: 'error' });
+  });
 });
 
 describe('confirmPasswordErrors', () => {

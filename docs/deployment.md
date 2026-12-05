@@ -200,7 +200,7 @@ Turnstile 위젯에는 쿠키를 쓰는 설정(사전 승인, pre-clearance)을 
 `/privacy`·`/terms`·`/trust`(개인정보 보호 조치 안내)·`/meet`(모임 소개)·`/timer`(집중 타이머 안내)·`/demo`(체험하기)는 `site/`가 만든 정적 페이지 `privacy.html`·`terms.html`·`trust.html`·`meet.html`·`timer.html`·`demo.html`로 보냅니다.
 `demo.html`은 랜딩 없이 체험하기의 제목·설명과 앱을 담은 페이지이고, `site/static/landing/kratos-paths.js`가 주소를 `/#/demo`로 바꿔
 체험하기 화면을 바로 엽니다. 랜딩과 체험하기 페이지는 `<base href="/">`를 적습니다.
-계정 화면 `/account/login`·`/account/registration`·`/account/verification`·`/account/recovery`·`/account/settings`·`/account/consent`·`/account/error`는 `account/<화면>.html`로 보냅니다. 이 페이지들은 `noindex`를 적어 검색 결과에 넣지 않습니다.
+계정 화면 `/account/login`·`/account/registration`·`/account/verification`·`/account/recovery`·`/account/settings`·`/account/consent`·`/account/error`·`/account/two-factor`는 `account/<화면>.html`로 보냅니다. 이 페이지들은 `noindex`를 적어 검색 결과에 넣지 않습니다.
 그 밖의 경로는 SPA(Single Page Application) 라우팅을 위해 파일이 없으면 `index.html`로 폴백합니다.
 `index.html`의 canonical은 `https://mo.momeet.date/`이므로, `index.html`로 응답하는 앱 경로(`/login`, `/meetings/<모임 번호>`, 없는 경로 등)는 검색 엔진에 랜딩과 같은 주소로 잡힙니다.
 로그인 콜백 `/oauth/callback?code=…&state=…`도 `index.html`로 응답하고, `site/static/landing/kratos-paths.js`가 주소를 `/#/oauth/callback?…`로 바꿔 앱을 띄웁니다. 앱은 첫 화면을 그리기 전에 로그인을 마치고 주소를 돌아갈 화면으로 바꿉니다.
@@ -221,14 +221,15 @@ Turnstile 위젯에는 쿠키를 쓰는 설정(사전 승인, pre-clearance)을 
 | `Referrer-Policy` | `strict-origin-when-cross-origin`. 다른 출처로는 origin만 보내므로 경로·쿼리(일회용 코드 등)가 나가지 않는다 |
 | `X-Frame-Options` | `DENY` |
 
-둘째 항목(`"src": "/account/(.*)"`)은 계정 화면과 그 시작 스크립트에만 `Content-Security-Policy`를 붙입니다.
+둘째 항목(`"src": "/account/(?!two-factor/?$)(.*)"`)과 셋째 항목(`"src": "/account/two-factor/?"`)은 계정 화면과 그 시작 스크립트에만 `Content-Security-Policy`를 붙입니다. 두 정책은 `img-src`만 다릅니다. 2차 인증 화면(`/account/two-factor`)은 auth가 `data:` 주소로 주는 인증 앱 QR 코드를 보여야 해서 `data:` 그림을 더 받습니다.
 
 | 지시문 | 값 |
 |--------|----|
 | `default-src` | `'none'` |
 | `script-src` | `'self'`, `https://challenges.cloudflare.com`(Turnstile 위젯) |
 | `style-src` | `'self'`와 계정 화면의 인라인 `style` 속성 두 개의 해시(`'unsafe-hashes'`) |
-| `font-src`, `img-src` | `'self'` |
+| `font-src` | `'self'` |
+| `img-src` | `'self'`. 2차 인증 화면만 `'self' data:` |
 | `connect-src` | auth 주소와 backend 주소. 기본값 `https://auth.momeet.date`, `https://api.momeet.date`이고 저장소 변수 `AUTH_PUBLIC_URL`, `API_BASE_URL`로 바꾼다 |
 | `frame-src` | `https://challenges.cloudflare.com`(Turnstile 위젯) |
 | `base-uri`, `form-action`, `frame-ancestors` | `'none'` |
@@ -258,7 +259,7 @@ Flutter 로더는 `web/flutter_bootstrap.js` 템플릿에 있습니다.
 | `OAUTH_CLIENT_ID` | 인증 서버에 등록한 앱의 `client_id` |
 | `OAUTH_AUDIENCE` | 인가 요청의 `audience` (backend의 `OIDC_AUDIENCE`) |
 | `REALTIME_BACKEND` | 타이머 실시간 소켓 모드 (`inprocess` 또는 `cloudflare`, 비우면 `inprocess`) |
-| `TURNSTILE_SITE_KEY` | Cloudflare Turnstile 사이트 키. 계정 화면의 게스트 참여와 앱의 게스트 다시 동의·계정 삭제에 쓴다. 빈 값이면 해당 기능을 두지 않는다 |
+| `TURNSTILE_SITE_KEY` | Cloudflare Turnstile 사이트 키. 계정 화면의 게스트 참여와 2차 인증 제출, 앱의 게스트 다시 동의·계정 삭제에 쓴다. 빈 값이면 게스트 기능을 두지 않고, 2차 인증 제출은 토큰 없이 보낸다 |
 | `SITE_URL` | 사이트 주소 (끝에 `/` 없이, 예: `https://example.com`). 소스에 적힌 기본 주소는 `https://mo.momeet.date`이고, 다른 값이면 빌드한 `index.html`·`meet.html`·`demo.html`·`timer.html`·`sitemap.xml`·`robots.txt`의 주소와 `twitter:domain`을 이 값으로 바꾼다. 비우면 기본 주소 그대로다 |
 | `AUTH_PUBLIC_URL` | 계정 화면이 요청하는 auth 주소 (끝에 `/` 없이, 예: `https://auth.example.com`). 소스에 적힌 기본 주소는 `https://auth.momeet.date`이고, 다른 값이면 빌드 전에 `vercel.json`의 `Content-Security-Policy` 주소를 이 값으로 바꾸고 사이트를 이 값으로 빌드한다. 비우면 기본 주소 그대로다 |
 | `NAVER_SITE_VERIFICATION` | 네이버 서치어드바이저 HTML 파일 확인의 파일 이름 (확장자 없이, 예: `naver0123abcd`). 값이 있으면 사이트 루트에 `<값>.html`을 만든다. 비우면 만들지 않는다 |
