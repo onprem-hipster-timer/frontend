@@ -10,7 +10,7 @@
   } from '#lib/account/auth.js';
   import { FlowScreen } from '#lib/account/flow-screen.svelte.js';
   import { flowMessages, settle, unknownNotice } from '#lib/account/outcome.js';
-  import { afterRegistration } from '#lib/account/steps.js';
+  import { afterRegistration, loadOAuthLoginFlow } from '#lib/account/steps.js';
 
   // 회원가입 화면(KRATOS_REGISTRATION_UI_URL). 가입한 뒤에는 로그인되지 않고 이메일 인증 화면으로 간다
   let urlChallenge = $state<string | null>(null);
@@ -55,9 +55,7 @@
   // Kratos가 422로 Google 주소를 준다
   function google() {
     screen.startGoogle(async () => {
-      const started = settle(
-        await loadFlow(fetch, 'login', null, { refresh: 'true', login_challenge: challenge })
-      );
+      const started = settle(await loadOAuthLoginFlow(fetch, null, challenge));
 
       if (started.kind !== 'flow') {
         await screen.apply(started);

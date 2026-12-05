@@ -9,14 +9,13 @@
     accountHref,
     accountLoginChallenge,
     accountLinkEmail,
-    loadFlow,
     submitFlow
   } from '#lib/account/auth.js';
   import { FlowScreen } from '#lib/account/flow-screen.svelte.js';
   import { guestMeeting } from '#lib/account/guest.js';
   import { GuestStrand } from '#lib/account/guest-strand.svelte.js';
   import { settle } from '#lib/account/outcome.js';
-  import { afterLogin, afterLoginStart } from '#lib/account/steps.js';
+  import { afterLogin, afterLoginStart, loadOAuthLoginFlow } from '#lib/account/steps.js';
   import { Turnstile } from '#lib/account/turnstile.svelte.js';
 
   // 로그인 화면(KRATOS_LOGIN_UI_URL). Hydra가 login_challenge를 붙여 보낸다.
@@ -52,12 +51,8 @@
   // 게스트를 받는 모임에서 시작한 로그인에서 이메일 폼을 열었다
   let emailOpen = $state(false);
 
-  // refresh=true를 붙이면 세션 쿠키가 남은 브라우저에서도 로그인 플로우가 만들어진다
   async function start(id: string | null) {
-    const res = await loadFlow(fetch, 'login', id, {
-      refresh: 'true',
-      login_challenge: challenge
-    });
+    const res = await loadOAuthLoginFlow(fetch, id, challenge);
 
     const outcome = afterLoginStart(res, challenge);
 

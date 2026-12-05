@@ -14,15 +14,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 저장하기 자리(좁으면 화면 아래 띠, 넓으면 격자 아래 오른쪽)에 '수정하기'를 둔다. 누르면 지금처럼 붓으로 칠하고 저절로 저장하며, 바꾸지 않았어도 '저장하기'로 돌아갈 수 있다. 저장하기로 모두 저장하면 '입력을 마쳤어요'와 함께 다시 모두의 시간을 본다. 저장하지 못하면 칠하는 상태 그대로다
 - 답하지 않은 참여자는 지금처럼 칠하는 상태로 시작한다. 모두의 시간을 보는 동안 Ctrl+Z로 되돌리면 칠하는 상태로 돌아간다
 
+---
+
+## [v2026.12.04-6f090fff] - 2026-12-04
+
 ### Fixed
 
 #### Auth
 - 로그인 화면(`/account/login`)은 로그인 플로우를 받기 전에는 폼 대신 기다리는 표시만 둔다. 모임에서 시작한 로그인이 이메일 폼을 잠깐 보인 뒤 참여 방법으로 바뀌지 않는다
 - 게스트 폼의 사람 확인 상자(Turnstile)는 상자 안에서 눌러야 할 때만 자리를 차지하고, 닉네임 칸의 '이 모임에서 보일 닉네임'은 칸 안에 둔다. 360×640 화면에서도 게스트 폼이 스크롤 없이 보인다
-- 게스트가 '안전한 정규 유저로 바꾸기'로 로그인하면 게스트 토큰은 따로 둔 채 이 브라우저의 게스트 로그인 세션(Kratos)을 끝내고, 게스트의 ID 토큰이 있으면 인증 서버의 로그아웃 주소를 거쳐 모임 로그인으로 간다. 로그인 화면에 Google을 포함한 회원 로그인 방법이 모두 보인다(웹)
+- 게스트가 '안전한 정규 유저로 바꾸기'로 로그인하면 게스트 토큰은 따로 둔 채 게스트의 ID 토큰이 있으면 인증 서버의 로그아웃 주소를 거쳐 모임 로그인으로 간다. 로그인 화면에 Google을 포함한 회원 로그인 방법이 모두 보인다(웹)
 - 로그아웃하거나 탈퇴를 신청한 뒤 다른 계정으로 로그인하면 로그인 화면이 한 번만 열린다. 토큰을 폐기·삭제한 뒤 인증 서버의 로그아웃 엔드포인트(`/oauth2/sessions/logout`)로 이동해 인증 서버(Hydra)가 기억한 로그인을 지우고, `/oauth/callback`으로 돌아와 로그아웃하기 전 화면(로그인해야 보이는 화면이었으면 첫 화면)을 연다. ID 토큰이 없거나 이동하지 못하면 이동하지 않고 그 자리에서 로그아웃한다(웹). 인증 서버의 클라이언트에 `post_logout_redirect_uri`로 `<앱 주소>/oauth/callback`을 등록해야 한다(`docs/deployment.md`의 로그인 연결)
 - 로그아웃·탈퇴 신청·정규 유저로 바꾸기에서 ID 토큰에 `sid` 클레임이 없으면 인증 서버의 로그아웃 엔드포인트로 이동하지 않고 그 자리에서 로그아웃한다. 정규 유저로 바꾸기는 바로 모임 로그인으로 간다(웹)
 - 앱이 보내는 인가 요청에 언제나 `prompt=login`을 붙인다. 인증 서버가 기억한 로그인 대신 로그인 화면에서 계정을 정해, 로그아웃한 뒤 다른 계정으로 로그인해도 로그인 화면이 한 번만 열린다
+- 앱은 로그인 화면의 세션(Kratos)에 요청하지 않는다. 로그아웃은 리프레시 토큰을 폐기하고 인증 서버의 로그아웃 엔드포인트로 이동하며, 로그인 화면의 세션은 인증 서버가 끝낸다(웹)
+- 인가 요청을 잇는 로그인 화면(`/account/login`)과 회원가입 화면의 Google 로그인은 이 브라우저에 남은 세션이 있으면 그 계정을 다시 확인하는 대신 세션을 끝내고 새 로그인 플로우를 만든다. 다른 계정이나 게스트로 로그인할 수 있고 모든 로그인 방법이 보인다. 세션을 끝내지 못하면 받은 플로우로 계속한다
 
 ---
 
@@ -720,7 +726,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-[Unreleased]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.12.02-e8102fdd...HEAD
+[Unreleased]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.12.04-6f090fff...HEAD
+[v2026.12.04-6f090fff]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.12.02-e8102fdd...v2026.12.04-6f090fff
 [v2026.12.02-e8102fdd]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.11.26-36c99da0...v2026.12.02-e8102fdd
 [v2026.11.26-36c99da0]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.11.25-02f05a0...v2026.11.26-36c99da0
 [v2026.11.25-02f05a0]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.11.07-a9689f6...v2026.11.25-02f05a0
