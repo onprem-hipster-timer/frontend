@@ -6,7 +6,9 @@ import {
   loadFlow,
   logout,
   submitFlow,
+  type AuthBody,
   type AuthResponse,
+  type ClientIdMetadata,
   type Flow,
   type SubmitValues
 } from './auth';
@@ -126,6 +128,25 @@ export async function submitVerification(
   const res = await submitFlow(fetcher, flow, values);
 
   return res.status === 404 ? getFlow(fetcher, 'verification', flow.id) : res;
+}
+
+// 클라이언트 승인 화면이 클라이언트를 부르는 이름. client_id가 https 주소인 클라이언트는 auth가 이름을 보여 주라고 한 때만
+// client_name을 쓰고, 아니면 client_id의 호스트로 부른다. 결과를 이 기기의 앱이 받으면 언제나 호스트로 부른다
+export function consentClientName(body: AuthBody): string {
+  const meta = body.client_id_metadata;
+
+  if (!meta) return body.client_name || body.client_id || '';
+
+  return (meta.trusted && !meta.loopback_redirect && body.client_name) || meta.client_id_host;
+}
+
+// client_id가 https 주소인 클라이언트가 계속하면 할 수 있는 일. 일정과 할 일을 바꾸는 권한은 따로 켜야 하므로 넣지 않는다
+export function urlClientGrants(meta: ClientIdMetadata, scopes: string[]): string[] {
+  return [
+    '내 이메일 주소와 이름 보기',
+    ...(meta.read_requested ? ['내 일정과 할 일 보기'] : []),
+    ...(scopes.includes('offline_access') ? ['다시 로그인하지 않아도 로그인 상태 유지하기'] : [])
+  ];
 }
 
 // 클라이언트 승인 화면에 보일, 계속하면 클라이언트가 할 수 있는 일. 계정의 이메일 주소와 이름은 scope와 상관없이 토큰에 들어간다.

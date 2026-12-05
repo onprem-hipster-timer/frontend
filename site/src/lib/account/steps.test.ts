@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { AUTH_PUBLIC_URL } from '$app/env/public';
-import type { AuthBody, AuthResponse, Flow } from './auth';
+import type { AuthBody, AuthResponse, ClientIdMetadata, Flow } from './auth';
 import {
   afterLogin,
   afterLoginStart,
   afterRecovery,
   afterRegistration,
   afterSettings,
+  consentClientName,
   consentGrants,
   recoverSignedIn,
-  submitVerification
+  submitVerification,
+  urlClientGrants
 } from './steps';
 
 function res(status: number, body: AuthBody): AuthResponse {
@@ -395,6 +397,71 @@ describe('consentGrants', () => {
     expect(consentGrants(['openid', 'calendar.read'])).toEqual([
       '내 이메일 주소와 이름 보기',
       'calendar.read'
+    ]);
+  });
+});
+
+const metadata: ClientIdMetadata = {
+  trusted: false,
+  client_id_host: 'tool.example.net',
+  declared_name: '일정 정리 도우미',
+  redirect_host: 'tool.example.net',
+  loopback_redirect: false,
+  new_domain: 'no',
+  read_requested: true,
+  write_requested: true
+};
+
+describe('consentClientName', () => {
+  it('일반 클라이언트는 client_name을, 없으면 client_id를 쓴다', () => {
+    expect(consentClientName({ client_id: 'c1', client_name: '스터디 플래너' })).toBe(
+      '스터디 플래너'
+    );
+    expect(consentClientName({ client_id: 'planner-web', client_name: '' })).toBe('planner-web');
+  });
+
+  it('이름을 보여 주는 주소 클라이언트는 client_name을 쓴다', () => {
+    expect(
+      consentClientName({
+        client_name: '일정 정리 도우미',
+        client_id_metadata: { ...metadata, trusted: true }
+      })
+    ).toBe('일정 정리 도우미');
+  });
+
+  it('확인되지 않은 주소 클라이언트는 앱이 밝힌 이름 대신 client_id의 호스트를 쓴다', () => {
+    expect(consentClientName({ client_name: '', client_id_metadata: metadata })).toBe(
+      'tool.example.net'
+    );
+  });
+
+  it('결과를 이 기기의 앱이 받으면 이름을 보여 주라고 해도 호스트를 쓴다', () => {
+    expect(
+      consentClientName({
+        client_name: '일정 정리 도우미',
+        client_id_metadata: {
+          ...metadata,
+          trusted: true,
+          loopback_redirect: true,
+          redirect_host: 'localhost'
+        }
+      })
+    ).toBe('tool.example.net');
+  });
+});
+
+describe('urlClientGrants', () => {
+  it('읽기를 요청하면 일정과 할 일 보기를, offline_access를 요청하면 로그인 상태 유지를 더한다', () => {
+    expect(urlClientGrants(metadata, ['mcp:read', 'mcp:write', 'offline_access'])).toEqual([
+      '내 이메일 주소와 이름 보기',
+      '내 일정과 할 일 보기',
+      '다시 로그인하지 않아도 로그인 상태 유지하기'
+    ]);
+  });
+
+  it('쓰기만 요청하면 이메일 주소와 이름만 넣고 바꾸는 권한은 넣지 않는다', () => {
+    expect(urlClientGrants({ ...metadata, read_requested: false }, ['mcp:write'])).toEqual([
+      '내 이메일 주소와 이름 보기'
     ]);
   });
 });
