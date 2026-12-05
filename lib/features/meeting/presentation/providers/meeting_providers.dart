@@ -8,7 +8,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:momeet/core/providers/auth_selectors.dart';
 import 'package:momeet/features/meeting/domain/meeting_board.dart';
 import 'package:momeet/features/meeting/domain/meeting_grid.dart';
-import 'package:momeet/features/meeting/domain/meeting_headcount.dart';
 import 'package:momeet/features/meeting/domain/meeting_names.dart';
 import 'package:momeet/features/meeting/domain/meeting_paint_history.dart';
 import 'package:momeet/features/meeting/domain/my_availability.dart';
@@ -19,6 +18,7 @@ import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 
 export 'package:momeet/features/meeting/presentation/providers/meeting_board_state.dart';
+export 'package:momeet/features/meeting/presentation/providers/meeting_headcount_provider.dart';
 
 part 'meeting_providers.g.dart';
 
@@ -38,16 +38,6 @@ final myMeetingsProvider = FutureProvider.autoDispose<List<MeetingRead>>((
       .readMeetingsV1MeetingsGet();
   return [...meetings]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 });
-
-/// 로그인하지 않은 방문자가 보는 모임: 결과(`GET /result`)의 칸마다 사람 수와 참여자 수. 공개 모임만 받는다
-final meetingHeadcountProvider = FutureProvider.autoDispose
-    .family<MeetingHeadcount, String>(
-      (ref, meetingId) async => MeetingHeadcount(
-        await ref
-            .watch(meetingsApiProvider)
-            .getMeetingResultV1MeetingsMeetingIdResultGet(meetingId: meetingId),
-      ),
-    );
 
 /// 미팅 만들기. 화면의 작업 상태는 [createMeetingMutation]이 담는다.
 ///
@@ -106,7 +96,8 @@ final createMeetingMutation = Mutation<MeetingRead>(label: 'createMeeting');
 /// 돌려받는다). 저장한 뒤에는 가능 시간을 다시 받아 다른 참여자의 변경도 반영한다.
 /// 저장하지 못한 것이 있는 동안에는 화면을 떠나도 값을 버리지 않고, 기다리던 저장은 그대로 보낸다.
 ///
-/// 격자는 불러올 때 내 답이 없으면 입력, 있으면 한눈에 보기로 시작하고 [edit]·[view]로 바꾼다.
+/// 격자는 처음 불러올 때 내 답이 없으면 입력, 있으면 한눈에 보기로 시작하고 [edit]·[view]로 바꾼다. 같은 사람이면
+/// 다시 불러와도 고른 쪽 그대로다([MeetingEditingChoice]).
 ///
 /// 내가 칠한 것은 한 번 칠한 단위로 되돌리고 다시 한다([undo]·[redo]). 다른 참여자와 저장한 뒤 다시 받은 값은
 /// 기록하지 않는다. 내 시간이 밖에서 바뀌면(다시 불러오기, [applyImported], [reload]) 지금 격자에 없는 칸이나
@@ -121,6 +112,7 @@ final createMeetingMutation = Mutation<MeetingRead>(label: 'createMeeting');
 class MeetingBoardNotifier extends _$MeetingBoardNotifier {
   late MeetingAutosave _autosave;
   KeepAliveLink? _hold;
+  final _choice = MeetingEditingChoice();
 
   /// 빼기를 기다리는(되돌릴 수 있는) 참여자 id
   final _pendingRemovals = <String>{};
@@ -176,7 +168,8 @@ class MeetingBoardNotifier extends _$MeetingBoardNotifier {
     final shown = joined == null || board.me != null
         ? board
         : board.withSelf(joined);
-    return MeetingBoardState(shown, editing: !shown.answered);
+    final editing = _choice.of((userId, guestId), answered: shown.answered);
+    return MeetingBoardState(shown, editing: editing);
   }
 
   /// 내 시간을 칠한다(입력)
@@ -186,6 +179,7 @@ class MeetingBoardNotifier extends _$MeetingBoardNotifier {
   void view() => _setEditing(false);
 
   void _setEditing(bool editing) {
+    _choice.editing = editing;
     final current = state.value;
     if (current != null) state = AsyncData(current.copyWith(editing: editing));
   }

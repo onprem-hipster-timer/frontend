@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:dio/dio.dart'
     show DioException, DioExceptionType, RequestOptions, Response;
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:momeet/core/auth/auth_user.dart';
 import 'package:momeet/features/meeting/domain/meeting_board.dart';
 import 'package:momeet/features/meeting/domain/meeting_brush.dart';
 import 'package:momeet/features/meeting/domain/meeting_grid.dart';
@@ -548,6 +550,112 @@ void main() {
         notifier.view();
         notifier.undo();
         expect(read(container).editing, isFalse);
+        container.dispose();
+      });
+    });
+  });
+
+  group('다시 불러와도 입력과 한눈에 보기는 그대로', () {
+    /// 내(user-1) 답이 있는 모임
+    void mine() => meetings.availability.add(
+      availabilityOf('me', userId: 'user-1', slots: [(seoul(6), seoul(7))]),
+    );
+
+    /// 모임 설정을 저장한 뒤처럼 미팅을 다시 받는다
+    void refetch(ProviderContainer container, FakeAsync async) {
+      final before = meetings.reads.length;
+      container.invalidate(meetingProvider('meeting-1'));
+      async.elapse(Duration.zero);
+      expect(meetings.reads.length, before + 1, reason: '미팅을 다시 받았다');
+      expect(container.read(provider).isLoading, isFalse);
+    }
+
+    test('답해 둔 채 칠하는 중에 미팅을 다시 받으면 칠하는 중 그대로다', () {
+      fakeAsync((async) {
+        mine();
+        final (container, _) = open(async);
+        container.read(provider.notifier).edit();
+
+        refetch(container, async);
+
+        expect(read(container).editing, isTrue);
+        container.dispose();
+      });
+    });
+
+    test('모두의 시간을 보는 중에 미팅을 다시 받으면 보는 중 그대로다', () {
+      fakeAsync((async) {
+        final (container, _) = open(async);
+        container.read(provider.notifier).view();
+
+        refetch(container, async);
+
+        expect(read(container).editing, isFalse);
+        container.dispose();
+      });
+    });
+
+    test('처음 한 칸을 칠해 저장한 뒤 미팅을 다시 받아도 칠하는 중 그대로다', () {
+      fakeAsync((async) {
+        final (container, _) = open(async);
+        final notifier = container.read(provider.notifier);
+        notifier.paint(answers(read(container), [0], available));
+        async.elapse(wait);
+        async.flushMicrotasks();
+        expect(meetings.puts, hasLength(1));
+
+        refetch(container, async);
+
+        expect(read(container).board.answered, isTrue);
+        expect(read(container).editing, isTrue);
+        container.dispose();
+      });
+    });
+
+    test('같은 사람이 이름만 바꾸면 칠하는 중 그대로다', () {
+      fakeAsync((async) {
+        mine();
+        final session = ValueNotifier<AuthUser?>(meetingUser());
+        final container = ProviderContainer(
+          overrides: meetingOverrides(meetings: meetings, session: session),
+        );
+        container.listen(provider, (_, _) {});
+        async.flushMicrotasks();
+        container.read(provider.notifier).edit();
+
+        session.value = meetingUser(name: '새 이름');
+        async.elapse(Duration.zero);
+        expect(container.read(provider).isLoading, isFalse);
+
+        expect(read(container).editing, isTrue);
+        container.dispose();
+      });
+    });
+
+    test('다른 사람으로 바뀌면 그 사람의 답으로 처음처럼 정한다', () {
+      fakeAsync((async) {
+        mine();
+        meetings.availability.add(
+          availabilityOf('b', userId: 'user-2', slots: [(seoul(8), seoul(9))]),
+        );
+        final session = ValueNotifier<AuthUser?>(meetingUser());
+        final container = ProviderContainer(
+          overrides: meetingOverrides(meetings: meetings, session: session),
+        );
+        container.listen(provider, (_, _) {});
+        async.flushMicrotasks();
+        container.read(provider.notifier).edit();
+
+        session.value = AuthUser(
+          id: 'user-2',
+          email: 'b@example.com',
+          emailVerified: true,
+          name: '서연',
+        );
+        async.elapse(Duration.zero);
+        expect(container.read(provider).isLoading, isFalse);
+
+        expect(read(container).editing, isFalse, reason: '서연은 답해 두었다');
         container.dispose();
       });
     });
