@@ -7,6 +7,7 @@ import 'package:momeet/features/meeting/domain/my_availability.dart';
 import 'package:momeet/features/meeting/presentation/utils/meeting_formatters.dart';
 import 'package:momeet/features/meeting/presentation/utils/meeting_run_highlight.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_geometry.dart';
+import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_outlines.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/ui/ui.dart';
 
@@ -15,6 +16,9 @@ typedef MeetingGridTransition = ({List<MeetingAnswer> from, double progress});
 
 /// 격자 칸을 그린다. 다른 참여자 농도를 깔고, 내 가능 칸은 진하게 덮고, 내 불가능 칸은 흐리게 덮어 빗금을
 /// 긋는다. 끄는 중이면 그 붓질의 결과([preview])를, 바뀌는 중이면 이전 답에서 지금 답으로 섞어 그린다.
+///
+/// 한눈에 보기([viewing])면 나를 넣은 농도를 깔고 내 가능 칸은 테두리로만 두른다(내 칸 밑의 농도가 보이게).
+/// 두 모양 사이는 [viewShare]의 몫만큼 섞는다.
 ///
 /// 칸마다 스크린 리더 항목(날짜·시각, 내 답, 되는·안 되는 사람 수)과 누르기 동작을 둔다. [onToggle]이
 /// 없으면(칠할 수 없는 격자) 누르기 동작을 두지 않는다.
@@ -28,6 +32,8 @@ class MeetingGridPainter extends CustomPainter {
     required this.scaler,
     required this.direction,
     required this.onToggle,
+    this.viewing = false,
+    this.viewShare,
     this.transition,
     this.highlighted,
     super.repaint,
@@ -44,6 +50,12 @@ class MeetingGridPainter extends CustomPainter {
   final TextDirection direction;
   final ValueChanged<MeetingCell>? onToggle;
 
+  /// 한눈에 보기인지(칠할 수 없고 나도 농도에 든다). 스크린 리더의 사람 수도 나를 넣는다
+  final bool viewing;
+
+  /// 그릴 때마다 읽는 한눈에 보기 모양의 몫(0이면 입력, 1이면 한눈에 보기). 없으면 [viewing] 그대로다
+  final double Function()? viewShare;
+
   /// 그릴 때마다 읽는 바뀌는 중의 값. 없으면 지금 답 그대로다
   final MeetingGridTransition? Function()? transition;
 
@@ -58,13 +70,41 @@ class MeetingGridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final transition = this.transition?.call();
-    if (geometry.shape.continuous) {
-      _paintColumns(canvas, transition);
-    } else {
-      _paintTiles(canvas, transition);
+    final share = viewShare?.call() ?? (viewing ? 1.0 : 0.0);
+    if (share < 1) _paintGrid(canvas, transition, viewing: false);
+    if (share > 0) {
+      final blend = share < 1;
+      if (blend) {
+        canvas.saveLayer(
+          Offset.zero & size,
+          Paint()..color = Color.fromRGBO(0, 0, 0, share),
+        );
+      }
+      _paintGrid(canvas, transition, viewing: true);
+      if (blend) canvas.restore();
     }
     final highlighted = this.highlighted?.call();
     if (highlighted != null) _paintHighlight(canvas, highlighted);
+  }
+
+  void _paintGrid(
+    Canvas canvas,
+    MeetingGridTransition? transition, {
+    required bool viewing,
+  }) {
+    if (geometry.shape.continuous) {
+      _paintColumns(canvas, transition, viewing: viewing);
+    } else {
+      _paintTiles(canvas, transition, viewing: viewing);
+    }
+    if (viewing) {
+      paintMeetingOutlines(
+        canvas,
+        geometry,
+        color: colors.mine,
+        mine: (cell) => _shown(cell) == MeetingAnswer.available,
+      );
+    }
   }
 
   /// [key]의 칸을 두른다: 그 밖의 칸은 옅게 덮고(시간별은 정시 묶음 모양 안에서), 이어진 칸 묶음(시간별은 열, 날짜별·요일별은 줄)마다 바깥은
@@ -124,18 +164,29 @@ class MeetingGridPainter extends CustomPainter {
     }
   }
 
-  /// [cell] 자리([shape])에 다른 참여자 농도와 내 답을 칠한다
+  /// [cell] 자리([shape])에 농도와 내 답을 칠한다. 한눈에 보기면 나도 농도에 들고 내 가능 칸은 덮지 않는다
   void _paintCell(
     Canvas canvas,
     RRect shape,
     MeetingCell cell,
-    MeetingGridTransition? transition,
-  ) {
+    MeetingGridTransition? transition, {
+    required bool viewing,
+  }) {
+    final now = _shown(cell);
+    final mine = viewing && now == MeetingAnswer.available ? 1 : 0;
     final shade = colors.shade(
-      availabilityShade(shading.othersCountAt(cell), shading.othersTotal),
+      availabilityShade(
+        shading.othersCountAt(cell) + mine,
+        shading.othersTotal + (viewing ? 1 : 0),
+      ),
     );
     if (shade != null) canvas.drawRRect(shape, Paint()..color = shade);
-    final now = _shown(cell);
+    if (viewing) {
+      if (now == MeetingAnswer.unavailable) {
+        colors.paintUnavailable(canvas, shape);
+      }
+      return;
+    }
     final before = transition?.from[cell.index] ?? now;
     final t = before == now ? 1.0 : transition!.progress;
     if (before != now) _paintAnswer(canvas, shape, before, 1 - t);
@@ -163,7 +214,11 @@ class MeetingGridPainter extends CustomPainter {
 
   /// 시간별: 날짜마다 정시 묶음([MeetingGridGeometry.hourBlocks])을 모서리가 조금 둥근 덩어리로 맞닿게 쌓는다.
   /// 칸은 그 덩어리 모양으로 잘라 칠하고, 덩어리 안의 칸 경계는 점선이다
-  void _paintColumns(Canvas canvas, MeetingGridTransition? transition) {
+  void _paintColumns(
+    Canvas canvas,
+    MeetingGridTransition? transition, {
+    required bool viewing,
+  }) {
     final line = Paint()
       ..color = colors.line
       ..strokeWidth = 1;
@@ -187,7 +242,7 @@ class MeetingGridPainter extends CustomPainter {
           if (cell == null) {
             canvas.drawRRect(rect, Paint()..color = colors.missing);
           } else {
-            _paintCell(canvas, rect, cell, transition);
+            _paintCell(canvas, rect, cell, transition, viewing: viewing);
           }
         }
         for (var row = block.$1 + 1; row <= block.$2; row++) {
@@ -209,7 +264,11 @@ class MeetingGridPainter extends CustomPainter {
   }
 
   /// 날짜별·요일별: 하루마다 둥근 타일과 날짜(요일) 글자
-  void _paintTiles(Canvas canvas, MeetingGridTransition? transition) {
+  void _paintTiles(
+    Canvas canvas,
+    MeetingGridTransition? transition, {
+    required bool viewing,
+  }) {
     final border = Paint()
       ..style = PaintingStyle.stroke
       ..color = colors.border;
@@ -220,18 +279,24 @@ class MeetingGridPainter extends CustomPainter {
         const Radius.circular(AppRadius.md),
       );
       canvas.drawRRect(rounded, Paint()..color = colors.base);
-      _paintCell(canvas, rounded, cell, transition);
+      _paintCell(canvas, rounded, cell, transition, viewing: viewing);
       canvas.drawRRect(rounded, border);
-      _paintLabel(canvas, rect, cell);
+      _paintLabel(canvas, rect, cell, viewing: viewing);
     }
   }
 
   /// 칸 가운데 글자. 요일별은 요일, 날짜별은 날(첫 칸과 매달 1일은 '3.1'). 내 불가능 칸은 흐린 글자에 줄을 긋는다
-  void _paintLabel(Canvas canvas, Rect rect, MeetingCell cell) {
+  void _paintLabel(
+    Canvas canvas,
+    Rect rect,
+    MeetingCell cell, {
+    required bool viewing,
+  }) {
     final answer = _shown(cell);
     final color = switch (answer) {
-      MeetingAnswer.available => colors.onMine,
+      MeetingAnswer.available when !viewing => colors.onMine,
       MeetingAnswer.unavailable => colors.muted,
+      MeetingAnswer.available ||
       MeetingAnswer.unanswered => switch (cell.day.weekday) {
         DateTime.sunday => colors.sunday,
         DateTime.saturday => colors.saturday,
@@ -273,12 +338,18 @@ class MeetingGridPainter extends CustomPainter {
     painter.dispose();
   }
 
-  /// 칸의 사람 수 안내: '다른 참여자 2명, 1명 불가'
+  /// 칸의 사람 수 안내: '다른 참여자 2명, 1명 불가'. 한눈에 보기면 나를 넣어 '참여자 3명, 1명 불가'
   String? _hint(MeetingCell cell) {
-    final others = shading.othersCountAt(cell);
-    final unavailable = shading.othersUnavailableCountAt(cell);
+    final answer = shading.answerAt(cell);
+    final available =
+        shading.othersCountAt(cell) +
+        (viewing && answer == MeetingAnswer.available ? 1 : 0);
+    final unavailable =
+        shading.othersUnavailableCountAt(cell) +
+        (viewing && answer == MeetingAnswer.unavailable ? 1 : 0);
     return [
-      if (others > 0) '${shading.hasSelf ? '다른 참여자' : '참여자'} $others명',
+      if (available > 0)
+        '${shading.hasSelf && !viewing ? '다른 참여자' : '참여자'} $available명',
       if (unavailable > 0) '$unavailable명 불가',
     ].join(', ');
   }
@@ -314,6 +385,7 @@ class MeetingGridPainter extends CustomPainter {
       oldDelegate.shading != shading ||
       oldDelegate.geometry != geometry ||
       oldDelegate.preview != preview ||
+      oldDelegate.viewing != viewing ||
       oldDelegate.colors != colors ||
       oldDelegate.scaler != scaler;
 
@@ -321,5 +393,6 @@ class MeetingGridPainter extends CustomPainter {
   bool shouldRebuildSemantics(MeetingGridPainter oldDelegate) =>
       oldDelegate.shading != shading ||
       oldDelegate.geometry != geometry ||
+      oldDelegate.viewing != viewing ||
       (oldDelegate.onToggle == null) != (onToggle == null);
 }

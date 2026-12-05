@@ -16,6 +16,9 @@ import 'package:momeet/shared/api/rest/export.dart';
 /// - 요일별: 월요일부터 일곱 칸
 ///
 /// [brush]로 칠한다. [onPaint]가 없으면 칠할 수 없고, 칸을 누르면 [onLocked]를 부른다([MeetingGridCells]).
+///
+/// [viewing]이면 한눈에 보기다: 나를 넣은 농도에 내 가능 칸은 테두리만 두르고, 칠할 수 없으며 눌러도 아무 일이
+/// 없다. 색 설명도 나를 넣는다.
 class MeetingAvailabilityGrid extends StatelessWidget {
   const MeetingAvailabilityGrid({
     super.key,
@@ -25,11 +28,15 @@ class MeetingAvailabilityGrid extends StatelessWidget {
     this.onResetDay,
     this.highlight,
     this.onLocked,
+    this.viewing = false,
   });
 
   final MeetingShading shading;
   final MeetingPaint? onPaint;
   final MeetingAnswer brush;
+
+  /// 한눈에 보기인지
+  final bool viewing;
 
   /// 시간별 날짜 머리로 답한 날을 지운다
   final ValueChanged<List<MeetingCell>>? onResetDay;
@@ -41,6 +48,9 @@ class MeetingAvailabilityGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final grid = shading.grid;
+    final onPaint = viewing ? null : this.onPaint;
+    final onLocked = viewing ? null : this.onLocked;
+    final onResetDay = viewing ? null : this.onResetDay;
     if (grid.cells.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 24),
@@ -58,6 +68,7 @@ class MeetingAvailabilityGrid extends StatelessWidget {
             onResetDay: onResetDay,
             highlight: highlight,
             onLocked: onLocked,
+            viewing: viewing,
           ),
           MeetingMode.weekly => MeetingGridCells(
             shading: shading,
@@ -66,6 +77,7 @@ class MeetingAvailabilityGrid extends StatelessWidget {
             onPaint: onPaint,
             highlight: highlight,
             onLocked: onLocked,
+            viewing: viewing,
           ),
           MeetingMode.daily || MeetingMode.$unknown => _DailyGrid(
             shading: shading,
@@ -73,12 +85,14 @@ class MeetingAvailabilityGrid extends StatelessWidget {
             onPaint: onPaint,
             highlight: highlight,
             onLocked: onLocked,
+            viewing: viewing,
           ),
         },
         const SizedBox(height: 8),
         MeetingGridLegend(
           othersTotal: shading.othersTotal,
           hasSelf: shading.hasSelf,
+          viewing: viewing,
         ),
       ],
     );
@@ -95,6 +109,7 @@ class _DailyGrid extends StatelessWidget {
     required this.onPaint,
     required this.highlight,
     required this.onLocked,
+    required this.viewing,
   });
 
   final MeetingShading shading;
@@ -103,6 +118,7 @@ class _DailyGrid extends StatelessWidget {
   final MeetingRunHighlight? highlight;
 
   final VoidCallback? onLocked;
+  final bool viewing;
 
   @override
   Widget build(BuildContext context) {
@@ -137,6 +153,7 @@ class _DailyGrid extends StatelessWidget {
           onPaint: onPaint,
           highlight: highlight,
           onLocked: onLocked,
+          viewing: viewing,
         ),
       ],
     );
