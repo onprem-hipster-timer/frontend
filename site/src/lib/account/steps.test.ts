@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { AUTH_PUBLIC_URL } from '$app/env/public';
-import type { AuthBody, AuthResponse, ClientIdMetadata, Flow } from './auth';
+import type { Approval, AuthBody, AuthResponse, ClientIdMetadata, Flow } from './auth';
 import {
   afterLogin,
   afterLoginStart,
   afterRecovery,
   afterRegistration,
   afterSettings,
+  approvalGrants,
   consentClientName,
   consentGrants,
   recoverSignedIn,
@@ -460,5 +461,54 @@ describe('urlClientGrants', () => {
 
   it('쓰기만 요청하면 바꾸는 권한을 넣지 않아 목록이 빈다', () => {
     expect(urlClientGrants({ ...metadata, read_requested: false }, ['mcp:write'])).toEqual([]);
+  });
+});
+
+describe('approvalGrants', () => {
+  const tool: Approval = {
+    client_id: 'https://tool.example.net/oauth/client.json',
+    client_name: '',
+    granted_scope: ['mcp:read', 'mcp:write', 'offline_access'],
+    handled_at: '2026-12-05T09:30:00Z',
+    client_id_metadata: {
+      trusted: false,
+      client_id_host: 'tool.example.net',
+      declared_name: '',
+      read_granted: true,
+      write_granted: true
+    }
+  };
+
+  it('주소로 된 클라이언트는 준 권한에 따라 보기, 만들기·바꾸기·지우기, 로그인 상태 유지를 차례로 넣고 이메일 주소와 이름 보기는 넣지 않는다', () => {
+    expect(approvalGrants(tool)).toEqual([
+      '내 일정과 할 일 보기',
+      '내 일정과 할 일 만들기, 바꾸기, 지우기',
+      '다시 로그인하지 않아도 로그인 상태 유지하기'
+    ]);
+  });
+
+  it('주소로 된 클라이언트에 읽기만 주었으면 보기만 넣는다', () => {
+    expect(
+      approvalGrants({
+        ...tool,
+        granted_scope: ['mcp:read'],
+        client_id_metadata: { ...tool.client_id_metadata!, write_granted: false }
+      })
+    ).toEqual(['내 일정과 할 일 보기']);
+  });
+
+  it('주소로 되지 않은 클라이언트는 클라이언트 승인 화면과 같은 설명을 쓴다', () => {
+    expect(
+      approvalGrants({
+        client_id: 'partner-app',
+        client_name: '캠퍼스 시간표',
+        granted_scope: ['openid', 'offline_access', 'calendar.read'],
+        handled_at: '2026-12-01T02:00:00Z'
+      })
+    ).toEqual([
+      '내 이메일 주소와 이름 보기',
+      '다시 로그인하지 않아도 로그인 상태 유지하기',
+      'calendar.read'
+    ]);
   });
 });

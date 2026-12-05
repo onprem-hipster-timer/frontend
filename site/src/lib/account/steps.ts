@@ -6,6 +6,7 @@ import {
   loadFlow,
   logout,
   submitFlow,
+  type Approval,
   type AuthBody,
   type AuthResponse,
   type ClientIdMetadata,
@@ -130,14 +131,16 @@ export async function submitVerification(
   return res.status === 404 ? getFlow(fetcher, 'verification', flow.id) : res;
 }
 
-// 클라이언트 승인 화면이 클라이언트를 부르는 이름. client_id가 https 주소인 클라이언트는 auth가 이름을 보여 주라고 한 때만
-// client_name을 쓰고, 아니면 client_id의 호스트로 부른다. 결과를 이 기기의 앱이 받으면 언제나 호스트로 부른다
-export function consentClientName(body: AuthBody): string {
+// 클라이언트 승인 화면과 연결된 앱 화면이 클라이언트를 부르는 이름. client_id가 https 주소인 클라이언트는 auth가 이름을 보여 주라고 한
+// 때만 client_name을 쓰고, 아니면 client_id의 호스트로 부른다. 결과를 이 기기의 앱이 받으면 언제나 호스트로 부른다
+export function consentClientName(body: AuthBody | Approval): string {
   const meta = body.client_id_metadata;
 
   if (!meta) return body.client_name || body.client_id || '';
 
-  return (meta.trusted && !meta.loopback_redirect && body.client_name) || meta.client_id_host;
+  const loopback = 'loopback_redirect' in meta && meta.loopback_redirect;
+
+  return (meta.trusted && !loopback && body.client_name) || meta.client_id_host;
 }
 
 // client_id가 https 주소인 클라이언트가 계속하면 할 수 있는 일. 이 클라이언트의 토큰에는 계정의 이메일 주소와 이름이 들어가지 않는다.
@@ -165,4 +168,47 @@ export function consentGrants(scopes: string[]): string[] {
       return text ? [text] : [];
     })
   ];
+}
+
+// 연결된 앱 화면에 보일, 승인한 클라이언트가 할 수 있는 일. client_id가 https 주소인 클라이언트는 준 권한으로 정하고,
+// 다른 클라이언트는 클라이언트 승인 화면과 같은 설명을 쓴다
+export function approvalGrants(approval: Approval): string[] {
+  const meta = approval.client_id_metadata;
+
+  if (!meta) return consentGrants(approval.granted_scope);
+
+  return [
+    ...(meta.read_granted ? ['내 일정과 할 일 보기'] : []),
+    ...(meta.write_granted ? ['내 일정과 할 일 만들기, 바꾸기, 지우기'] : []),
+    ...(approval.granted_scope.includes('offline_access')
+      ? ['다시 로그인하지 않아도 로그인 상태 유지하기']
+      : [])
+  ];
+}
+
+// 연결된 앱 화면의 앱 하나
+export type ConnectedApp = {
+  clientId: string;
+  // consentClientName으로 정한 이름
+  name: string;
+  // 이름을 확인하지 않은 주소로 된 클라이언트인지
+  unverified: boolean;
+  // 확인되지 않은 앱이 스스로 밝힌 이름. 없으면 빈 문자열
+  declaredName: string;
+  grants: string[];
+  // 연결한 날. 이 기기의 시간대로 센다
+  date: string;
+};
+
+export function connectedApp(approval: Approval): ConnectedApp {
+  const meta = approval.client_id_metadata;
+
+  return {
+    clientId: approval.client_id,
+    name: consentClientName(approval),
+    unverified: !!meta && !meta.trusted,
+    declaredName: (meta && !meta.trusted && meta.declared_name) || '',
+    grants: approvalGrants(approval),
+    date: new Date(approval.handled_at).toLocaleDateString('ko-KR')
+  };
 }
