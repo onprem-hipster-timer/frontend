@@ -6,6 +6,8 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 const _phases = {
   '바꾸기 전': null,
+  '모두의 시간 보기': MeetingFinishPhase.viewing,
+  '수정하기를 누른 뒤': MeetingFinishPhase.unchanged,
   '자동 저장 중': MeetingFinishPhase.autosaving,
   '자동 저장됨': MeetingFinishPhase.autosaved,
   '누른 뒤 저장하는 중': MeetingFinishPhase.saving,
@@ -22,7 +24,8 @@ Widget meetingFinishSlotView(BuildContext context) {
   final knobs = context.knobs;
   final phase = knobs.object.dropdown(
     label: '상태',
-    description: '내 시간을 바꾸기 전에는 비어 있고, 바꾸면 저절로 저장하는 상태와 저장하기를 보인다',
+    description:
+        "처음 칠하는 사람은 바꾸기 전에 비어 있고, 답해 둔 사람은 '수정하기'를 본다. 바꾸면 저절로 저장하는 상태와 저장하기를 보인다",
     options: _phases.keys.toList(),
     initialOption: '자동 저장됨',
   );
@@ -61,7 +64,8 @@ class _FinishSlotPreviewState extends State<_FinishSlotPreview> {
     final slot = MeetingFinishSlotView(
       phase: widget.phase,
       pinned: widget.pinned,
-      onPressed: () => _receive('저장하기'),
+      onPressed: () =>
+          _receive(widget.phase?.startsEditing ?? false ? '수정하기' : '저장하기'),
       onSaveKey: () => _receive('Ctrl+S'),
     );
     final readout = Padding(

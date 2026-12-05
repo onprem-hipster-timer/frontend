@@ -4,6 +4,8 @@ import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 const _phases = {
+  '모두의 시간 보기': MeetingFinishPhase.viewing,
+  '수정하기를 누른 뒤': MeetingFinishPhase.unchanged,
   '자동 저장됨': MeetingFinishPhase.autosaved,
   '자동 저장 중': MeetingFinishPhase.autosaving,
   '누른 뒤 저장하는 중': MeetingFinishPhase.saving,
@@ -20,7 +22,8 @@ Widget meetingFinishAction(BuildContext context) {
   final knobs = context.knobs;
   final phase = knobs.object.dropdown(
     label: '상태',
-    description: '내 시간을 칠하면 저절로 저장하고, 저장하기를 누르면 입력을 마친다',
+    description:
+        "답해 둔 참여자는 '수정하기'부터 본다. 내 시간을 칠하면 저절로 저장하고, 저장하기를 누르면 입력을 마치고 다시 '수정하기'가 된다",
     options: _phases.keys.toList(),
   );
   final pinned = knobs.boolean(
