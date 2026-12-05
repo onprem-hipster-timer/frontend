@@ -5,19 +5,31 @@ import { accountLinkMessage } from './outcome';
 
 const selfService = `${AUTH_PUBLIC_URL}/identity/self-service`;
 
-export type UiText = { id: number; text: string; type: string };
+export type UiText = {
+  id: number;
+  text: string;
+  type: string;
+  // 문구에 들어간 값. 인증 앱의 키(secret), 복구 코드 목록(secrets) 등
+  context?: { secret?: string; secrets?: UiText[] };
+};
 
+// 입력 칸(input)은 name과 value, 그림(img)은 id와 src, 글(text)은 id와 text를 갖는다
 export type UiNode = {
+  type?: string;
   group?: string;
-  attributes: { name?: string; value?: string };
+  attributes: { name?: string; value?: string; id?: string; src?: string; text?: UiText };
   messages: UiText[];
 };
 
 export type Flow = {
   id: string;
   // Hydra의 인가 요청. 로그인 플로우를 login_challenge로 만들었을 때만 있다
-  oauth2_login_request?: { request_url?: string };
+  oauth2_login_request?: { request_url?: string; client?: { owner?: string } };
   state?: string;
+  // 로그인 플로우가 요구하는 인증 수준. 2차 인증을 받는 플로우면 aal2
+  requested_aal?: string;
+  // 플로우를 마치면 돌아갈 주소. Kratos가 allowed_return_urls로 검사한 값이다
+  return_to?: string;
   ui: { action: string; messages?: UiText[]; nodes: UiNode[] };
   identity?: { traits?: { email?: string } };
   // 로그인 화면이 아닌 곳(Google 로그인 등)에서 Kratos가 보낸 플로우에도 인가 요청의 login_challenge가 남는다
@@ -26,7 +38,7 @@ export type Flow = {
   active?: string;
 };
 
-type ContinueWith = { action: string; flow?: { id: string } };
+type ContinueWith = { action: string; flow?: { id: string }; redirect_browser_to?: string };
 
 // auth가 돌려주는 JSON 중 화면이 읽는 필드. 응답마다 일부만 온다
 export type AuthBody = Partial<Flow> & {
@@ -51,21 +63,28 @@ export type AuthBody = Partial<Flow> & {
 export type AuthResponse = { status: number; body: AuthBody; retryAfter: string | null };
 
 export type SubmitValues = {
-  method: 'password' | 'code' | 'oidc';
+  method: 'password' | 'code' | 'oidc' | 'totp' | 'lookup_secret';
   provider?: string;
   identifier?: string;
   password?: string;
   traits?: { email: string };
   email?: string;
   code?: string;
+  totp_code?: string;
+  totp_unlink?: boolean;
+  lookup_secret?: string;
+  lookup_secret_regenerate?: boolean;
+  lookup_secret_confirm?: boolean;
+  lookup_secret_disable?: boolean;
   csrf_token?: string;
 };
 
 export type FlowName = 'login' | 'registration' | 'recovery' | 'verification' | 'settings';
 
-export type Screen = FlowName | 'consent' | 'error';
+export type Screen = FlowName | 'consent' | 'error' | 'two-factor';
 
-// 게스트 단계의 요청(backend의 이름 찾기·생성, 게스트 로그인 제출)에 Cloudflare Turnstile 토큰을 싣는 헤더. 토큰은 한 번만 쓸 수 있다
+// 게스트 단계의 요청(backend의 이름 찾기·생성, 게스트 로그인 제출)과 2차 인증 제출에 Cloudflare Turnstile 토큰을 싣는 헤더.
+// 토큰은 한 번만 쓸 수 있다
 export function turnstileHeader(token: string) {
   return { 'X-Turnstile-Token': token };
 }
@@ -113,14 +132,19 @@ export async function loadFlow(
     if (res.status === 200) return res;
   }
 
-  return call(fetcher, `${selfService}/${name}/browser${query(params)}`);
+  return call(fetcher, browserFlowUrl(name, params));
+}
+
+// 브라우저 플로우를 만드는 주소. 브라우저가 이 주소로 가면 Kratos가 플로우를 만들고 화면 주소에 flow를 붙여 보낸다
+export function browserFlowUrl(name: FlowName, params: Record<string, string | null> = {}): string {
+  return `${selfService}/${name}/browser${query(params)}`;
 }
 
 export function getFlow(fetcher: typeof fetch, name: FlowName, id: string): Promise<AuthResponse> {
   return call(fetcher, `${selfService}/${name}/flows?id=${encodeURIComponent(id)}`);
 }
 
-// 플로우의 ui.action에 값과 그 플로우의 csrf_token을 보낸다. 게스트 로그인 제출만 turnstileToken을 싣는다
+// 플로우의 ui.action에 값과 그 플로우의 csrf_token을 보낸다. 게스트 로그인 제출과 2차 인증 제출만 turnstileToken을 싣는다
 export function submitFlow(
   fetcher: typeof fetch,
   flow: Flow,
@@ -151,6 +175,16 @@ export function accountLinkEmail(flow: Flow): string | null {
 
 export function nodeValue(flow: Flow, name: string): string {
   return flow.ui.nodes.find((node) => node.attributes.name === name)?.attributes.value ?? '';
+}
+
+// 이름이 name인 입력 칸이나 버튼이 플로우에 있는지
+export function hasNode(flow: Flow, name: string): boolean {
+  return flow.ui.nodes.some((node) => node.attributes.name === name);
+}
+
+// id로 찾은 그림(img)이나 글(text) node의 속성
+export function nodeById(flow: Flow, id: string): UiNode['attributes'] | null {
+  return flow.ui.nodes.find((node) => node.attributes.id === id)?.attributes ?? null;
 }
 
 // 브라우저의 Kratos 세션을 끝낸다

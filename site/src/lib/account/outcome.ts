@@ -53,6 +53,9 @@ const messages = new Map<number, string>([
   [4000005, '사용할 수 없는 비밀번호입니다.\n다른 비밀번호를 입력해주세요'],
   [4000006, '이메일 또는 비밀번호가 올바르지 않습니다'],
   [4000007, '이미 가입된 이메일입니다'],
+  [4000008, '코드가 올바르지 않습니다'],
+  [4000012, '이미 사용한 복구 코드입니다'],
+  [4000016, '복구 코드가 올바르지 않습니다'],
   [4000027, '이미 가입된 이메일입니다.\n처음 가입한 방법으로 로그인해주세요'],
   [4000028, '이미 가입된 이메일입니다.\n처음 가입한 방법으로 로그인해주세요'],
   [4000031, '이메일과 비슷한 비밀번호는 쓸 수 없습니다'],
@@ -120,6 +123,9 @@ const errors = new Map<string, string>([
   ['session_already_available', '이미 로그인되어 있습니다'],
   ['session_inactive', '비밀번호를 바꾸려면 메일로 받은 코드로 본인을 확인해주세요'],
   ['session_refresh_required', '보안을 위해 다시 로그인한 뒤 시도해주세요'],
+  ['session_aal1_required', '요청 시간이 지났습니다.\n처음부터 다시 시도해주세요'],
+  ['verification_failed', '사람인지 확인하지 못했습니다. 다시 시도해주세요'],
+  ['verification_unavailable', '지금은 확인할 수 없습니다. 잠시 후 다시 시도해주세요'],
   ['security_csrf_violation', '화면을 새로 고친 뒤 다시 시도해주세요'],
   ['consent_forbidden', '다른 계정으로 로그인되어 있습니다.\n처음부터 다시 시도해주세요'],
   ['invalid_consent_challenge', '요청 시간이 지났습니다.\n처음부터 다시 시도해주세요']
@@ -128,6 +134,12 @@ const errors = new Map<string, string>([
 const unknownError = '오류가 발생했습니다. 잠시 후 다시 시도해주세요';
 
 export const unknownNotice: Notice = { text: unknownError, tone: 'error' };
+
+// Turnstile이 토큰을 주지 못해 2차 인증 제출을 보내지 못했다
+export const verificationUnavailableNotice: Notice = {
+  text: errors.get('verification_unavailable') ?? unknownError,
+  tone: 'error'
+};
 
 // 플로우 본문이 아닌 응답(요청 제한, 거부, 연결 실패)의 알림
 export function errorNotice(res: AuthResponse): Notice {
@@ -145,8 +157,7 @@ export function errorNotice(res: AuthResponse): Notice {
 
   if (res.status === 0) return { text: '네트워크 연결을 확인해주세요', tone: 'error' };
 
-  if (res.status >= 500) return { text: unknownError, tone: 'error' };
-
+  // 503 verification_unavailable처럼 문구를 정한 오류는 서버 오류여도 그 문구로 알린다
   return { text: errors.get(res.body.error?.id ?? '') ?? unknownError, tone: 'error' };
 }
 
