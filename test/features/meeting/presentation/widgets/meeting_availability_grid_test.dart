@@ -533,6 +533,43 @@ void main() {
       expect(gridPaint, isNot(fills(mine.withValues(alpha: 0.3))));
     });
 
+    testWidgets('입력에서 바꾸면 잠깐 두 모양을 섞어 그린 뒤 한눈에 보기 모양만 남는다', (tester) async {
+      final viewing = ValueNotifier(false);
+      addTearDown(viewing.dispose);
+      final board = MeetingBoard(
+        meeting: makeMeeting(),
+        availability: answered,
+        userId: 'user-1',
+        selfName: '지현',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ValueListenableBuilder(
+                valueListenable: viewing,
+                builder: (context, value, _) => MeetingAvailabilityGrid(
+                  shading: board,
+                  viewing: value,
+                  onPaint: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final blends = paints..something((method, _) => method == #saveLayer);
+
+      viewing.value = true;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(gridPaint, blends);
+
+      await tester.pumpAndSettle();
+      expect(gridPaint, isNot(blends));
+      expect(gridPaint, isNot(fills(primary(tester))));
+    });
+
     testWidgets('색 설명은 나를 넣은 참여자 수와 내 시간 테두리다', (tester) async {
       await pumpGrid(tester, availability: answered, viewing: true);
 
