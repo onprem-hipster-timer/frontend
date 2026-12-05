@@ -118,6 +118,30 @@ void main() {
   ProviderContainer container(WidgetTester tester) =>
       ProviderScope.containerOf(tester.element(find.byType(MeetingPage)));
 
+  testWidgets('시간을 답해 둔 게스트는 회원처럼 모두의 시간을 보며 시작하고 수정하기로 칠한다', (tester) async {
+    meetings.availability.add(
+      availabilityOf(
+        'g',
+        name: '민수',
+        guest: true,
+        slots: [(seoul(1, 9), seoul(1, 10))],
+      ),
+    );
+    await pumpGuest(tester);
+    final edit = find.widgetWithText(FilledButton, '수정하기');
+
+    expect(find.text('모두의 시간'), findsOneWidget);
+    expect(edit, findsOneWidget);
+
+    await tester.ensureVisible(edit);
+    await tester.pumpAndSettle();
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+
+    expect(find.text('내 시간 선택하기'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '저장하기'), findsOneWidget);
+  });
+
   testWidgets('처음 그릴 때 게스트 이름으로 한 번 참여하고 회원처럼 격자·참여자·추천 시간을 보인다', (
     tester,
   ) async {

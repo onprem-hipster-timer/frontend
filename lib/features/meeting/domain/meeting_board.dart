@@ -173,6 +173,10 @@ class MeetingBoard implements MeetingShading {
   @override
   MeetingAnswer answerAt(MeetingCell cell) => mine.answerAt(cell.span);
 
+  /// 격자에 내 답(가능·불가능)이 한 칸이라도 있는지
+  bool get answered =>
+      grid.cells.any((cell) => answerAt(cell) != MeetingAnswer.unanswered);
+
   /// [cell]에서 되는 사람. 내 칸이 가능이면 나도 든다
   Set<String> peopleAt(MeetingCell cell) => {
     ...othersAt(cell),

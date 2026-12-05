@@ -12,7 +12,8 @@ import 'package:momeet/features/meeting/presentation/widgets/meeting_slots_panel
 ///
 /// 넓으면 격자 오른쪽에 계정 → 링크 → 일정 참여자 → 추천 시간을 상자로 둔다(추천 시간은 남은 높이를 채우고 그
 /// 안에서 굴린다). 좁으면 계정은 격자 앞의 조용한 한 줄이고, 격자 → 추천 시간 → 일정 참여자 → 링크 순서로 뒤로
-/// 갈수록 덜 눈에 띈다. [notice]가 있으면 격자 바로 위에 둔다. [action]은 '저장하기' 자리다.
+/// 갈수록 덜 눈에 띈다. [notice]가 있으면 격자 바로 위에 둔다. [action]은 '저장하기' 자리다. [viewing]이면 격자는
+/// 한눈에 보기다.
 ///
 /// [onAddToCalendar]가 없으면(게스트) 카드에 '내 달력에 넣기'가 없다. 추천 시간 카드에 마우스를 올리거나
 /// 누르면 격자의 그 칸을 강조한다([highlight]).
@@ -30,6 +31,7 @@ class MeetingMemberBodyView extends StatelessWidget {
     required this.participants,
     required this.notice,
     required this.action,
+    this.viewing = false,
   });
 
   final MeetingBoard board;
@@ -58,6 +60,9 @@ class MeetingMemberBodyView extends StatelessWidget {
   /// '저장하기' 자리. 좁으면 화면 아래에 붙는다(`pinned`)
   final Widget Function(bool pinned) action;
 
+  /// 격자가 한눈에 보기인지
+  final bool viewing;
+
   @override
   Widget build(BuildContext context) {
     final availability = MeetingAvailabilitySection(
@@ -65,6 +70,7 @@ class MeetingMemberBodyView extends StatelessWidget {
       shading: board,
       onPaint: onPaint,
       highlight: highlight,
+      viewing: viewing,
     );
     // 넓으면 오른쪽 칸, 좁으면 격자 아래에 하나만 그린다
     Widget slots({bool fill = false}) => KeyedSubtree(

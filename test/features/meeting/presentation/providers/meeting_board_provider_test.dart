@@ -479,6 +479,80 @@ void main() {
     });
   });
 
+  group('입력과 한눈에 보기', () {
+    test('내 답이 없으면 입력으로 시작한다', () {
+      fakeAsync((async) {
+        final (container, _) = open(async);
+
+        expect(read(container).editing, isTrue);
+        container.dispose();
+      });
+    });
+
+    test('불가능만 답해 두었어도 한눈에 보기로 시작한다', () {
+      fakeAsync((async) {
+        meetings.availability.add(
+          availabilityOf(
+            'me',
+            userId: 'user-1',
+            unavailable: [(seoul(6), seoul(7))],
+          ),
+        );
+        final (container, _) = open(async);
+
+        expect(read(container).editing, isFalse);
+        container.dispose();
+      });
+    });
+
+    test('입력으로 바꿨다가 한눈에 보기로 돌아가도 칸과 저장 상태는 그대로다', () {
+      fakeAsync((async) {
+        meetings.availability.add(
+          availabilityOf('me', userId: 'user-1', slots: [(seoul(6), seoul(7))]),
+        );
+        final (container, _) = open(async);
+        final notifier = container.read(provider.notifier);
+        final before = read(container);
+
+        notifier.edit();
+        expect(read(container).editing, isTrue);
+        notifier.view();
+
+        final after = read(container);
+        expect(after.editing, isFalse);
+        expect(after.board, same(before.board));
+        expect(after.status, MeetingSaveStatus.idle);
+        expect(meetings.puts, isEmpty);
+        container.dispose();
+      });
+    });
+
+    test('한눈에 보기에서 되돌리면 되돌린 칸을 저장하며 입력으로 바꾸고, 되돌릴 것이 없으면 그대로 둔다', () {
+      fakeAsync((async) {
+        final (container, _) = open(async);
+        final notifier = container.read(provider.notifier);
+        notifier.undo();
+        expect(read(container).editing, isTrue, reason: '처음에는 입력이다');
+
+        notifier.paint(answers(read(container), [0], available));
+        async.elapse(wait);
+        notifier.view();
+        notifier.undo();
+
+        expect(read(container).editing, isTrue);
+        expect(
+          read(container).board.answerAt(cells(read(container), [0]).single),
+          unanswered,
+        );
+
+        notifier.view();
+        notifier.undo();
+        expect(read(container).editing, isFalse);
+        container.dispose();
+      });
+    });
+  });
+
   group('주인의 참여자 빼기', () {
     setUp(() {
       meetings.availability = [
