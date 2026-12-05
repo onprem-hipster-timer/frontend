@@ -13,7 +13,7 @@ import TwoFactorPage from '../../routes/account/two-factor/+page.svelte';
 import VerificationPage from '../../routes/account/verification/+page.svelte';
 import ClientApprovalScreen from '#lib/components/ClientApprovalScreen.svelte';
 import LoginScreen from '#lib/components/LoginScreen.svelte';
-import { accountLoginChallenge, type AuthBody, type Flow } from './auth';
+import { accountLoginChallenge, type AuthBody, type ClientIdMetadata, type Flow } from './auth';
 import type { GuestResponse } from './guest';
 import '../../routes/layout.css';
 
@@ -2913,6 +2913,300 @@ describe('클라이언트 승인 화면', () => {
   });
 });
 
+// client_id가 https 주소인 클라이언트의 인가 요청
+const urlClient = (metadata: Partial<ClientIdMetadata> = {}, clientName = ''): Reply => ({
+  status: 200,
+  body: {
+    client_id: 'https://tool.example.net/oauth/client.json',
+    client_name: clientName,
+    requested_scope: ['mcp:read', 'mcp:write', 'offline_access'],
+    client_id_metadata: {
+      trusted: false,
+      client_id_host: 'tool.example.net',
+      declared_name: '일정 정리 도우미',
+      redirect_host: 'tool.example.net',
+      loopback_redirect: false,
+      new_domain: 'no',
+      read_requested: true,
+      write_requested: true,
+      ...metadata
+    }
+  }
+});
+
+const writeSwitch = { name: '내 일정과 할 일 만들기, 바꾸기, 지우기' };
+
+async function openUrlClient(reply: Reply, decided: Reply[] = []) {
+  openAt('?consent_challenge=cc-1');
+
+  const sent = auth([
+    ['/consent/request', [reply]],
+    ['/consent', decided]
+  ]);
+
+  const screen = await render(ConsentPage);
+
+  await expect.element(screen.getByRole('button', { name: '취소' })).toBeEnabled();
+
+  return { sent, screen };
+}
+
+// 확인할 점 상자의 항목
+function cautionItems(screen: Awaited<ReturnType<typeof render>>) {
+  return [...screen.getByRole('note').element().querySelectorAll('li')].map((li) =>
+    li.textContent?.replace(/\s+/g, ' ').trim()
+  );
+}
+
+// 계속하면 할 수 있는 일의 목록. 확인할 점 상자의 항목은 넣지 않는다
+function grantList(screen: Awaited<ReturnType<typeof render>>) {
+  return [...screen.container.querySelectorAll('li')].flatMap((li) =>
+    li.closest('[role="note"]') ? [] : [li.textContent?.trim()]
+  );
+}
+
+describe('주소로 된 클라이언트의 승인 화면', () => {
+  it('이름을 보여 주는 클라이언트면 그 이름에 로그인한다고 보이고 확인할 점 상자를 두지 않는다', async () => {
+    const { screen } = await openUrlClient(urlClient({ trusted: true }, '일정 정리 도우미'));
+
+    await expect
+      .element(screen.getByRole('heading', { level: 1 }))
+      .toHaveTextContent('일정 정리 도우미에 로그인');
+    await expect
+      .element(screen.getByText('계속하면 일정 정리 도우미에서 다음을 할 수 있습니다.'))
+      .toBeVisible();
+    await expect.element(screen.getByRole('note')).not.toBeInTheDocument();
+    await expect.element(screen.getByText('이동할 주소')).toBeVisible();
+  });
+
+  it('확인되지 않은 클라이언트면 제목에 client_id의 호스트를 쓰고, 앱이 밝힌 이름은 확인되지 않은 앱이라는 안내 안에만 보인다', async () => {
+    const { screen } = await openUrlClient(urlClient());
+
+    const heading = screen.getByRole('heading', { level: 1 });
+
+    await expect.element(heading).toHaveTextContent('tool.example.net에 로그인');
+    await expect.element(heading).not.toHaveTextContent('일정 정리 도우미');
+    await expect
+      .element(screen.getByRole('note'))
+      .toHaveTextContent('확인되지 않은 앱입니다. 앱이 밝힌 이름은 ‘일정 정리 도우미’입니다.');
+  });
+
+  it('앱이 밝힌 이름이 없으면 확인되지 않은 앱이라는 안내만 보인다', async () => {
+    const { screen } = await openUrlClient(urlClient({ declared_name: '' }));
+
+    await expect.element(screen.getByRole('note')).toBeVisible();
+    expect(cautionItems(screen)).toEqual(['확인되지 않은 앱입니다.']);
+  });
+
+  it('결과를 이 기기의 앱이 받으면 이름을 보여 주라고 해도 호스트로 부르고, 확인할 점을 상자 하나에 모아 보인다', async () => {
+    const { screen } = await openUrlClient(
+      urlClient(
+        { trusted: true, loopback_redirect: true, redirect_host: 'localhost', new_domain: 'yes' },
+        '일정 정리 도우미'
+      )
+    );
+
+    await expect
+      .element(screen.getByRole('heading', { level: 1 }))
+      .toHaveTextContent('tool.example.net에 로그인');
+    expect(screen.getByRole('note').elements()).toHaveLength(1);
+
+    expect(cautionItems(screen)).toEqual([
+      '확인되지 않은 앱입니다. 앱이 밝힌 이름은 ‘일정 정리 도우미’입니다.',
+      '최근 등록된 도메인의 앱입니다.',
+      '이 기기에서 실행 중인 앱이 로그인 결과를 받습니다. 직접 실행한 앱이 아니면 취소하세요.'
+    ]);
+    await expect.element(screen.getByText('localhost')).toBeVisible();
+  });
+
+  it('최근 등록된 도메인이면 이름을 보여 주는 클라이언트에도 안내를 보인다', async () => {
+    const { screen } = await openUrlClient(
+      urlClient({ trusted: true, new_domain: 'yes' }, '일정 정리 도우미')
+    );
+
+    await expect.element(screen.getByRole('note')).toBeVisible();
+    expect(cautionItems(screen)).toEqual(['최근 등록된 도메인의 앱입니다.']);
+  });
+
+  it.each(['no', 'unknown'] as const)(
+    '최근 등록된 도메인 확인 결과가 %s이면 안내하지 않는다',
+    async (newDomain) => {
+      const { screen } = await openUrlClient(urlClient({ new_domain: newDomain }));
+
+      await expect.element(screen.getByRole('note')).toBeVisible();
+      await expect
+        .element(screen.getByText('최근 등록된 도메인의 앱입니다.'))
+        .not.toBeInTheDocument();
+    }
+  );
+
+  it('읽기만 요청하면 일정과 할 일 보기를 목록에 넣고 바꾸는 권한의 스위치는 두지 않는다', async () => {
+    const reply = urlClient({ write_requested: false });
+
+    // SAFETY: urlClient가 만든 응답 본문이다
+    (reply.body as AuthBody).requested_scope = ['mcp:read'];
+    const { screen } = await openUrlClient(reply);
+
+    expect(grantList(screen)).toEqual(['•내 이메일 주소와 이름 보기', '•내 일정과 할 일 보기']);
+    await expect.element(screen.getByRole('switch')).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+  });
+
+  it('읽기와 쓰기를 요청하면 일정과 할 일 보기는 목록에 넣고, 바꾸는 권한은 꺼진 스위치로 두며 바로 계속할 수 있다', async () => {
+    const { screen } = await openUrlClient(urlClient());
+
+    expect(grantList(screen)).toEqual([
+      '•내 이메일 주소와 이름 보기',
+      '•내 일정과 할 일 보기',
+      '•다시 로그인하지 않아도 로그인 상태 유지하기'
+    ]);
+    await expect.element(screen.getByRole('switch', writeSwitch)).not.toBeChecked();
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+  });
+
+  it('쓰기만 요청하면 스위치를 켜야 계속할 수 있다고 알리고, 켜면 계속하기를 누를 수 있다', async () => {
+    const { screen } = await openUrlClient(urlClient({ read_requested: false }));
+
+    expect(grantList(screen)).not.toContain('•내 일정과 할 일 보기');
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeDisabled();
+    await expect
+      .element(screen.getByRole('switch', writeSwitch))
+      .toHaveAccessibleDescription('켜면 계속할 수 있습니다');
+
+    await screen.getByRole('switch', writeSwitch).click();
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+    await expect.element(screen.getByText('켜면 계속할 수 있습니다')).not.toBeInTheDocument();
+
+    await screen.getByRole('switch', writeSwitch).click();
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeDisabled();
+  });
+
+  it('읽기도 쓰기도 요청하지 않았으면 계속하기를 누를 수 없고 취소만 할 수 있다', async () => {
+    const { screen } = await openUrlClient(
+      urlClient({ read_requested: false, write_requested: false })
+    );
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeDisabled();
+    await expect.element(screen.getByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('스위치를 끈 채 계속하기를 누르면 write를 false로 보낸다', async () => {
+    const { sent, screen } = await openUrlClient(urlClient(), [
+      { status: 200, body: { redirect_to: hydraContinue() } }
+    ]);
+
+    watchNavigation();
+
+    await screen.getByRole('button', { name: '계속하기' }).click();
+
+    await vi.waitFor(() =>
+      expect(JSON.parse(sent.find((s) => s.method === 'POST')?.body ?? '{}')).toEqual({
+        consent_challenge: 'cc-1',
+        accept: true,
+        write: false
+      })
+    );
+  });
+
+  it('스위치를 켜고 계속하기를 누르면 write를 true로 보낸다', async () => {
+    const { sent, screen } = await openUrlClient(urlClient(), [
+      { status: 200, body: { redirect_to: hydraContinue() } }
+    ]);
+
+    watchNavigation();
+
+    await screen.getByRole('switch', writeSwitch).click();
+    await screen.getByRole('button', { name: '계속하기' }).click();
+
+    await vi.waitFor(() =>
+      expect(JSON.parse(sent.find((s) => s.method === 'POST')?.body ?? '{}')).toEqual({
+        consent_challenge: 'cc-1',
+        accept: true,
+        write: true
+      })
+    );
+  });
+
+  it('스위치를 켜고 취소를 누르면 write 없이 거부만 보낸다', async () => {
+    const { sent, screen } = await openUrlClient(urlClient(), [
+      { status: 200, body: { redirect_to: hydraContinue() } }
+    ]);
+
+    watchNavigation();
+
+    await screen.getByRole('switch', writeSwitch).click();
+    await screen.getByRole('button', { name: '취소' }).click();
+
+    await vi.waitFor(() =>
+      expect(JSON.parse(sent.find((s) => s.method === 'POST')?.body ?? '{}')).toEqual({
+        consent_challenge: 'cc-1',
+        accept: false
+      })
+    );
+  });
+
+  it('결정을 보내지 못하면 알리고 켠 스위치를 그대로 둔 채 다시 누를 수 있게 한다', async () => {
+    const { screen } = await openUrlClient(urlClient(), [
+      { status: 403, body: { error: { id: 'consent_forbidden' } } }
+    ]);
+
+    await screen.getByRole('switch', writeSwitch).click();
+    await screen.getByRole('button', { name: '계속하기' }).click();
+
+    await expect.element(screen.getByRole('alert')).toBeVisible();
+    await expect.element(screen.getByRole('switch', writeSwitch)).toBeChecked();
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+  });
+});
+
+describe('주소로 되지 않은 클라이언트의 승인 화면', () => {
+  it('확인할 점, 스위치, 이동할 주소 없이 이름과 할 일만 보이고, 계속하기에는 write를 보내지 않는다', async () => {
+    openAt('?consent_challenge=cc-1');
+
+    const sent = auth([
+      [
+        '/consent/request',
+        [
+          {
+            status: 200,
+            body: {
+              client_id: 'c1',
+              client_name: '스터디 플래너',
+              requested_scope: ['openid', 'offline_access']
+            }
+          }
+        ]
+      ],
+      ['/consent', [{ status: 200, body: { redirect_to: hydraContinue() } }]]
+    ]);
+
+    watchNavigation();
+    const screen = await render(ConsentPage);
+
+    await expect
+      .element(screen.getByText('계속하면 스터디 플래너에서 다음을 할 수 있습니다.'))
+      .toBeVisible();
+    expect(grantList(screen)).toEqual([
+      '•내 이메일 주소와 이름 보기',
+      '•다시 로그인하지 않아도 로그인 상태 유지하기'
+    ]);
+    await expect.element(screen.getByRole('note')).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('switch')).not.toBeInTheDocument();
+    await expect.element(screen.getByText('이동할 주소')).not.toBeInTheDocument();
+
+    await screen.getByRole('button', { name: '계속하기' }).click();
+
+    await vi.waitFor(() =>
+      expect(JSON.parse(sent.find((s) => s.method === 'POST')?.body ?? '{}')).toEqual({
+        consent_challenge: 'cc-1',
+        accept: true
+      })
+    );
+  });
+});
+
 describe('오류 화면', () => {
   it('오류 ID와 Kratos의 설명을 보이고, 그 밖의 필드는 보이지 않는다', async () => {
     auth([
@@ -3063,6 +3357,65 @@ describe('작은 휴대폰 화면의 2차 인증 단계', () => {
         .element(screen.getByRole('alert'))
         .toHaveTextContent('복구 코드가 올바르지 않습니다');
       expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(height);
+    }
+  );
+});
+
+// 요소의 가운데와 네 변 안쪽을 눌렀을 때 그 요소(나 그 안의 요소)가 받는지. 화면 가운데로 스크롤한 뒤 확인한다.
+// 둥근 모서리 밖은 요소가 받지 않으므로 모서리는 보지 않는다
+function uncovered(element: Element): boolean {
+  element.scrollIntoView({ block: 'center' });
+  const box = element.getBoundingClientRect();
+  const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+
+  const points = [
+    [x, y],
+    [box.left + 6, y],
+    [box.right - 6, y],
+    [x, box.top + 2],
+    [x, box.bottom - 2]
+  ];
+
+  return points.every(([x, y]) => {
+    const hit = document.elementFromPoint(x, y);
+
+    return !!hit && (element === hit || element.contains(hit));
+  });
+}
+
+describe('휴대폰 화면의 주소로 된 클라이언트 승인', () => {
+  it.each([
+    [360, 640],
+    [390, 844]
+  ])(
+    '%i×%i 화면에서 확인할 점이 모두 있어도 가로로 넘치지 않고, 글자와 스위치, 버튼이 다른 요소에 가리지 않는다',
+    async (width, height) => {
+      await page.viewport(width, height);
+
+      const { screen } = await openUrlClient(
+        urlClient({
+          declared_name: 'Weekly Planner Assistant for Study Groups',
+          client_id_host: 'planner-assistant.tools.example.net',
+          loopback_redirect: true,
+          redirect_host: 'localhost',
+          new_domain: 'yes'
+        })
+      );
+
+      await document.fonts.ready;
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+
+      const targets = [
+        screen.getByRole('heading', { level: 1 }).element(),
+        ...screen.container.querySelectorAll('li, p, dt, dd, label'),
+        screen.getByRole('switch', writeSwitch).element(),
+        screen.getByRole('button', { name: '계속하기' }).element(),
+        screen.getByRole('button', { name: '취소' }).element()
+      ];
+
+      for (const target of targets) {
+        expect(uncovered(target), target.textContent ?? target.tagName).toBe(true);
+      }
     }
   );
 });
