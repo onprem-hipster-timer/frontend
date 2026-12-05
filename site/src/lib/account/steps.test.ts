@@ -451,17 +451,14 @@ describe('consentClientName', () => {
 });
 
 describe('urlClientGrants', () => {
-  it('읽기를 요청하면 일정과 할 일 보기를, offline_access를 요청하면 로그인 상태 유지를 더한다', () => {
+  it('이메일 주소와 이름 보기는 넣지 않고, 읽기를 요청하면 일정과 할 일 보기를, offline_access를 요청하면 로그인 상태 유지를 넣는다', () => {
     expect(urlClientGrants(metadata, ['mcp:read', 'mcp:write', 'offline_access'])).toEqual([
-      '내 이메일 주소와 이름 보기',
       '내 일정과 할 일 보기',
       '다시 로그인하지 않아도 로그인 상태 유지하기'
     ]);
   });
 
-  it('쓰기만 요청하면 이메일 주소와 이름만 넣고 바꾸는 권한은 넣지 않는다', () => {
-    expect(urlClientGrants({ ...metadata, read_requested: false }, ['mcp:write'])).toEqual([
-      '내 이메일 주소와 이름 보기'
-    ]);
+  it('쓰기만 요청하면 바꾸는 권한을 넣지 않아 목록이 빈다', () => {
+    expect(urlClientGrants({ ...metadata, read_requested: false }, ['mcp:write'])).toEqual([]);
   });
 });

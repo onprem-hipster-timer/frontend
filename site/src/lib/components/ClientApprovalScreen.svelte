@@ -92,36 +92,43 @@
         </AlertDescription>
       </Alert>
     {/if}
-    {#if metadata}
-      <p class="wrap-anywhere break-keep text-muted-foreground">{lead}</p>
-    {/if}
-    <div class="flex flex-col rounded-lg bg-muted px-4 py-3">
-      <ul class="flex flex-col gap-2">
-        {#each grants as grant (grant)}
-          <li class="flex gap-2 wrap-anywhere break-keep">
-            <span aria-hidden="true" class="text-primary">•</span>{grant}
-          </li>
-        {/each}
-      </ul>
-      {#if metadata?.write_requested}
-        <div class="mt-3 flex items-center gap-4 border-t border-border pt-3">
-          <div class="flex min-w-0 flex-1 flex-col wrap-anywhere break-keep">
-            <label for="consent-write">내 일정과 할 일 만들기, 바꾸기, 지우기</label>
-            {#if writeNeeded}
-              <span id="consent-write-hint" class="text-sm text-muted-foreground">
-                켜면 계속할 수 있습니다
-              </span>
-            {/if}
-          </div>
-          <Switch
-            id="consent-write"
-            bind:checked={write}
-            {disabled}
-            aria-describedby={writeNeeded ? 'consent-write-hint' : undefined}
-          />
-        </div>
+    <!-- 주소로 된 클라이언트는 줄 권한이 하나도 없으면 목록 상자를 두지 않는다 -->
+    {#if !metadata || grants.length || metadata.write_requested}
+      {#if metadata}
+        <p class="wrap-anywhere break-keep text-muted-foreground">{lead}</p>
       {/if}
-    </div>
+      <div class="flex flex-col rounded-lg bg-muted px-4 py-3">
+        {#if grants.length}
+          <ul class="flex flex-col gap-2">
+            {#each grants as grant (grant)}
+              <li class="flex gap-2 wrap-anywhere break-keep">
+                <span aria-hidden="true" class="text-primary">•</span>{grant}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if metadata?.write_requested}
+          <div
+            class={['flex items-center gap-4', grants.length && 'mt-3 border-t border-border pt-3']}
+          >
+            <div class="flex min-w-0 flex-1 flex-col wrap-anywhere break-keep">
+              <label for="consent-write">내 일정과 할 일 만들기, 바꾸기, 지우기</label>
+              {#if writeNeeded}
+                <span id="consent-write-hint" class="text-sm text-muted-foreground">
+                  켜면 계속할 수 있습니다
+                </span>
+              {/if}
+            </div>
+            <Switch
+              id="consent-write"
+              bind:checked={write}
+              {disabled}
+              aria-describedby={writeNeeded ? 'consent-write-hint' : undefined}
+            />
+          </div>
+        {/if}
+      </div>
+    {/if}
     {#if metadata}
       <dl class="flex flex-wrap items-baseline justify-between gap-x-4 px-1">
         <dt class="text-muted-foreground">이동할 주소</dt>

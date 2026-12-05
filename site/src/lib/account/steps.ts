@@ -140,10 +140,10 @@ export function consentClientName(body: AuthBody): string {
   return (meta.trusted && !meta.loopback_redirect && body.client_name) || meta.client_id_host;
 }
 
-// client_id가 https 주소인 클라이언트가 계속하면 할 수 있는 일. 일정과 할 일을 바꾸는 권한은 따로 켜야 하므로 넣지 않는다
+// client_id가 https 주소인 클라이언트가 계속하면 할 수 있는 일. 이 클라이언트의 토큰에는 계정의 이메일 주소와 이름이 들어가지 않는다.
+// 일정과 할 일을 바꾸는 권한은 따로 켜야 하므로 넣지 않는다
 export function urlClientGrants(meta: ClientIdMetadata, scopes: string[]): string[] {
   return [
-    '내 이메일 주소와 이름 보기',
     ...(meta.read_requested ? ['내 일정과 할 일 보기'] : []),
     ...(scopes.includes('offline_access') ? ['다시 로그인하지 않아도 로그인 상태 유지하기'] : [])
   ];

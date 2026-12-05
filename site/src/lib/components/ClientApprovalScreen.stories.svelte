@@ -16,11 +16,8 @@
     write_requested: true
   };
 
-  const toolGrants = [
-    '내 이메일 주소와 이름 보기',
-    '내 일정과 할 일 보기',
-    '다시 로그인하지 않아도 로그인 상태 유지하기'
-  ];
+  // 이 도구의 토큰에는 계정의 이메일 주소와 이름이 들어가지 않는다
+  const toolGrants = ['내 일정과 할 일 보기', '다시 로그인하지 않아도 로그인 상태 유지하기'];
 
   // 클라이언트 승인 화면(/account/consent). 다른 서비스가 모모밋 계정으로 로그인하려 할 때 계속할지 묻는다
   const { Story } = defineMeta({
@@ -124,7 +121,7 @@
   exportName="ReadOnlyTool"
   args={{
     client: tool.client_id_host,
-    grants: toolGrants.slice(0, 2),
+    grants: toolGrants.slice(0, 1),
     metadata: { ...tool, write_requested: false }
   }}
 />
@@ -141,7 +138,7 @@
   exportName="WriteOnlyTool"
   args={{
     client: tool.client_id_host,
-    grants: ['내 이메일 주소와 이름 보기'],
+    grants: ['다시 로그인하지 않아도 로그인 상태 유지하기'],
     metadata: { ...tool, read_requested: false }
   }}
 />

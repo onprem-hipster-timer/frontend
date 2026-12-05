@@ -3040,14 +3040,14 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
     }
   );
 
-  it('읽기만 요청하면 일정과 할 일 보기를 목록에 넣고 바꾸는 권한의 스위치는 두지 않는다', async () => {
+  it('읽기만 요청하면 이메일 주소와 이름 보기 없이 일정과 할 일 보기를 목록에 넣고 바꾸는 권한의 스위치는 두지 않는다', async () => {
     const reply = urlClient({ write_requested: false });
 
     // SAFETY: urlClient가 만든 응답 본문이다
     (reply.body as AuthBody).requested_scope = ['mcp:read'];
     const { screen } = await openUrlClient(reply);
 
-    expect(grantList(screen)).toEqual(['•내 이메일 주소와 이름 보기', '•내 일정과 할 일 보기']);
+    expect(grantList(screen)).toEqual(['•내 일정과 할 일 보기']);
     await expect.element(screen.getByRole('switch')).not.toBeInTheDocument();
     await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
   });
@@ -3056,7 +3056,6 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
     const { screen } = await openUrlClient(urlClient());
 
     expect(grantList(screen)).toEqual([
-      '•내 이메일 주소와 이름 보기',
       '•내 일정과 할 일 보기',
       '•다시 로그인하지 않아도 로그인 상태 유지하기'
     ]);
@@ -3064,10 +3063,10 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
     await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
   });
 
-  it('쓰기만 요청하면 스위치를 켜야 계속할 수 있다고 알리고, 켜면 계속하기를 누를 수 있다', async () => {
+  it('쓰기만 요청하면 로그인 상태 유지만 목록에 두고 스위치를 켜야 계속할 수 있다고 알리고, 켜면 계속하기를 누를 수 있다', async () => {
     const { screen } = await openUrlClient(urlClient({ read_requested: false }));
 
-    expect(grantList(screen)).not.toContain('•내 일정과 할 일 보기');
+    expect(grantList(screen)).toEqual(['•다시 로그인하지 않아도 로그인 상태 유지하기']);
     await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeDisabled();
     await expect
       .element(screen.getByRole('switch', writeSwitch))
@@ -3088,8 +3087,40 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
       urlClient({ read_requested: false, write_requested: false })
     );
 
+    expect(grantList(screen)).toEqual(['•다시 로그인하지 않아도 로그인 상태 유지하기']);
+
     await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeDisabled();
     await expect.element(screen.getByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('쓰기만 요청하고 로그인 상태 유지도 요청하지 않으면 목록 없이 스위치만 두고, 켜야 계속할 수 있다', async () => {
+    const reply = urlClient({ read_requested: false });
+
+    // SAFETY: urlClient가 만든 응답 본문이다
+    (reply.body as AuthBody).requested_scope = ['mcp:write'];
+    const { screen } = await openUrlClient(reply);
+
+    expect(grantList(screen)).toEqual([]);
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeDisabled();
+
+    await screen.getByRole('switch', writeSwitch).click();
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+  });
+
+  it('줄 권한이 하나도 없으면 할 수 있는 일 없이 계속하기를 누를 수 없게 둔다', async () => {
+    const reply = urlClient({ read_requested: false, write_requested: false });
+
+    // SAFETY: urlClient가 만든 응답 본문이다
+    (reply.body as AuthBody).requested_scope = [];
+    const { screen } = await openUrlClient(reply);
+
+    expect(grantList(screen)).toEqual([]);
+    await expect
+      .element(screen.getByText('계속하면 tool.example.net에서 다음을 할 수 있습니다.'))
+      .not.toBeInTheDocument();
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeDisabled();
+    await expect.element(screen.getByRole('button', { name: '취소' })).toBeEnabled();
   });
 
   it('스위치를 끈 채 계속하기를 누르면 write를 false로 보낸다', async () => {
