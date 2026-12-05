@@ -45,16 +45,17 @@
 
 auth(Kratos, Hydra)가 로그인 중에 브라우저를 보내는 화면이다. 요구 사항은 auth 저장소의 `docs/integrate/screens/`에 있다. 화면은 쿠키로 auth와만 주고받고 토큰을 다루지 않는다.
 
-| 주소                    | auth 설정                    | 화면            |
-| ----------------------- | ---------------------------- | --------------- |
-| `/account/login`        | `KRATOS_LOGIN_UI_URL`        | 로그인          |
-| `/account/registration` | `KRATOS_REGISTRATION_UI_URL` | 회원가입        |
-| `/account/verification` | `KRATOS_VERIFICATION_UI_URL` | 이메일 인증     |
-| `/account/recovery`     | `KRATOS_RECOVERY_UI_URL`     | 비밀번호 재설정 |
-| `/account/settings`     | `KRATOS_SETTINGS_UI_URL`     | 비밀번호 변경   |
-| `/account/consent`      | `CONSENT_UI_URL`             | 클라이언트 승인 |
-| `/account/error`        | `KRATOS_ERROR_UI_URL`        | 인증 오류       |
-| `/account/two-factor`   | 없음                         | 2차 인증        |
+| 주소                      | auth 설정                    | 화면            |
+| ------------------------- | ---------------------------- | --------------- |
+| `/account/login`          | `KRATOS_LOGIN_UI_URL`        | 로그인          |
+| `/account/registration`   | `KRATOS_REGISTRATION_UI_URL` | 회원가입        |
+| `/account/verification`   | `KRATOS_VERIFICATION_UI_URL` | 이메일 인증     |
+| `/account/recovery`       | `KRATOS_RECOVERY_UI_URL`     | 비밀번호 재설정 |
+| `/account/settings`       | `KRATOS_SETTINGS_UI_URL`     | 비밀번호 변경   |
+| `/account/consent`        | `CONSENT_UI_URL`             | 클라이언트 승인 |
+| `/account/error`          | `KRATOS_ERROR_UI_URL`        | 인증 오류       |
+| `/account/two-factor`     | 없음                         | 2차 인증        |
+| `/account/connected-apps` | 없음                         | 연결된 앱       |
 
 - 화면은 `src/lib/components/*Screen.svelte`, auth 요청과 응답 처리는 `src/lib/account/`에 있다.
 - `/account/login`을 `login_challenge`와 `flow` 없이 열면 앱의 `/#/login`으로 주소를 바꾼다. 로그인은 앱이 시작한다.
@@ -120,6 +121,16 @@ auth의 Kratos가 Google을 켜면 로그인 플로우에 Google 버튼(`oidc` �
 
 - `read_requested`가 `false`이면 스위치를 켜야 계속하기를 누를 수 있다. 줄 권한 없이 계속하면 auth가 거부한다.
 - 다른 클라이언트에는 확인할 점, 스위치, 이동할 주소가 없고 결정에 `write`를 싣지 않는다.
+
+### 연결된 앱
+
+`/account/connected-apps`는 `GET /consent/approvals`로 내 계정으로 로그인한 앱(승인한 클라이언트)을 읽어 최근에 연결한 앱부터 보인다. 앱마다 이름, 할 수 있는 일, 연결한 날(`handled_at`, 이 기기의 날짜)을 보이고, '연결 끊기'를 한 번 더 확인하면 `DELETE /consent/approvals`에 `{"client_id"}`를 보낸다.
+
+- 이름은 클라이언트 승인 화면과 같은 규칙을 따른다(`consentClientName`). `client_id_metadata`의 `trusted`가 `false`이면 `client_id_host`로 부르고, 앱이 밝힌 이름(`declared_name`)은 '확인되지 않은 앱입니다.' 안내 안에만 보인다.
+- 할 수 있는 일은 주소로 된 클라이언트면 `read_granted`, `write_granted`, `offline_access`로, 다른 클라이언트면 클라이언트 승인 화면과 같은 scope 설명으로 정한다.
+- 끊으면 목록에서 빼고 다시 읽는다. 이미 받은 액세스 토큰은 만료될 때까지 쓰일 수 있어 몇 분 동안은 동작할 수 있다고 알린다.
+- `403 consent_forbidden`이면 Kratos 세션을 읽어 2차 인증 화면과 같이(`reauthUrl`) Kratos의 로그인으로 가고, 돌아올 곳은 이 화면이다.
+- `return_to`가 이 사이트와 같은 출처의 주소면 '돌아가기'를 둔다. 앱의 설정이 마이페이지 주소를 붙여 연다.
 
 ### 설정
 

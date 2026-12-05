@@ -58,6 +58,7 @@ export type AuthBody = Partial<Flow> & {
   client_name?: string;
   requested_scope?: string[];
   client_id_metadata?: ClientIdMetadata;
+  approvals?: Approval[];
 };
 
 // client_id가 https 주소인 클라이언트의 인가 요청에만 오는 값. trusted가 false이면 client_name은 빈 문자열이다
@@ -73,6 +74,21 @@ export type ClientIdMetadata = {
   new_domain: 'yes' | 'no' | 'unknown';
   read_requested: boolean;
   write_requested: boolean;
+};
+
+// 사용자가 승인한 클라이언트 하나(GET /consent/approvals). 마지막으로 승인한 것이 앞에 온다
+export type Approval = {
+  client_id: string;
+  // client_id_metadata의 trusted가 false이면 빈 문자열이다
+  client_name: string;
+  granted_scope: string[];
+  // 마지막으로 승인한 시각(RFC 3339)
+  handled_at: string;
+  // client_id가 https 주소인 클라이언트에만 있다
+  client_id_metadata?: Pick<ClientIdMetadata, 'trusted' | 'client_id_host' | 'declared_name'> & {
+    read_granted: boolean;
+    write_granted: boolean;
+  };
 };
 
 // status 0은 연결하지 못한 것이다
@@ -109,14 +125,18 @@ export function turnstileHeader(token: string) {
 export async function call(
   fetcher: typeof fetch,
   url: string,
-  body?: SubmitValues | { consent_challenge: string; accept: boolean; write?: boolean },
-  turnstileToken?: string
+  body?:
+    | SubmitValues
+    | { consent_challenge: string; accept: boolean; write?: boolean }
+    | { client_id: string },
+  turnstileToken?: string,
+  method = body ? 'POST' : 'GET'
 ): Promise<AuthResponse> {
   let response: Response;
 
   try {
     response = await fetcher(url, {
-      method: body ? 'POST' : 'GET',
+      method,
       credentials: 'include',
       headers: {
         Accept: 'application/json',
@@ -222,9 +242,14 @@ export function appSignedIn(): boolean {
   }
 }
 
+// 브라우저의 Kratos 세션. 세션이 없거나 2차 인증을 마치지 않았으면 Kratos의 오류 응답이다
+export function readSession(fetcher: typeof fetch): Promise<AuthResponse> {
+  return call(fetcher, `${AUTH_PUBLIC_URL}/identity/sessions/whoami`);
+}
+
 // 브라우저 세션 계정의 이메일. 세션을 읽지 못하면 null
 export async function sessionEmail(fetcher: typeof fetch): Promise<string | null> {
-  const res = await call(fetcher, `${AUTH_PUBLIC_URL}/identity/sessions/whoami`);
+  const res = await readSession(fetcher);
 
   return (res.status === 200 && res.body.identity?.traits?.email) || null;
 }
@@ -251,6 +276,22 @@ export function decideConsent(
     accept,
     ...(write !== undefined && { write })
   });
+}
+
+// 세션의 사용자가 승인한 클라이언트 목록(body.approvals)
+export function readApprovals(fetcher: typeof fetch): Promise<AuthResponse> {
+  return call(fetcher, `${AUTH_PUBLIC_URL}/consent/approvals`);
+}
+
+// 세션의 사용자가 clientId에 준 승인을 철회한다. 성공하면 204다
+export function withdrawApproval(fetcher: typeof fetch, clientId: string): Promise<AuthResponse> {
+  return call(
+    fetcher,
+    `${AUTH_PUBLIC_URL}/consent/approvals`,
+    { client_id: clientId },
+    undefined,
+    'DELETE'
+  );
 }
 
 export function readFlowError(fetcher: typeof fetch, id: string): Promise<AuthResponse> {
@@ -280,6 +321,13 @@ export function safeTarget(url: string, base: string): string | null {
   }
 
   return target.protocol === 'https:' || target.protocol === 'http:' ? target.href : null;
+}
+
+// 같은 출처(이 사이트와 같은 곳에 있는 앱)의 주소만 돌아갈 곳으로 쓴다. 아니면 null
+export function sameOriginTarget(url: string, base: string): string | null {
+  const target = safeTarget(url, base);
+
+  return target && new URL(target).origin === new URL(base).origin ? target : null;
 }
 
 export function continueFlowId(
