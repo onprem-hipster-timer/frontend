@@ -84,7 +84,7 @@ export function reauthUrl(res: AuthResponse, here: string): string | null {
 
 // 2차 인증의 제출을 보낸다. Turnstile이 있으면 새 토큰을 싣고, 토큰을 받지 못하면 보내지 않고 null을 돌려준다
 export async function sendVerified(
-  turnstile: Turnstile | null,
+  turnstile: Pick<Turnstile, 'send'> | null,
   request: (token?: string) => Promise<AuthResponse>
 ): Promise<AuthResponse | null> {
   if (!turnstile) return request();

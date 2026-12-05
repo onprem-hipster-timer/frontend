@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AUTH_PUBLIC_URL } from '$app/env/public';
 import type { AuthResponse, Flow, UiNode } from './auth';
-import { TurnstileFailure, type Turnstile } from './turnstile.svelte';
+import { TurnstileFailure } from './turnstile.svelte';
 import {
   reauthUrl,
   recoveryCodes,
@@ -223,12 +223,12 @@ describe('sendVerified', () => {
 
   it('Turnstile이 있으면 새 토큰을 요청에 넘긴다', async () => {
     const turnstile = {
-      send: (request: (token: string) => Promise<AuthResponse>) => request('token-1')
+      send: <T>(request: (token: string) => Promise<T>) => request('token-1')
     };
 
     const tokens: Array<string | undefined> = [];
 
-    await sendVerified(turnstile as unknown as Turnstile, async (token) => {
+    await sendVerified(turnstile, async (token) => {
       tokens.push(token);
 
       return ok;
@@ -238,11 +238,11 @@ describe('sendVerified', () => {
   });
 
   it('토큰을 받지 못하면 보내지 않고 null이다', async () => {
-    const turnstile = { send: () => Promise.reject(new TurnstileFailure()) };
+    const turnstile = { send: <T>(): Promise<T> => Promise.reject(new TurnstileFailure()) };
 
     let sent = false;
 
-    const result = await sendVerified(turnstile as unknown as Turnstile, async () => {
+    const result = await sendVerified(turnstile, async () => {
       sent = true;
 
       return ok;
