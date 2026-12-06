@@ -1,10 +1,9 @@
 <script lang="ts">
-  import DOMPurify from 'dompurify';
-  import { marked } from 'marked';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { backAction } from '#lib/legal/back.js';
   import { gistPageUrl } from '#lib/legal/documents.js';
   import { readGistMarkdown, type GistMarkdown } from '#lib/legal/gist.js';
+  import { renderLegalMarkdown } from '#lib/legal/markdown.js';
   import '#lib/legal/legal.css';
   import type { PageProps } from './$types';
 
@@ -16,17 +15,30 @@
 
   const gistUrl = $derived(gistPageUrl(data.gist));
 
-  // 외부에서 읽은 내용이므로 정리한 HTML만 넣는다
-  const html = $derived(
-    doc === null ? '' : DOMPurify.sanitize(marked.parse(doc.markdown, { async: false }))
-  );
+  const html = $derived(doc === null ? '' : renderLegalMarkdown(doc.markdown));
 
   onMount(() => {
     readGistMarkdown(data.gist, fetch).then(
-      (result) => (doc = result),
+      async (result) => {
+        doc = result;
+
+        // 본문이 열린 뒤에 생기는 제목이므로 브라우저 대신 주소의 #이 가리키는 곳으로 옮긴다
+        await tick();
+        scrollToHash();
+      },
       () => (failed = true)
     );
   });
+
+  function scrollToHash() {
+    const id = location.hash.slice(1);
+
+    if (id)
+      document
+        .getElementById('legal-content')
+        ?.querySelector(`[id="${CSS.escape(id)}"]`)
+        ?.scrollIntoView();
+  }
 
   function back(event: MouseEvent) {
     const action = backAction(
