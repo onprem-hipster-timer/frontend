@@ -449,6 +449,15 @@ describe('loadOAuthLoginFlow', () => {
     expect(result.body.id).toBe('l1');
     expect(sent).toEqual([`${self}/login/browser`, `${self}/logout/browser`]);
   });
+
+  it('2차 인증을 받는 플로우는 남은 세션의 플로우여도 세션을 끝내지 않고 그대로 돌려준다', async () => {
+    const { fetcher, sent } = server([200, { ...login('l1', true), requested_aal: 'aal2' }]);
+
+    const result = await loadOAuthLoginFlow(fetcher, 'l1', 'ch-1');
+
+    expect(result.body.id).toBe('l1');
+    expect(sent).toEqual([`${self}/login/flows`]);
+  });
 });
 
 describe('consentGrants', () => {
