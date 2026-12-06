@@ -1842,6 +1842,86 @@ describe('2차 인증을 요구하는 클라이언트의 로그인', () => {
   });
 });
 
+describe('승인 화면에서 온 2차 인증 로그인', () => {
+  beforeEach(() => {
+    fakeTurnstile();
+    openAt('?flow=l2');
+  });
+
+  it('코드를 받으면 Kratos가 준 승인 화면 주소로 돌아간다', async () => {
+    const back = approvalAfterSecondFactor();
+
+    auth([
+      [
+        '/login/flows',
+        [{ status: 200, body: secondFactorFlow('l2', ['totp'], { return_to: back }) }]
+      ],
+      [
+        '/submit',
+        [
+          {
+            status: 200,
+            body: {
+              session: { id: 's' },
+              continue_with: [{ action: 'redirect_browser_to', redirect_browser_to: back }]
+            }
+          }
+        ]
+      ]
+    ]);
+
+    const visits = watchNavigation();
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('인증 앱 코드').fill('123456');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await vi.waitFor(() => expect(visits).toEqual([{ url: back, type: 'replace' }]));
+  });
+
+  it('2차 인증을 등록하지 않은 계정이면 승인 화면 주소를 돌아갈 곳으로 붙여 2차 인증 화면으로 간다', async () => {
+    const back = approvalAfterSecondFactor();
+
+    auth([
+      ['/login/flows', [{ status: 200, body: secondFactorFlow('l2', [], { return_to: back }) }]]
+    ]);
+
+    const visits = watchNavigation();
+
+    await render(LoginPage);
+
+    await vi.waitFor(() => expect(visits).toHaveLength(1));
+
+    const url = new URL(visits[0].url);
+
+    expect(visits[0].type).toBe('replace');
+    expect(url.origin).toBe(location.origin);
+    expect(url.pathname).toBe('/account/two-factor');
+    expect([...url.searchParams]).toEqual([['return_to', back]]);
+  });
+
+  it.each([
+    ['다른 출처의 승인 화면', 'https://elsewhere.example/account/consent?consent_challenge=cc-1'],
+    ['이 사이트의 다른 화면', '/account/settings']
+  ])('돌아갈 곳이 %s이면 붙이지 않고 2차 인증 화면으로 간다', async (_, returnTo) => {
+    const back = new URL(returnTo, location.href).href;
+
+    auth([
+      ['/login/flows', [{ status: 200, body: secondFactorFlow('l2', [], { return_to: back }) }]]
+    ]);
+
+    const visits = watchNavigation();
+
+    await render(LoginPage);
+
+    await vi.waitFor(() =>
+      expect(visits).toEqual([
+        { url: new URL('/account/two-factor', location.href).href, type: 'replace' }
+      ])
+    );
+  });
+});
+
 // 2차 인증 화면이 읽는 설정 플로우. Kratos v26.2.0의 칸 모양이다.
 // enrol은 등록하지 않은 계정, enrolled는 인증 앱만 등록한 계정, manage는 인증 앱과 복구 코드를 등록한 계정, codes는 복구 코드를 새로 만들어 확인을 기다리는 플로우다
 function settingsFlow(
@@ -2039,6 +2119,66 @@ describe('2차 인증 화면', () => {
         `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&aal=aal2&login_challenge=ch-1`
       ])
     );
+  });
+
+  it('승인 화면 주소를 돌아갈 곳으로 붙여 열면 등록과 복구 코드 확인을 마친 뒤 그 주소로 가고, 이 화면은 방문 기록에 남기지 않는다', async () => {
+    const back = approvalAfterSecondFactor();
+
+    const sent = auth([
+      [
+        '/settings/browser',
+        [{ status: 200, body: settingsFlow('s1', 'enrol', { return_to: back }) }]
+      ],
+      [
+        '/submit',
+        [
+          saved('s1', 'enrolled', { return_to: back }),
+          { status: 200, body: settingsFlow('s1', 'codes') },
+          saved('s1', 'manage')
+        ]
+      ]
+    ]);
+
+    openAt(`?return_to=${encodeURIComponent(back)}`);
+    const visits = watchNavigation();
+    const screen = await render(TwoFactorPage);
+
+    await screen.getByLabelText('인증 앱 코드').fill('123456');
+    await screen.getByRole('button', { name: '인증 앱 등록' }).click();
+    await screen.getByRole('button', { name: '계속하기' }).click();
+
+    await vi.waitFor(() => expect(visits).toEqual([{ url: back, type: 'replace' }]));
+    expect(sent[0].url).toBe(`${settingsBrowser}?return_to=${encodeURIComponent(back)}`);
+  });
+
+  it('돌아갈 곳이 다른 출처의 승인 화면이면 등록을 마쳐도 그곳으로 가지 않는다', async () => {
+    const back = 'https://elsewhere.example/account/consent?consent_challenge=cc-1';
+
+    auth([
+      [
+        '/settings/browser',
+        [{ status: 200, body: settingsFlow('s1', 'enrol', { return_to: back }) }]
+      ],
+      [
+        '/submit',
+        [
+          saved('s1', 'enrolled', { return_to: back }),
+          { status: 200, body: settingsFlow('s1', 'codes') },
+          saved('s1', 'manage')
+        ]
+      ]
+    ]);
+
+    openAt(`?return_to=${encodeURIComponent(back)}`);
+    const visits = watchNavigation();
+    const screen = await render(TwoFactorPage);
+
+    await screen.getByLabelText('인증 앱 코드').fill('123456');
+    await screen.getByRole('button', { name: '인증 앱 등록' }).click();
+    await screen.getByRole('button', { name: '계속하기' }).click();
+
+    await expect.element(screen.getByText('2차 인증을 켰습니다')).toBeVisible();
+    expect(visits).toEqual([]);
   });
 
   it('돌아갈 주소를 붙여 열면 그 주소로 설정 플로우를 만들고, 등록을 마치면 켰다고 알리며 Kratos가 허용한 주소로 돌아가는 링크를 둔다', async () => {
@@ -3201,6 +3341,113 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
     await expect.element(screen.getByRole('alert')).toBeVisible();
     await expect.element(screen.getByRole('switch', writeSwitch)).toBeChecked();
     await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+  });
+});
+
+// auth가 10분 안에 마친 2차 인증이 없는 세션에 주는 응답. 인가 요청은 그대로 남는다
+const secondFactorRequired: Reply = {
+  status: 403,
+  body: { error: { id: 'second_factor_required', code: 403 } }
+};
+
+// 2차 인증을 받은 뒤 돌아올 승인 화면의 주소
+const approvalAfterSecondFactor = () =>
+  new URL('/account/consent?consent_challenge=cc-1&second_factor=1', location.href).href;
+
+// 브라우저를 보낸 곳이 같은 인가 요청으로 돌아오는 2차 인증 로그인인지
+function expectSecondFactorLogin(visit: Visit) {
+  const url = new URL(visit.url);
+
+  expect(visit.type).toBe('replace');
+  expect(`${url.origin}${url.pathname}`).toBe(
+    `${AUTH_PUBLIC_URL}/identity/self-service/login/browser`
+  );
+  expect(url.searchParams.get('refresh')).toBe('true');
+  expect(url.searchParams.get('aal')).toBe('aal2');
+  expect(url.searchParams.get('return_to')).toBe(approvalAfterSecondFactor());
+}
+
+describe('승인 화면의 2차 인증 요구', () => {
+  it('요청을 읽을 때 2차 인증을 요구받으면 같은 승인 화면으로 돌아오는 2차 인증 로그인으로 가고, 이 화면은 방문 기록에 남기지 않는다', async () => {
+    openAt('?consent_challenge=cc-1');
+    auth([['/consent/request', [secondFactorRequired]]]);
+
+    const visits = watchNavigation();
+
+    await render(ConsentPage);
+
+    await vi.waitFor(() => expect(visits).toHaveLength(1));
+    expectSecondFactorLogin(visits[0]);
+  });
+
+  it('계속하기를 누른 뒤 2차 인증을 요구받으면 같은 2차 인증 로그인으로 간다', async () => {
+    const { screen } = await openUrlClient(urlClient(), [secondFactorRequired]);
+
+    const visits = watchNavigation();
+
+    await screen.getByRole('button', { name: '계속하기' }).click();
+
+    await vi.waitFor(() => expect(visits).toHaveLength(1));
+    expectSecondFactorLogin(visits[0]);
+  });
+
+  it('2차 인증을 거쳐 돌아왔는데 다시 요구받으면 가지 않고 알리며, 다시 시도를 누르면 2차 인증 로그인으로 간다', async () => {
+    openAt('?consent_challenge=cc-1&second_factor=1');
+    auth([['/consent/request', [secondFactorRequired]]]);
+
+    const visits = watchNavigation();
+    const screen = await render(ConsentPage);
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('2차 인증을 확인하지 못했어요. 다시 시도해 주세요.');
+    expect(visits).toEqual([]);
+
+    await screen.getByRole('button', { name: '다시 시도' }).click();
+
+    await vi.waitFor(() => expect(visits).toHaveLength(1));
+    expectSecondFactorLogin(visits[0]);
+  });
+
+  it('2차 인증을 거쳐 돌아온 표시가 있어도 요청을 읽고 계속하기를 보내며, 그때 요구받으면 2차 인증 로그인으로 간다', async () => {
+    openAt('?consent_challenge=cc-1&second_factor=1');
+
+    const sent = auth([
+      ['/consent/request', [urlClient()]],
+      ['/consent', [secondFactorRequired]]
+    ]);
+
+    const screen = await render(ConsentPage);
+    const visits = watchNavigation();
+
+    await screen.getByRole('button', { name: '계속하기' }).click();
+
+    await vi.waitFor(() => expect(visits).toHaveLength(1));
+    expectSecondFactorLogin(visits[0]);
+    expect(JSON.parse(sent.find((s) => s.method === 'POST')?.body ?? '{}')).toEqual({
+      consent_challenge: 'cc-1',
+      accept: true,
+      write: false
+    });
+  });
+
+  it('취소는 2차 인증과 상관없이 거부를 보내고 Hydra가 준 주소로 간다', async () => {
+    // Hydra가 준 주소는 화면을 연 주소를 기준으로 만든다
+    openAt('?consent_challenge=cc-1');
+
+    const { sent, screen } = await openUrlClient(urlClient(), [
+      { status: 200, body: { redirect_to: hydraContinue() } }
+    ]);
+
+    const visits = watchNavigation();
+
+    await screen.getByRole('button', { name: '취소' }).click();
+
+    await vi.waitFor(() => expect(visits).toEqual([{ url: hydraContinue(), type: 'replace' }]));
+    expect(JSON.parse(sent.find((s) => s.method === 'POST')?.body ?? '{}')).toEqual({
+      consent_challenge: 'cc-1',
+      accept: false
+    });
   });
 });
 
