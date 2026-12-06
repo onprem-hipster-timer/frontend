@@ -181,17 +181,15 @@ export function consentGrants(scopes: string[]): Grant[] {
 
 // 연결된 앱 화면에 보일, 승인한 클라이언트가 할 수 있는 일. client_id가 https 주소인 클라이언트는 준 권한으로 정하고,
 // 다른 클라이언트는 클라이언트 승인 화면과 같은 설명을 쓴다
-export function approvalGrants(approval: Approval): string[] {
+export function approvalGrants(approval: Approval): Grant[] {
   const meta = approval.client_id_metadata;
 
   if (!meta) return consentGrants(approval.granted_scope);
 
   return [
-    ...(meta.read_granted ? ['내 일정과 할 일 보기'] : []),
-    ...(meta.write_granted ? ['내 일정과 할 일 만들기, 바꾸기, 지우기'] : []),
-    ...(approval.granted_scope.includes('offline_access')
-      ? ['다시 로그인하지 않아도 로그인 상태 유지하기']
-      : [])
+    ...(meta.read_granted ? [grant('read')] : []),
+    ...(meta.write_granted ? [grant('write')] : []),
+    ...(approval.granted_scope.includes('offline_access') ? [grant('stay')] : [])
   ];
 }
 
@@ -204,7 +202,7 @@ export type ConnectedApp = {
   unverified: boolean;
   // 확인되지 않은 앱이 스스로 밝힌 이름. 없으면 빈 문자열
   declaredName: string;
-  grants: string[];
+  grants: Grant[];
   // 연결한 날. 이 기기의 시간대로 센다
   date: string;
 };

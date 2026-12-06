@@ -90,7 +90,7 @@
 
       apps = apps?.filter((item) => item.clientId !== clientId) ?? null;
       notice = {
-        text: `${app?.name ?? clientId} 연결을 끊었습니다.\n이 앱은 다시 허락하기 전에는 로그인할 수 없습니다. 몇 분 동안은 끊기 전처럼 동작할 수 있습니다.`,
+        text: `${app?.name ?? clientId} 연결을 끊었어요.\n몇 분 동안은 끊기 전처럼 동작할 수 있어요.`,
         tone: 'info'
       };
 

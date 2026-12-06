@@ -1,6 +1,7 @@
 <script lang="ts">
   import IconAlertTriangle from '@tabler/icons-svelte/icons/alert-triangle';
   import AccountFrame from '#lib/components/AccountFrame.svelte';
+  import GrantList from '#lib/components/GrantList.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import type { Notice } from '#lib/account/outcome.js';
   import type { ConnectedApp } from '#lib/account/steps.js';
@@ -33,8 +34,8 @@
     apps === null
       ? undefined
       : apps.length
-        ? '모모밋 계정으로 로그인한 앱입니다.'
-        : '연결된 앱이 없습니다.\n다른 앱에서 모모밋 계정으로 로그인하면 여기에 나옵니다.'
+        ? '내 모모밋 계정에 연결한 앱이에요.'
+        : '연결한 앱이 없어요.\n다른 앱에서 모모밋 계정으로 로그인하면 여기에 보여요.'
   );
 </script>
 
@@ -51,25 +52,23 @@
             <p class="flex gap-2 text-sm wrap-anywhere break-keep">
               <IconAlertTriangle class="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
               <span>
-                <strong class="font-bold">확인되지 않은 앱입니다.</strong>
-                {app.declaredName ? `앱이 밝힌 이름은 ‘${app.declaredName}’입니다.` : ''}
+                <strong class="font-bold">누가 만든 앱인지 알 수 없어요.</strong>
+                {app.declaredName
+                  ? `앱이 적은 이름 ‘${app.declaredName}’도 지어낸 것일 수 있어요.`
+                  : ''}
               </span>
             </p>
           {/if}
           {#if app.grants.length}
-            <ul class="flex flex-col gap-1 text-sm" aria-label="할 수 있는 일">
-              {#each app.grants as grant (grant)}
-                <li class="flex gap-2 wrap-anywhere break-keep">
-                  <span aria-hidden="true" class="text-primary">•</span>{grant}
-                </li>
-              {/each}
-            </ul>
+            <div class="text-sm">
+              <GrantList grants={app.grants} label="할 수 있는 일" />
+            </div>
           {/if}
           <p class="text-sm text-muted-foreground">연결한 날 {app.date}</p>
           {#if confirming === app.clientId}
             <div class="flex flex-col gap-2" role="group" aria-label="{app.name} 연결 끊기">
               <p class="text-sm break-keep text-destructive">
-                끊으면 이 앱은 다시 허락하기 전에는 로그인할 수 없습니다.
+                끊으면 이 앱은 다시 로그인하기 전까지 내 계정을 쓸 수 없어요.
               </p>
               <div class="grid grid-cols-2 gap-2">
                 <Button variant="ghost" class="h-10" {disabled} onclick={() => (confirming = null)}>

@@ -3331,14 +3331,16 @@ describe('연결된 앱 화면', () => {
     await expect
       .element(appItem('스터디 플래너 AI'))
       .toMatchTextContent(/연결한 날 2026\. 12\. 5\./);
-    await expect.element(screen.getByText('모모밋 계정으로 로그인한 앱입니다.')).toBeVisible();
+    await expect.element(screen.getByText('내 모모밋 계정에 연결한 앱이에요.')).toBeVisible();
     expect(sent.map((s) => [s.method, s.url])).toEqual([['GET', approvalsUrl]]);
   });
 
   it('이름을 확인한 앱은 이름으로 부르고 확인되지 않은 앱이라는 안내를 두지 않는다', async () => {
     const { screen } = await openConnectedApps([toolApp]);
 
-    await expect.element(screen.getByText('확인되지 않은 앱입니다.')).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByText('누가 만든 앱인지 알 수 없어요.'))
+      .not.toBeInTheDocument();
   });
 
   it('확인되지 않은 앱은 client_id의 호스트로 부르고, 앱이 밝힌 이름은 확인되지 않은 앱이라는 안내 안에만 보인다', async () => {
@@ -3348,7 +3350,9 @@ describe('연결된 앱 화면', () => {
 
     await expect
       .element(item)
-      .toMatchTextContent(/확인되지 않은 앱입니다\. 앱이 밝힌 이름은 ‘일정 정리 도우미’입니다\./);
+      .toMatchTextContent(
+        '누가 만든 앱인지 알 수 없어요. 앱이 적은 이름 ‘일정 정리 도우미’도 지어낸 것일 수 있어요.'
+      );
     await expect
       .element(screen.getByRole('heading', { level: 2 }))
       .not.toHaveTextContent('일정 정리 도우미');
@@ -3362,11 +3366,11 @@ describe('연결된 앱 화면', () => {
       }
     ]);
 
-    await expect.element(screen.getByText('확인되지 않은 앱입니다.')).toBeVisible();
-    await expect.element(screen.getByText(/앱이 밝힌 이름/)).not.toBeInTheDocument();
+    await expect.element(screen.getByText('누가 만든 앱인지 알 수 없어요.')).toBeVisible();
+    await expect.element(screen.getByText(/앱이 적은 이름/)).not.toBeInTheDocument();
   });
 
-  it('보기만 허락한 앱은 일정과 할 일 보기만, 바꾸기도 허락한 앱은 만들기·바꾸기·지우기와 로그인 상태 유지까지 보인다', async () => {
+  it('보기만 허락한 앱은 일정과 할 일 보기만, 수정도 허락한 앱은 수정하기와 계속 연결하기까지 보인다', async () => {
     await openConnectedApps([toolApp, unverifiedApp]);
 
     const grants = (name: string) =>
@@ -3374,12 +3378,12 @@ describe('연결된 앱 화면', () => {
         .getByRole('list', { name: '할 수 있는 일' })
         .getByRole('listitem')
         .elements()
-        .map((item) => item.textContent?.replace('•', ''));
+        .map((item) => item.textContent?.trim());
 
     expect(grants('스터디 플래너 AI')).toEqual([
       '내 일정과 할 일 보기',
-      '내 일정과 할 일 만들기, 바꾸기, 지우기',
-      '다시 로그인하지 않아도 로그인 상태 유지하기'
+      '내 일정과 할 일 수정하기',
+      '매번 로그인하지 않고 계속 연결하기'
     ]);
     expect(grants('tool.example.net')).toEqual(['내 일정과 할 일 보기']);
   });
@@ -3396,16 +3400,16 @@ describe('연결된 앱 화면', () => {
       .toMatchTextContent(/내 이메일 주소와 이름 보기/);
     await expect
       .element(appItem('캠퍼스 시간표'))
-      .toMatchTextContent(/다시 로그인하지 않아도 로그인 상태 유지하기/);
+      .toMatchTextContent(/매번 로그인하지 않고 계속 연결하기/);
   });
 
   it('연결된 앱이 없으면 무엇이 여기에 나오는지 알린다', async () => {
     const { screen } = await openConnectedApps([]);
 
     await expect
-      .element(screen.getByText(/연결된 앱이 없습니다/))
+      .element(screen.getByText(/연결한 앱이 없어요/))
       .toHaveTextContent(
-        '연결된 앱이 없습니다. 다른 앱에서 모모밋 계정으로 로그인하면 여기에 나옵니다.'
+        '연결한 앱이 없어요. 다른 앱에서 모모밋 계정으로 로그인하면 여기에 보여요.'
       );
     await expect.element(screen.getByRole('list', { name: '연결된 앱' })).not.toBeInTheDocument();
   });
@@ -3419,14 +3423,14 @@ describe('연결된 앱 화면', () => {
 
     await expect
       .element(confirm)
-      .toMatchTextContent(/^끊으면 이 앱은 다시 허락하기 전에는 로그인할 수 없습니다\./);
+      .toMatchTextContent(/^끊으면 이 앱은 다시 로그인하기 전까지 내 계정을 쓸 수 없어요\./);
     await confirm.getByRole('button', { name: '취소' }).click();
 
     await expect.element(confirm).not.toBeInTheDocument();
     expect(sent.map((s) => s.method)).toEqual(['GET']);
   });
 
-  it('끊기를 누르면 그 앱의 client_id를 보내고, 목록에서 빼고 다시 읽으며, 앱이 다시 로그인할 수 없고 몇 분은 동작할 수 있다고 알린다', async () => {
+  it('끊기를 누르면 그 앱의 client_id를 보내고, 목록에서 빼고 다시 읽으며, 끊었고 몇 분은 동작할 수 있다고 알린다', async () => {
     const sent = auth([
       [
         '/consent/approvals',
@@ -3442,7 +3446,7 @@ describe('연결된 앱 화면', () => {
     await expect
       .element(screen.getByRole('alert'))
       .toHaveTextContent(
-        'tool.example.net 연결을 끊었습니다. 이 앱은 다시 허락하기 전에는 로그인할 수 없습니다. 몇 분 동안은 끊기 전처럼 동작할 수 있습니다.'
+        'tool.example.net 연결을 끊었어요. 몇 분 동안은 끊기 전처럼 동작할 수 있어요.'
       );
     await expect
       .element(screen.getByRole('heading', { name: 'tool.example.net' }))

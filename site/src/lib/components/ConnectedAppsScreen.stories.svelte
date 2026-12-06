@@ -1,20 +1,25 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
   import { fn } from 'storybook/test';
-  import type { ConnectedApp } from '#lib/account/steps.js';
+  import type { ConnectedApp, Grant } from '#lib/account/steps.js';
   import ConnectedAppsScreen from './ConnectedAppsScreen.svelte';
 
-  // 이름을 확인한 도구. 일정과 할 일을 보고 바꾼다
+  // approvalGrants가 내는 값. steps.ts는 SvelteKit 환경 값을 읽어 Storybook에서 가져올 수 없다
+  const profile: Grant = { kind: 'profile', text: '내 이메일 주소와 이름 보기' };
+
+  const read: Grant = { kind: 'read', text: '내 일정과 할 일 보기' };
+
+  const write: Grant = { kind: 'write', text: '내 일정과 할 일 수정하기' };
+
+  const stay: Grant = { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' };
+
+  // 이름을 확인한 도구. 일정과 할 일을 보고 수정한다
   const trusted: ConnectedApp = {
     clientId: 'https://planner.example.com/oauth/client.json',
     name: '스터디 플래너 AI',
     unverified: false,
     declaredName: '',
-    grants: [
-      '내 일정과 할 일 보기',
-      '내 일정과 할 일 만들기, 바꾸기, 지우기',
-      '다시 로그인하지 않아도 로그인 상태 유지하기'
-    ],
+    grants: [read, write, stay],
     date: '2026. 12. 5.'
   };
 
@@ -24,7 +29,7 @@
     name: 'tool.example.net',
     unverified: true,
     declaredName: '일정 정리 도우미',
-    grants: ['내 일정과 할 일 보기', '다시 로그인하지 않아도 로그인 상태 유지하기'],
+    grants: [read, stay],
     date: '2026. 12. 3.'
   };
 
@@ -34,7 +39,7 @@
     name: '캠퍼스 시간표',
     unverified: false,
     declaredName: '',
-    grants: ['내 이메일 주소와 이름 보기', '다시 로그인하지 않아도 로그인 상태 유지하기'],
+    grants: [profile, stay],
     date: '2026. 11. 20.'
   };
 
@@ -75,7 +80,7 @@
   args={{
     apps: [trusted, partner],
     notice: {
-      text: 'tool.example.net 연결을 끊었습니다.\n이 앱은 다시 허락하기 전에는 로그인할 수 없습니다. 몇 분 동안은 끊기 전처럼 동작할 수 있습니다.',
+      text: 'tool.example.net 연결을 끊었어요.\n몇 분 동안은 끊기 전처럼 동작할 수 있어요.',
       tone: 'info'
     }
   }}

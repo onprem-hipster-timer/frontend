@@ -126,7 +126,7 @@ auth의 Kratos가 Google을 켜면 로그인 플로우에 Google 버튼(`oidc` �
 
 `/account/connected-apps`는 `GET /consent/approvals`로 내 계정으로 로그인한 앱(승인한 클라이언트)을 읽어 최근에 연결한 앱부터 보인다. 앱마다 이름, 할 수 있는 일, 연결한 날(`handled_at`, 이 기기의 날짜)을 보이고, '연결 끊기'를 한 번 더 확인하면 `DELETE /consent/approvals`에 `{"client_id"}`를 보낸다.
 
-- 이름은 클라이언트 승인 화면과 같은 규칙을 따른다(`consentClientName`). `client_id_metadata`의 `trusted`가 `false`이면 `client_id_host`로 부르고, 앱이 밝힌 이름(`declared_name`)은 '확인되지 않은 앱입니다.' 안내 안에만 보인다.
+- 이름은 클라이언트 승인 화면과 같은 규칙을 따른다(`consentClientName`). `client_id_metadata`의 `trusted`가 `false`이면 `client_id_host`로 부르고, 앱이 밝힌 이름(`declared_name`)은 누가 만든 앱인지 알 수 없다는 안내 안에만 보인다.
 - 할 수 있는 일은 주소로 된 클라이언트면 `read_granted`, `write_granted`, `offline_access`로, 다른 클라이언트면 클라이언트 승인 화면과 같은 scope 설명으로 정한다.
 - 끊으면 목록에서 빼고 다시 읽는다. 이미 받은 액세스 토큰은 만료될 때까지 쓰일 수 있어 몇 분 동안은 동작할 수 있다고 알린다.
 - `403 consent_forbidden`이면 Kratos 세션을 읽어 2차 인증 화면과 같이(`reauthUrl`) Kratos의 로그인으로 가고, 돌아올 곳은 이 화면이다.

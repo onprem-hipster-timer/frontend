@@ -481,11 +481,11 @@ describe('approvalGrants', () => {
     }
   };
 
-  it('주소로 된 클라이언트는 준 권한에 따라 보기, 만들기·바꾸기·지우기, 로그인 상태 유지를 차례로 넣고 이메일 주소와 이름 보기는 넣지 않는다', () => {
+  it('주소로 된 클라이언트는 준 권한에 따라 보기, 수정하기, 계속 연결하기를 차례로 넣고 이메일 주소와 이름 보기는 넣지 않는다', () => {
     expect(approvalGrants(tool)).toEqual([
-      '내 일정과 할 일 보기',
-      '내 일정과 할 일 만들기, 바꾸기, 지우기',
-      '다시 로그인하지 않아도 로그인 상태 유지하기'
+      { kind: 'read', text: '내 일정과 할 일 보기' },
+      { kind: 'write', text: '내 일정과 할 일 수정하기' },
+      { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' }
     ]);
   });
 
@@ -496,7 +496,7 @@ describe('approvalGrants', () => {
         granted_scope: ['mcp:read'],
         client_id_metadata: { ...tool.client_id_metadata!, write_granted: false }
       })
-    ).toEqual(['내 일정과 할 일 보기']);
+    ).toEqual([{ kind: 'read', text: '내 일정과 할 일 보기' }]);
   });
 
   it('주소로 되지 않은 클라이언트는 클라이언트 승인 화면과 같은 설명을 쓴다', () => {
@@ -508,9 +508,9 @@ describe('approvalGrants', () => {
         handled_at: '2026-12-01T02:00:00Z'
       })
     ).toEqual([
-      '내 이메일 주소와 이름 보기',
-      '다시 로그인하지 않아도 로그인 상태 유지하기',
-      'calendar.read'
+      { kind: 'profile', text: '내 이메일 주소와 이름 보기' },
+      { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' },
+      { kind: 'scope', text: 'calendar.read' }
     ]);
   });
 });
