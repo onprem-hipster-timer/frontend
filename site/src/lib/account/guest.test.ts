@@ -189,10 +189,10 @@ function kratos(status: number, body: AuthResponse['body']): AuthResponse {
 
 describe('loginRefusal', () => {
   it('Turnstile 확인 실패와 확인할 수 없음을 가린다', () => {
-    expect(loginRefusal(kratos(403, { error: { id: 'guest_verification_failed' } }))).toBe(
+    expect(loginRefusal(kratos(403, { error: { id: 'verification_failed' } }))).toBe(
       'verification-failed'
     );
-    expect(loginRefusal(kratos(503, { error: { id: 'guest_verification_unavailable' } }))).toBe(
+    expect(loginRefusal(kratos(503, { error: { id: 'verification_unavailable' } }))).toBe(
       'verification-unavailable'
     );
   });

@@ -6,7 +6,10 @@ import {
   loadFlow,
   logout,
   submitFlow,
+  type Approval,
+  type AuthBody,
   type AuthResponse,
+  type ClientIdMetadata,
   type Flow,
   type SubmitValues
 } from './auth';
@@ -49,10 +52,12 @@ export function afterLoginStart(
   return { kind: 'request-expired' };
 }
 
-// 로그인 제출 뒤. login_challenge 없이 연 화면은 이어 갈 인가 요청이 없어 로그인했다는 것만 알린다
+// 로그인 제출 뒤. login_challenge 없이 연 화면은 이어 갈 인가 요청이 없어 로그인했다는 것만 알리고,
+// 돌아갈 곳(return_to)이 있는 플로우면 Kratos가 준 그 주소로 간다
 export function afterLogin(
   res: AuthResponse,
-  loginChallenge: string | null
+  loginChallenge: string | null,
+  flow: Flow
 ): Outcome | { kind: 'signed-in' } {
   if (res.body.error?.id === 'session_verified_address_required') {
     // 이메일 인증 전 계정. Kratos가 인증 코드를 다시 보내고 그 인증 플로우를 알려 준다
@@ -61,7 +66,14 @@ export function afterLogin(
     return { kind: 'go', url: accountHref('verification', flow, loginChallenge) };
   }
 
-  if (res.status === 200 && res.body.session) return { kind: 'signed-in' };
+  if (res.status === 200 && res.body.session) {
+    const back =
+      flow.return_to &&
+      res.body.continue_with?.find((item) => item.action === 'redirect_browser_to')
+        ?.redirect_browser_to;
+
+    return back ? { kind: 'go', url: back, replace: true } : { kind: 'signed-in' };
+  }
 
   return signedInGo(settle(res));
 }
@@ -127,20 +139,91 @@ export async function submitVerification(
   return res.status === 404 ? getFlow(fetcher, 'verification', flow.id) : res;
 }
 
+// 클라이언트 승인 화면과 연결된 앱 화면이 클라이언트를 부르는 이름. client_id가 https 주소인 클라이언트는 auth가 이름을 보여 주라고 한
+// 때만 client_name을 쓰고, 아니면 client_id의 호스트로 부른다. 결과를 이 기기의 앱이 받으면 언제나 호스트로 부른다
+export function consentClientName(body: AuthBody | Approval): string {
+  const meta = body.client_id_metadata;
+
+  if (!meta) return body.client_name || body.client_id || '';
+
+  const loopback = 'loopback_redirect' in meta && meta.loopback_redirect;
+
+  return (meta.trusted && !loopback && body.client_name) || meta.client_id_host;
+}
+
+// 클라이언트가 할 수 있는 일 하나. kind는 앞에 둘 아이콘을 정하고, scope는 설명을 정하지 않은 scope로 text가 그 이름이다
+export type Grant = { kind: 'profile' | 'read' | 'write' | 'stay' | 'scope'; text: string };
+
+const grantTexts = {
+  profile: '내 이메일 주소와 이름 보기',
+  read: '내 일정과 할 일 보기',
+  write: '내 일정과 할 일 수정하기',
+  stay: '매번 로그인하지 않고 계속 연결하기'
+};
+
+function grant(kind: keyof typeof grantTexts): Grant {
+  return { kind, text: grantTexts[kind] };
+}
+
+// client_id가 https 주소인 클라이언트가 계속하면 할 수 있는 일. 이 클라이언트의 토큰에는 계정의 이메일 주소와 이름이 들어가지 않는다.
+// 일정과 할 일을 수정하는 권한은 따로 켜야 하므로 넣지 않는다
+export function urlClientGrants(meta: ClientIdMetadata, scopes: string[]): Grant[] {
+  return [
+    ...(meta.read_requested ? [grant('read')] : []),
+    ...(scopes.includes('offline_access') ? [grant('stay')] : [])
+  ];
+}
+
 // 클라이언트 승인 화면에 보일, 계속하면 클라이언트가 할 수 있는 일. 계정의 이메일 주소와 이름은 scope와 상관없이 토큰에 들어간다.
 // openid는 제목이 이미 말하므로 넣지 않고, 설명을 정하지 않은 scope는 이름을 그대로 보인다
-export function consentGrants(scopes: string[]): string[] {
-  const described = new Map([
-    ['openid', ''],
-    ['offline_access', '다시 로그인하지 않아도 로그인 상태 유지하기']
-  ]);
-
+export function consentGrants(scopes: string[]): Grant[] {
   return [
-    '내 이메일 주소와 이름 보기',
-    ...scopes.flatMap((scope) => {
-      const text = described.get(scope) ?? scope;
+    grant('profile'),
+    ...scopes.flatMap((scope): Grant[] => {
+      if (scope === 'openid') return [];
 
-      return text ? [text] : [];
+      return [scope === 'offline_access' ? grant('stay') : { kind: 'scope', text: scope }];
     })
   ];
+}
+
+// 연결된 앱 화면에 보일, 승인한 클라이언트가 할 수 있는 일. client_id가 https 주소인 클라이언트는 준 권한으로 정하고,
+// 다른 클라이언트는 클라이언트 승인 화면과 같은 설명을 쓴다
+export function approvalGrants(approval: Approval): Grant[] {
+  const meta = approval.client_id_metadata;
+
+  if (!meta) return consentGrants(approval.granted_scope);
+
+  return [
+    ...(meta.read_granted ? [grant('read')] : []),
+    ...(meta.write_granted ? [grant('write')] : []),
+    ...(approval.granted_scope.includes('offline_access') ? [grant('stay')] : [])
+  ];
+}
+
+// 연결된 앱 화면의 앱 하나
+export type ConnectedApp = {
+  clientId: string;
+  // consentClientName으로 정한 이름
+  name: string;
+  // 이름을 확인하지 않은 주소로 된 클라이언트인지
+  unverified: boolean;
+  // 확인되지 않은 앱이 스스로 밝힌 이름. 없으면 빈 문자열
+  declaredName: string;
+  grants: Grant[];
+  // 연결한 날. 이 기기의 시간대로 센다
+  date: string;
+};
+
+export function connectedApp(approval: Approval): ConnectedApp {
+  const meta = approval.client_id_metadata;
+
+  return {
+    clientId: approval.client_id,
+    name: consentClientName(approval),
+    unverified: !!meta && !meta.trusted,
+    declaredName: (meta && !meta.trusted && meta.declared_name) || '',
+    grants: approvalGrants(approval),
+    date: new Date(approval.handled_at).toLocaleDateString('ko-KR')
+  };
 }
