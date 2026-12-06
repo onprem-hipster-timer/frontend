@@ -78,9 +78,12 @@
   // 게스트를 받는 모임에서 시작한 로그인에서 이메일 폼을 열었다
   let emailOpen = $state(false);
 
-  // 다시 로그인할지는 Kratos가 Hydra의 로그인 요청(skip)으로 정한다
+  // refresh=true를 붙이면 세션 쿠키가 남은 브라우저에서도 로그인 플로우가 만들어진다
   async function start(id: string | null) {
-    const res = await loadFlow(fetch, 'login', id, { login_challenge: challenge });
+    const res = await loadFlow(fetch, 'login', id, {
+      refresh: 'true',
+      login_challenge: challenge
+    });
 
     const outcome = afterLoginStart(res, challenge);
 
