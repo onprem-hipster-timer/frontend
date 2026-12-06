@@ -3,9 +3,6 @@
 import { browserFlowUrl, hasNode, nodeById, type AuthResponse, type Flow } from './auth';
 import { TurnstileFailure, type Turnstile } from './turnstile.svelte';
 
-// 로그인 중 2차 인증을 꼭 거쳐야 하는 클라이언트의 owner. 문서 주소를 client_id로 쓰는 클라이언트다
-export const secondFactorRequiredOwner = 'client-id-metadata-document';
-
 export type SecondFactorStep = 'totp' | 'lookup_secret' | 'enrol';
 
 // 로그인 플로우가 받는 2차 인증. 2차 인증을 받는 플로우가 아니면 null이다.
@@ -18,11 +15,6 @@ export function secondFactorStep(flow: Flow): SecondFactorStep | null {
   if (hasNode(flow, 'lookup_secret')) return 'lookup_secret';
 
   return 'enrol';
-}
-
-// 로그인을 이어 갈 클라이언트가 2차 인증을 요구하는지
-export function requiresSecondFactor(flow: Flow): boolean {
-  return flow.oauth2_login_request?.client?.owner === secondFactorRequiredOwner;
 }
 
 // 인가 요청을 2차 인증으로 잇는 주소. refresh=true라 이미 2차 인증을 마친 세션에서도 코드를 새로 받는다

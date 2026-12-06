@@ -12,7 +12,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Auth
 - 계정 화면 2차 인증: 인증 앱(Kratos `totp`)이나 복구 코드(Kratos `lookup_secret`)를 등록한 계정은 비밀번호 뒤 로그인 화면(`/account/login`)이 '2차 인증' 단계로 인증 앱의 6자리 코드를 받는다. '복구 코드로 로그인'으로 복구 코드 하나를 대신 낸다. 틀린 코드는 '코드가 올바르지 않습니다', 틀리거나 이미 쓴 복구 코드는 '복구 코드가 올바르지 않습니다'·'이미 사용한 복구 코드입니다'로 알린다. 모임에서 시작한 로그인도 360×640 화면에서 스크롤 없이 보인다
 - 2차 인증 화면(`/account/two-factor`): 인증 앱의 QR 코드와 직접 입력할 키로 등록하고, 코드를 확인하면 복구 코드 12개를 한 번 보인다. 등록한 계정은 새 기기에 등록, 새 복구 코드 받기, 2차 인증 끄기를 한다. `return_to`를 붙여 열면 Kratos가 허용한 주소로 돌아가는 링크를 둔다. 세션이 없거나 오래되었거나 2차 인증을 마치지 않았으면 Kratos의 로그인을 거쳐 이 화면으로 돌아온다
-- 클라이언트 `owner`가 `client-id-metadata-document`인 인가 요청은 2차 인증을 거쳐야 로그인된다. 등록하지 않은 계정은 비밀번호 뒤 2차 인증 화면에서 등록한 뒤 같은 인가 요청으로 돌아와 인증 앱의 코드를 낸다
 - 2차 인증 제출마다 Turnstile 위젯의 새 토큰을 `X-Turnstile-Token`으로 싣는다. `vercel.json`은 2차 인증 화면에만 `img-src 'self' data:`를 붙여 QR 코드를 보인다
 
 ### Changed
