@@ -8,7 +8,12 @@
     type ClientIdMetadata
   } from '#lib/account/auth.js';
   import { errorNotice, type Notice } from '#lib/account/outcome.js';
-  import { consentClientName, consentGrants, urlClientGrants } from '#lib/account/steps.js';
+  import {
+    consentClientName,
+    consentGrants,
+    urlClientGrants,
+    type Grant
+  } from '#lib/account/steps.js';
 
   // 클라이언트 승인 화면(CONSENT_UI_URL). 클라이언트 승인 서비스가 consent_challenge를 붙여 보낸다.
   // 로그인 화면에서 만든 Kratos 세션 쿠키로 요청하며, 사용자가 버튼을 누르기 전에는 결정을 보내지 않는다
@@ -16,7 +21,7 @@
 
   let client = $state('');
 
-  let grants = $state<string[]>([]);
+  let grants = $state<Grant[]>([]);
 
   let metadata = $state<ClientIdMetadata | null>(null);
 

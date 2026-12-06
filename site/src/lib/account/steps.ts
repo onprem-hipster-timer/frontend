@@ -143,29 +143,38 @@ export function consentClientName(body: AuthBody | Approval): string {
   return (meta.trusted && !loopback && body.client_name) || meta.client_id_host;
 }
 
+// 클라이언트가 할 수 있는 일 하나. kind는 앞에 둘 아이콘을 정하고, scope는 설명을 정하지 않은 scope로 text가 그 이름이다
+export type Grant = { kind: 'profile' | 'read' | 'write' | 'stay' | 'scope'; text: string };
+
+const grantTexts = {
+  profile: '내 이메일 주소와 이름 보기',
+  read: '내 일정과 할 일 보기',
+  write: '내 일정과 할 일 수정하기',
+  stay: '매번 로그인하지 않고 계속 연결하기'
+};
+
+function grant(kind: keyof typeof grantTexts): Grant {
+  return { kind, text: grantTexts[kind] };
+}
+
 // client_id가 https 주소인 클라이언트가 계속하면 할 수 있는 일. 이 클라이언트의 토큰에는 계정의 이메일 주소와 이름이 들어가지 않는다.
-// 일정과 할 일을 바꾸는 권한은 따로 켜야 하므로 넣지 않는다
-export function urlClientGrants(meta: ClientIdMetadata, scopes: string[]): string[] {
+// 일정과 할 일을 수정하는 권한은 따로 켜야 하므로 넣지 않는다
+export function urlClientGrants(meta: ClientIdMetadata, scopes: string[]): Grant[] {
   return [
-    ...(meta.read_requested ? ['내 일정과 할 일 보기'] : []),
-    ...(scopes.includes('offline_access') ? ['다시 로그인하지 않아도 로그인 상태 유지하기'] : [])
+    ...(meta.read_requested ? [grant('read')] : []),
+    ...(scopes.includes('offline_access') ? [grant('stay')] : [])
   ];
 }
 
 // 클라이언트 승인 화면에 보일, 계속하면 클라이언트가 할 수 있는 일. 계정의 이메일 주소와 이름은 scope와 상관없이 토큰에 들어간다.
 // openid는 제목이 이미 말하므로 넣지 않고, 설명을 정하지 않은 scope는 이름을 그대로 보인다
-export function consentGrants(scopes: string[]): string[] {
-  const described = new Map([
-    ['openid', ''],
-    ['offline_access', '다시 로그인하지 않아도 로그인 상태 유지하기']
-  ]);
-
+export function consentGrants(scopes: string[]): Grant[] {
   return [
-    '내 이메일 주소와 이름 보기',
-    ...scopes.flatMap((scope) => {
-      const text = described.get(scope) ?? scope;
+    grant('profile'),
+    ...scopes.flatMap((scope): Grant[] => {
+      if (scope === 'openid') return [];
 
-      return text ? [text] : [];
+      return [scope === 'offline_access' ? grant('stay') : { kind: 'scope', text: scope }];
     })
   ];
 }

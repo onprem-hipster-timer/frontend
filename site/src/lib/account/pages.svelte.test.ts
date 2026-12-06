@@ -22,6 +22,7 @@ import {
   type Flow
 } from './auth';
 import type { GuestResponse } from './guest';
+import { consentGrants } from './steps';
 import '../../routes/layout.css';
 
 // SvelteKit 앱 밖에서 그리므로 $app/env/public이 읽는 개발용 전역 값을 먼저 둔다
@@ -2941,7 +2942,9 @@ const urlClient = (metadata: Partial<ClientIdMetadata> = {}, clientName = ''): R
   }
 });
 
-const writeSwitch = { name: '내 일정과 할 일 만들기, 바꾸기, 지우기' };
+const writeSwitch = { name: '내 일정과 할 일 수정하기' };
+
+const writeDescription = '켜면 이 앱이 일정과 할 일을 만들고, 바꾸고, 지울 수 있어요.';
 
 async function openUrlClient(reply: Reply, decided: Reply[] = []) {
   openAt('?consent_challenge=cc-1');
@@ -2979,9 +2982,7 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
     await expect
       .element(screen.getByRole('heading', { level: 1 }))
       .toHaveTextContent('일정 정리 도우미에 로그인');
-    await expect
-      .element(screen.getByText('계속하면 일정 정리 도우미에서 다음을 할 수 있습니다.'))
-      .toBeVisible();
+    await expect.element(screen.getByText('계속하면 이 앱이 할 수 있는 일이에요.')).toBeVisible();
     await expect.element(screen.getByRole('note')).not.toBeInTheDocument();
     await expect.element(screen.getByText('이동할 주소')).toBeVisible();
   });
@@ -2995,14 +2996,16 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
     await expect.element(heading).not.toHaveTextContent('일정 정리 도우미');
     await expect
       .element(screen.getByRole('note'))
-      .toHaveTextContent('확인되지 않은 앱입니다. 앱이 밝힌 이름은 ‘일정 정리 도우미’입니다.');
+      .toHaveTextContent(
+        '누가 만든 앱인지 알 수 없어요. 앱이 적은 이름 ‘일정 정리 도우미’도 지어낸 것일 수 있어요.'
+      );
   });
 
   it('앱이 밝힌 이름이 없으면 확인되지 않은 앱이라는 안내만 보인다', async () => {
     const { screen } = await openUrlClient(urlClient({ declared_name: '' }));
 
     await expect.element(screen.getByRole('note')).toBeVisible();
-    expect(cautionItems(screen)).toEqual(['확인되지 않은 앱입니다.']);
+    expect(cautionItems(screen)).toEqual(['누가 만든 앱인지 알 수 없어요.']);
   });
 
   it('결과를 이 기기의 앱이 받으면 이름을 보여 주라고 해도 호스트로 부르고, 확인할 점을 상자 하나에 모아 보인다', async () => {
@@ -3019,20 +3022,22 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
     expect(screen.getByRole('note').elements()).toHaveLength(1);
 
     expect(cautionItems(screen)).toEqual([
-      '확인되지 않은 앱입니다. 앱이 밝힌 이름은 ‘일정 정리 도우미’입니다.',
-      '최근 등록된 도메인의 앱입니다.',
-      '이 기기에서 실행 중인 앱이 로그인 결과를 받습니다. 직접 실행한 앱이 아니면 취소하세요.'
+      '누가 만든 앱인지 알 수 없어요. 앱이 적은 이름 ‘일정 정리 도우미’도 지어낸 것일 수 있어요.',
+      '주소가 생긴 지 얼마 안 된 앱이에요. 피싱하려고 갓 구워낸 사이트일 수 있어요.',
+      '방금 이 기기에서 이 앱을 직접 실행하셨나요? 아니라면 몰래 실행된 악성 프로그램일 수 있으니 취소하세요.'
     ]);
     await expect.element(screen.getByText('localhost')).toBeVisible();
   });
 
-  it('최근 등록된 도메인이면 이름을 보여 주는 클라이언트에도 안내를 보인다', async () => {
+  it('최근 등록된 도메인이면 이름을 보여 주는 클라이언트에도 안내와 그 이유를 보인다', async () => {
     const { screen } = await openUrlClient(
       urlClient({ trusted: true, new_domain: 'yes' }, '일정 정리 도우미')
     );
 
     await expect.element(screen.getByRole('note')).toBeVisible();
-    expect(cautionItems(screen)).toEqual(['최근 등록된 도메인의 앱입니다.']);
+    expect(cautionItems(screen)).toEqual([
+      '주소가 생긴 지 얼마 안 된 앱이에요. 피싱하려고 갓 구워낸 사이트일 수 있어요.'
+    ]);
   });
 
   it.each(['no', 'unknown'] as const)(
@@ -3042,7 +3047,7 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
 
       await expect.element(screen.getByRole('note')).toBeVisible();
       await expect
-        .element(screen.getByText('최근 등록된 도메인의 앱입니다.'))
+        .element(screen.getByText('주소가 생긴 지 얼마 안 된 앱이에요.'))
         .not.toBeInTheDocument();
     }
   );
@@ -3054,7 +3059,7 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
     (reply.body as AuthBody).requested_scope = ['mcp:read'];
     const { screen } = await openUrlClient(reply);
 
-    expect(grantList(screen)).toEqual(['•내 일정과 할 일 보기']);
+    expect(grantList(screen)).toEqual(['내 일정과 할 일 보기']);
     await expect.element(screen.getByRole('switch')).not.toBeInTheDocument();
     await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
   });
@@ -3063,26 +3068,33 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
     const { screen } = await openUrlClient(urlClient());
 
     expect(grantList(screen)).toEqual([
-      '•내 일정과 할 일 보기',
-      '•다시 로그인하지 않아도 로그인 상태 유지하기'
+      '내 일정과 할 일 보기',
+      '매번 로그인하지 않고 계속 연결하기'
     ]);
     await expect.element(screen.getByRole('switch', writeSwitch)).not.toBeChecked();
+    await expect
+      .element(screen.getByRole('switch', writeSwitch))
+      .toHaveAccessibleDescription(writeDescription);
+    await expect.element(screen.getByText('켜야 계속할 수 있어요.')).not.toBeInTheDocument();
     await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
   });
 
-  it('쓰기만 요청하면 로그인 상태 유지만 목록에 두고 스위치를 켜야 계속할 수 있다고 알리고, 켜면 계속하기를 누를 수 있다', async () => {
+  it('쓰기만 요청하면 계속 연결하기만 목록에 두고 스위치를 켜야 계속할 수 있다고 알리고, 켜면 계속하기를 누를 수 있다', async () => {
     const { screen } = await openUrlClient(urlClient({ read_requested: false }));
 
-    expect(grantList(screen)).toEqual(['•다시 로그인하지 않아도 로그인 상태 유지하기']);
+    expect(grantList(screen)).toEqual(['매번 로그인하지 않고 계속 연결하기']);
     await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeDisabled();
     await expect
       .element(screen.getByRole('switch', writeSwitch))
-      .toHaveAccessibleDescription('켜면 계속할 수 있습니다');
+      .toHaveAccessibleDescription(`${writeDescription} 켜야 계속할 수 있어요.`);
 
     await screen.getByRole('switch', writeSwitch).click();
 
     await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
-    await expect.element(screen.getByText('켜면 계속할 수 있습니다')).not.toBeInTheDocument();
+    await expect.element(screen.getByText('켜야 계속할 수 있어요.')).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole('switch', writeSwitch))
+      .toHaveAccessibleDescription(writeDescription);
 
     await screen.getByRole('switch', writeSwitch).click();
 
@@ -3094,13 +3106,13 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
       urlClient({ read_requested: false, write_requested: false })
     );
 
-    expect(grantList(screen)).toEqual(['•다시 로그인하지 않아도 로그인 상태 유지하기']);
+    expect(grantList(screen)).toEqual(['매번 로그인하지 않고 계속 연결하기']);
 
     await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeDisabled();
     await expect.element(screen.getByRole('switch')).not.toBeInTheDocument();
   });
 
-  it('쓰기만 요청하고 로그인 상태 유지도 요청하지 않으면 목록 없이 스위치만 두고, 켜야 계속할 수 있다', async () => {
+  it('쓰기만 요청하고 계속 연결하기도 요청하지 않으면 목록 없이 스위치만 두고, 켜야 계속할 수 있다', async () => {
     const reply = urlClient({ read_requested: false });
 
     // SAFETY: urlClient가 만든 응답 본문이다
@@ -3124,7 +3136,7 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
 
     expect(grantList(screen)).toEqual([]);
     await expect
-      .element(screen.getByText('계속하면 tool.example.net에서 다음을 할 수 있습니다.'))
+      .element(screen.getByText('계속하면 이 앱이 할 수 있는 일이에요.'))
       .not.toBeInTheDocument();
     await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeDisabled();
     await expect.element(screen.getByRole('button', { name: '취소' })).toBeEnabled();
@@ -3223,12 +3235,10 @@ describe('주소로 되지 않은 클라이언트의 승인 화면', () => {
     watchNavigation();
     const screen = await render(ConsentPage);
 
-    await expect
-      .element(screen.getByText('계속하면 스터디 플래너에서 다음을 할 수 있습니다.'))
-      .toBeVisible();
+    await expect.element(screen.getByText('계속하면 이 앱이 할 수 있는 일이에요.')).toBeVisible();
     expect(grantList(screen)).toEqual([
-      '•내 이메일 주소와 이름 보기',
-      '•다시 로그인하지 않아도 로그인 상태 유지하기'
+      '내 이메일 주소와 이름 보기',
+      '매번 로그인하지 않고 계속 연결하기'
     ]);
     await expect.element(screen.getByRole('note')).not.toBeInTheDocument();
     await expect.element(screen.getByRole('switch')).not.toBeInTheDocument();
@@ -3614,10 +3624,7 @@ describe('좁은 화면', () => {
   it('긴 서비스 이름이 있어도 가로로 넘치지 않는다', async () => {
     const screen = await render(ClientApprovalScreen, {
       client: 'WeeklyPlannerForStudyGroupsAndTeamsInternationalEdition',
-      grants: [
-        '내 이메일 주소와 이름 보기',
-        'https://www.googleapis.com/auth/calendar.events.readonly'
-      ],
+      grants: consentGrants(['openid', 'https://www.googleapis.com/auth/calendar.events.readonly']),
       onaccept: () => {},
       ondeny: () => {}
     });

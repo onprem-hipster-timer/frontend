@@ -1,10 +1,13 @@
 <script lang="ts">
   import IconAlertTriangle from '@tabler/icons-svelte/icons/alert-triangle';
+  import IconPencil from '@tabler/icons-svelte/icons/pencil';
   import AccountFrame from '#lib/components/AccountFrame.svelte';
+  import GrantList from '#lib/components/GrantList.svelte';
   import { Alert, AlertDescription } from '#lib/components/ui/alert/index.js';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Switch } from '#lib/components/ui/switch/index.js';
   import type { ClientIdMetadata } from '#lib/account/auth.js';
+  import type { Grant } from '#lib/account/steps.js';
   import type { Notice } from '#lib/account/outcome.js';
 
   // 클라이언트 승인. 클라이언트가 내 계정으로 토큰을 받아도 되는지 묻는다
@@ -12,10 +15,10 @@
     // 클라이언트 이름(consentClientName). 인가 요청을 읽기 전이나 읽지 못했으면 빈 문자열
     client: string;
     // 계속하면 클라이언트가 할 수 있는 일
-    grants: string[];
+    grants: Grant[];
     // client_id가 https 주소인 클라이언트이면 auth가 준 값. 다른 클라이언트면 없다
     metadata?: ClientIdMetadata | null;
-    // 일정과 할 일을 바꾸는 권한을 켰는지
+    // 일정과 할 일을 수정하는 권한을 켰는지
     write?: boolean;
     notice?: Notice | null;
     disabled?: boolean;
@@ -34,14 +37,14 @@
     ondeny
   }: Props = $props();
 
-  // 일정과 할 일을 보는 권한을 요청하지 않았으면 바꾸는 권한을 켜야 계속할 수 있다. 줄 권한 없이 계속하면 auth가 거부한다
+  // 일정과 할 일을 보는 권한을 요청하지 않았으면 수정하는 권한을 켜야 계속할 수 있다. 줄 권한 없이 계속하면 auth가 거부한다
   const canApprove = $derived(
     !metadata || metadata.read_requested || (metadata.write_requested && write)
   );
 
   const writeNeeded = $derived(!!metadata && !metadata.read_requested && !write);
 
-  const lead = $derived(`계속하면 ${client}에서 다음을 할 수 있습니다.`);
+  const lead = '계속하면 이 앱이 할 수 있는 일이에요.';
 
   // 확인할 점은 상자 하나에 모은다. 누구인지에 관한 것을 먼저, 결과를 받는 곳에 관한 것을 나중에 둔다
   const cautions = $derived.by(() => {
@@ -51,17 +54,24 @@
 
     if (!metadata.trusted || metadata.loopback_redirect) {
       items.push({
-        title: '확인되지 않은 앱입니다.',
-        text: metadata.declared_name ? `앱이 밝힌 이름은 ‘${metadata.declared_name}’입니다.` : ''
+        title: '누가 만든 앱인지 알 수 없어요.',
+        text: metadata.declared_name
+          ? `앱이 적은 이름 ‘${metadata.declared_name}’도 지어낸 것일 수 있어요.`
+          : ''
       });
     }
 
-    if (metadata.new_domain === 'yes') items.push({ title: '최근 등록된 도메인의 앱입니다.' });
+    if (metadata.new_domain === 'yes') {
+      items.push({
+        title: '주소가 생긴 지 얼마 안 된 앱이에요.',
+        text: '피싱하려고 갓 구워낸 사이트일 수 있어요.'
+      });
+    }
 
     if (metadata.loopback_redirect) {
       items.push({
-        title: '이 기기에서 실행 중인 앱이 로그인 결과를 받습니다.',
-        text: '직접 실행한 앱이 아니면 취소하세요.'
+        title: '방금 이 기기에서 이 앱을 직접 실행하셨나요?',
+        text: '아니라면 몰래 실행된 악성 프로그램일 수 있으니 취소하세요.'
       });
     }
 
@@ -99,23 +109,22 @@
       {/if}
       <div class="flex flex-col rounded-lg bg-muted px-4 py-3">
         {#if grants.length}
-          <ul class="flex flex-col gap-2">
-            {#each grants as grant (grant)}
-              <li class="flex gap-2 wrap-anywhere break-keep">
-                <span aria-hidden="true" class="text-primary">•</span>{grant}
-              </li>
-            {/each}
-          </ul>
+          <GrantList {grants} />
         {/if}
+        <!-- 따로 켜는 권한. 할 수 있는 일과 같은 모양의 줄에 스위치를 둔다 -->
         {#if metadata?.write_requested}
           <div
-            class={['flex items-center gap-4', grants.length && 'mt-3 border-t border-border pt-3']}
+            class={['flex items-center gap-3', grants.length && 'mt-3 border-t border-border pt-3']}
           >
+            <IconPencil class="mt-0.5 size-5 shrink-0 self-start text-primary" aria-hidden="true" />
             <div class="flex min-w-0 flex-1 flex-col wrap-anywhere break-keep">
-              <label for="consent-write">내 일정과 할 일 만들기, 바꾸기, 지우기</label>
+              <label for="consent-write">내 일정과 할 일 수정하기</label>
+              <span id="consent-write-description" class="text-sm text-muted-foreground">
+                켜면 이 앱이 일정과 할 일을 만들고, 바꾸고, 지울 수 있어요.
+              </span>
               {#if writeNeeded}
                 <span id="consent-write-hint" class="text-sm text-muted-foreground">
-                  켜면 계속할 수 있습니다
+                  켜야 계속할 수 있어요.
                 </span>
               {/if}
             </div>
@@ -123,7 +132,9 @@
               id="consent-write"
               bind:checked={write}
               {disabled}
-              aria-describedby={writeNeeded ? 'consent-write-hint' : undefined}
+              aria-describedby={writeNeeded
+                ? 'consent-write-description consent-write-hint'
+                : 'consent-write-description'}
             />
           </div>
         {/if}
