@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+_No unreleased changes._
+
+---
+
+## [v2026.12.06-ebd2e9cd] - 2026-12-06
+
 ### Added
 
 #### Auth
@@ -746,7 +752,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-[Unreleased]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.12.05-884e500c...HEAD
+[Unreleased]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.12.06-ebd2e9cd...HEAD
+[v2026.12.06-ebd2e9cd]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.12.05-884e500c...v2026.12.06-ebd2e9cd
 [v2026.12.05-884e500c]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.12.04-6f090fff...v2026.12.05-884e500c
 [v2026.12.04-6f090fff]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.12.02-e8102fdd...v2026.12.04-6f090fff
 [v2026.12.02-e8102fdd]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.11.26-36c99da0...v2026.12.02-e8102fdd
