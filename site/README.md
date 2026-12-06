@@ -120,7 +120,7 @@ auth의 Kratos가 Google을 켜면 로그인 플로우에 Google 버튼(`oidc` �
 
 - `read_requested`가 `false`이면 스위치를 켜야 계속하기를 누를 수 있다. 줄 권한 없이 계속하면 auth가 거부한다.
 - 다른 클라이언트에는 확인할 점, 스위치, 이동할 주소가 없고 결정에 `write`를 싣지 않는다.
-- 요청을 읽거나 계속하기를 보낼 때 auth가 `403 second_factor_required`(10분 안에 마친 2차 인증이 없는 세션)로 답하면 `login/browser?refresh=true&aal=aal2`로 간다. `return_to`는 같은 `consent_challenge`에 `second_factor=1`을 붙인 이 화면 주소다. 2차 인증을 등록하지 않은 계정이면 로그인 화면이 `/account/two-factor?return_to=…`로 보내고, 등록과 복구 코드 확인을 마치면 이 화면으로 돌아온다. 두 화면이 저절로 돌아가는 `return_to`는 이 사이트의 `/account/consent`뿐이다.
+- 요청을 읽거나 계속하기를 보낼 때 auth가 `403 second_factor_required`(2차 인증을 거치지 않은 계정)로 답하면 `login/browser?refresh=true&aal=aal2`로 간다. `return_to`는 같은 `consent_challenge`에 `second_factor=1`을 붙인 이 화면 주소다. 2차 인증을 등록하지 않은 계정이면 로그인 화면이 `/account/two-factor?return_to=…`로 보내고, 등록과 복구 코드 확인을 마치면 이 화면으로 돌아온다. 두 화면이 저절로 돌아가는 `return_to`는 이 사이트의 `/account/consent`뿐이다.
 - `second_factor=1`을 붙여 연 화면이 요청을 읽을 때 다시 `second_factor_required`를 받으면 2차 인증으로 가지 않고 알린 뒤 '다시 시도'를 둔다. 이 값은 저절로 다시 가는 것만 막는다. 취소는 2차 인증 없이 보낸다.
 
 ### 설정

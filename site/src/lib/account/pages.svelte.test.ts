@@ -3337,7 +3337,7 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
   });
 });
 
-// auth가 10분 안에 마친 2차 인증이 없는 세션에 주는 응답. 인가 요청은 그대로 남는다
+// auth가 2차 인증을 거치지 않은 계정의 세션에 주는 응답. 인가 요청은 그대로 남는다
 const secondFactorRequired: Reply = {
   status: 403,
   body: { error: { id: 'second_factor_required', code: 403 } }

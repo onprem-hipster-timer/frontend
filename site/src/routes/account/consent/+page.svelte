@@ -38,7 +38,7 @@
   // 2차 인증을 받고 돌아왔는데도 auth가 2차 인증을 요구했다. 다시 시도는 사용자가 누를 때만 간다
   let secondFactorFailed = $state(false);
 
-  // client_id가 https 주소인 클라이언트는 10분 안에 마친 2차 인증이 있어야 한다. 받고 나면 같은 인가 요청으로 돌아온다
+  // client_id가 https 주소인 클라이언트는 2차 인증을 거친 계정이어야 한다. 받고 나면 같은 인가 요청으로 돌아온다
   function goSecondFactor() {
     busy = true;
     location.replace(approvalSecondFactorUrl(challenge, location.href));
