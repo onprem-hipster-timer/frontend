@@ -67,6 +67,8 @@ auth(Kratos, Hydra)가 로그인 중에 브라우저를 보내는 화면이다. 
 - 계정 화면에는 `<meta name="robots" content="noindex" />`가 들어간다(`src/routes/account/+layout.svelte`).
 - `pnpm build`는 빌드 뒤 `tools/build-output.test.ts`로 위 내용과 `vercel.json`의 헤더 규칙을 확인한다. 헤더의 `connect-src`는 빌드할 때의 `AUTH_PUBLIC_URL`, `API_BASE_URL`과 같아야 하고, 인라인 `style` 속성의 해시는 계정 화면에 있는 것과 맞아야 한다. SvelteKit을 올린 뒤 이 확인이 실패하면 시작 스크립트나 `style` 속성이 바뀐 것이다.
 
+인가 요청(`login_challenge`)을 잇는 로그인 플로우를 만들 때 이 브라우저에 Kratos 세션이 남아 있으면 Kratos는 그 계정을 다시 확인하는 플로우(`refresh: true`)를 준다. 로그인·회원가입 화면은 이 플로우를 그리지 않고 세션을 끝낸 뒤 같은 `login_challenge`로 새 플로우를 만든다(`src/lib/account/steps.ts`의 `loadOAuthLoginFlow`). 세션을 끝내지 못하면 받은 플로우로 계속한다. 비밀번호 재설정·변경 화면은 지금 세션을 그대로 쓴다.
+
 메일의 인증·복구 링크에는 `flow`만 실릴 수 있다. 같은 탭에서 앱의 OAuth 요청이 진행 중이면 저장한 `login_challenge`를 10분 안에서 복원한다. 이어 갈 요청이 없으면 로그인 링크는 `/#/login`에서 앱의 PKCE 로그인을 새로 시작한다. 인가 요청 없이 auth 로그인만 끝난 화면에는 “모두모두 모여라!”와 “모모밋 이용하러 가기 →” 버튼을 두어 앱 로그인을 이어 갈 수 있게 한다. 앱으로 가는 링크는 `data-sveltekit-reload`로 문서를 다시 불러와 Flutter의 시작 스크립트를 실행한다.
 
 ### Google 로그인

@@ -38,6 +38,8 @@ import 'package:momeet/shared/ui/ui.dart';
 ///
 /// 추천 시간 카드에 마우스를 올리거나 누르면 격자의 그 칸을 강조한다([MeetingRunHighlight]).
 ///
+/// 내 답이 있으면 격자는 한눈에 보기로 시작하고, '저장하기' 자리의 '수정하기'로 칠한다([MeetingFinishSlot]).
+///
 /// 모양은 [MeetingMemberBodyView]
 class MeetingMemberBody extends ConsumerStatefulWidget {
   const MeetingMemberBody({super.key, required this.meetingId, this.guest});
@@ -85,6 +87,7 @@ class _MeetingMemberBodyState extends ConsumerState<MeetingMemberBody> {
               slotsKey: _slotsKey,
               link: meetingLink(context, ref, meetingId),
               onPaint: notifier.paint,
+              viewing: !state.editing,
               onAddToCalendar: guest != null
                   ? null
                   : (run) => addMeetingRunToCalendar(context, board, run),

@@ -3,6 +3,12 @@ import 'package:momeet/shared/ui/ui.dart';
 
 /// '저장하기' 자리의 상태
 enum MeetingFinishPhase {
+  /// 한눈에 보기다('수정하기'를 누르면 칠한다)
+  viewing,
+
+  /// '수정하기'를 누른 뒤 아직 바꾸지 않았다
+  unchanged,
+
   /// 바꾼 것을 저절로 저장하기를 기다리거나 저장하는 중이다
   autosaving,
 
@@ -12,23 +18,31 @@ enum MeetingFinishPhase {
   /// 누른 뒤 남은 저장을 기다리는 중
   saving,
 
-  /// 모두 저장해 입력을 마쳤다(다음에 바꿀 때까지 조용하다)
+  /// 모두 저장해 입력을 마치고 한눈에 보기로 돌아왔다
   done,
 
   /// 저절로든 눌러서든 저장하지 못했다(다시 누를 수 있다)
   failed;
 
-  /// 단추를 누를 수 있는지. Ctrl+S도 이때만 단추를 누른다
+  /// 저장하는 단추를 누를 수 있는지. Ctrl+S도 이때만 단추를 누른다
   bool get pressable => switch (this) {
+    MeetingFinishPhase.unchanged ||
     MeetingFinishPhase.autosaving ||
     MeetingFinishPhase.autosaved ||
     MeetingFinishPhase.failed => true,
-    MeetingFinishPhase.saving || MeetingFinishPhase.done => false,
+    MeetingFinishPhase.viewing ||
+    MeetingFinishPhase.saving ||
+    MeetingFinishPhase.done => false,
   };
+
+  /// 한눈에 보기여서 단추가 '수정하기'인지
+  bool get startsEditing =>
+      this == MeetingFinishPhase.viewing || this == MeetingFinishPhase.done;
 }
 
 /// 내 시간을 바꾼 뒤의 저장 상태 한 줄과 '저장하기', 누른 뒤의 결과. 저장은 누르지 않아도 저절로 되므로 상태
-/// 줄이 그것을 알리고, 이미 저장했으면 단추는 덜 눈에 띄는 '그래도 저장하기'다. [pinned]면 좁은 화면 아래에
+/// 줄이 그것을 알리고, 이미 저장했으면 단추는 덜 눈에 띄는 '그래도 저장하기'다. 한눈에 보기면 단추는 덜 눈에
+/// 띄는 '수정하기'이고, 입력을 막 마쳤으면 그 위(넓으면 앞)에 마쳤다고 적는다. [pinned]면 좁은 화면 아래에
 /// 붙는 띠로, 아니면 격자 아래 오른쪽에 둔다
 class MeetingFinishAction extends StatelessWidget {
   const MeetingFinishAction({
@@ -44,9 +58,11 @@ class MeetingFinishAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = phase == MeetingFinishPhase.done
-        ? const _Done()
-        : _StatusAndButton(phase: phase, onPressed: onPressed, pinned: pinned);
+    final content = _StatusAndButton(
+      phase: phase,
+      onPressed: onPressed,
+      pinned: pinned,
+    );
     if (!pinned) {
       return Align(alignment: AlignmentDirectional.centerEnd, child: content);
     }
@@ -99,19 +115,27 @@ class _StatusAndButton extends StatelessWidget {
         text: '저장하지 못했어요',
         color: scheme.error,
       ),
-      MeetingFinishPhase.saving || MeetingFinishPhase.done => null,
+      MeetingFinishPhase.done => _Status(
+        icon: Icons.check_circle,
+        text: '입력을 마쳤어요',
+        color: AppColors.of(context).success,
+      ),
+      MeetingFinishPhase.viewing ||
+      MeetingFinishPhase.unchanged ||
+      MeetingFinishPhase.saving => null,
     };
     final button = _Button(
       label: switch (phase) {
+        MeetingFinishPhase.viewing || MeetingFinishPhase.done => '수정하기',
         MeetingFinishPhase.autosaved => '그래도 저장하기',
         MeetingFinishPhase.saving => '저장하는 중',
         MeetingFinishPhase.failed => '다시 저장하기',
-        MeetingFinishPhase.autosaving || MeetingFinishPhase.done => '저장하기',
+        MeetingFinishPhase.unchanged || MeetingFinishPhase.autosaving => '저장하기',
       },
-      onPressed: phase.pressable ? onPressed : null,
+      onPressed: phase.pressable || phase.startsEditing ? onPressed : null,
       pinned: pinned,
-      // 이미 저장했으니 누르지 않아도 된다
-      tonal: phase == MeetingFinishPhase.autosaved,
+      // 이미 저장했으니 누르지 않아도 되고, 한눈에 보기에서는 보는 것이 먼저다
+      tonal: phase == MeetingFinishPhase.autosaved || phase.startsEditing,
     );
     if (pinned) {
       return Column(
@@ -165,7 +189,7 @@ class _Status extends StatelessWidget {
   }
 }
 
-/// '저장하기'·'그래도 저장하기'·'다시 저장하기' 단추. 기다리는 동안은 막고 진행 표시를 둔다. [tonal]이면 덜
+/// '저장하기'·'그래도 저장하기'·'다시 저장하기'·'수정하기' 단추. 기다리는 동안은 막고 진행 표시를 둔다. [tonal]이면 덜
 /// 눈에 띄는 색이다
 class _Button extends StatelessWidget {
   const _Button({
@@ -201,45 +225,5 @@ class _Button extends StatelessWidget {
     return tonal
         ? FilledButton.tonal(onPressed: onPressed, style: style, child: child)
         : FilledButton(onPressed: onPressed, style: style, child: child);
-  }
-}
-
-/// 입력을 마쳤다는 조용한 알림
-class _Done extends StatelessWidget {
-  const _Done();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Semantics(
-      container: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.check_circle, color: AppColors.of(context).success),
-          const SizedBox(width: 12),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '입력을 마쳤어요',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  '언제든 다시 고칠 수 있어요',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

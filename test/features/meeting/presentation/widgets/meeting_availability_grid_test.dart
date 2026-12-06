@@ -8,6 +8,8 @@ import 'package:momeet/features/meeting/domain/meeting_grid.dart';
 import 'package:momeet/features/meeting/domain/meeting_headcount.dart';
 import 'package:momeet/features/meeting/domain/my_availability.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_availability_grid.dart';
+import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_outlines.dart';
+import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_painter.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:timezone/data/latest.dart' as tz;
 
@@ -39,6 +41,7 @@ void main() {
     MeetingRead? meeting,
     List<AvailabilityRead> availability = const [],
     MeetingBoard Function(MeetingBoard board)? edit,
+    bool viewing = false,
   }) async {
     var board = MeetingBoard(
       meeting: meeting ?? makeMeeting(),
@@ -59,6 +62,7 @@ void main() {
                 const SizedBox(height: 200),
                 MeetingAvailabilityGrid(
                   shading: board,
+                  viewing: viewing,
                   onPaint: (changes) => painted.add((
                     changes.keys.map(nameOf).join(', '),
                     changes.values.first == MeetingAnswer.available,
@@ -380,6 +384,219 @@ void main() {
     );
 
     expect(find.text('이 모임 기간에는 고를 수 있는 날이 없습니다'), findsOneWidget);
+  });
+
+  group('한눈에 보기', () {
+    /// 나(6~7시)와 a(6~8시), b(6~7시 안 됨)
+    final answered = [
+      availabilityOf(
+        'me',
+        userId: 'user-1',
+        slots: [(seoul(1, 6), seoul(1, 7))],
+      ),
+      availabilityOf('a', slots: [(seoul(1, 6), seoul(1, 8))]),
+      availabilityOf('b', unavailable: [(seoul(1, 6), seoul(1, 7))]),
+    ];
+
+    final gridPaint = find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.painter is MeetingGridPainter,
+    );
+
+    Color primary(WidgetTester tester) =>
+        Theme.of(tester.element(gridPaint)).colorScheme.primary;
+
+    /// [color]로 칸을 채우는지
+    PaintPattern fills(Color color) => paints
+      ..something(
+        (method, args) =>
+            method == #drawRRect &&
+            (args[1] as Paint).style == PaintingStyle.fill &&
+            (args[1] as Paint).color.toARGB32() == color.toARGB32(),
+      );
+
+    testWidgets('마우스로 끌거나 터치로 눌러도 내 답은 그대로다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpGrid(tester, availability: answered, viewing: true);
+
+      await tester.dragFrom(
+        cellCenter(tester, '3월 2일 (화) 8:00 ~ 8:30'),
+        cellCenter(tester, '3월 3일 (수) 9:00 ~ 9:30') -
+            cellCenter(tester, '3월 2일 (화) 8:00 ~ 8:30'),
+        kind: PointerDeviceKind.mouse,
+        buttons: kPrimaryMouseButton,
+      );
+      await tester.tapAt(cellCenter(tester, '3월 1일 (월) 6:00 ~ 6:30'));
+      await tester.pumpAndSettle();
+
+      expect(painted, isEmpty);
+      expect(cellData('3월 1일 (월) 6:00 ~ 6:30').value, '가능');
+      expect(cellData('3월 2일 (화) 8:00 ~ 8:30').value, isEmpty);
+      semantics.dispose();
+    });
+
+    testWidgets('터치로 끌면 칠하지 않고 화면이 굴러간다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final scroll = await pumpGrid(
+        tester,
+        availability: answered,
+        viewing: true,
+      );
+
+      await tester.dragFrom(
+        cellCenter(tester, '3월 2일 (화) 9:00 ~ 9:30'),
+        const Offset(0, -150),
+      );
+      await tester.pumpAndSettle();
+
+      expect(scroll.offset, greaterThan(0));
+      expect(painted, isEmpty);
+      semantics.dispose();
+    });
+
+    testWidgets('칸은 누를 수 없고 날짜 머리도 누를 수 없다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpGrid(tester, availability: answered, viewing: true);
+
+      final cell = cellData('3월 1일 (월) 6:00 ~ 6:30');
+      expect(cell.flagsCollection.isButton, isFalse);
+      expect(cell.flagsCollection.isSelected, Tristate.isTrue);
+      expect(find.semantics.byLabel('3월 1일 (월) 하루 전체'), findsNothing);
+      await tester.tap(find.text('3.2'));
+      expect(painted, isEmpty);
+      semantics.dispose();
+    });
+
+    testWidgets('스크린 리더는 나를 넣은 사람 수를 읽는다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpGrid(tester, availability: answered, viewing: true);
+
+      final mine = cellData('3월 1일 (월) 6:00 ~ 6:30');
+      expect(mine.value, '가능');
+      expect(mine.hint, '참여자 2명, 1명 불가');
+      expect(cellData('3월 1일 (월) 7:00 ~ 7:30').hint, '참여자 1명');
+      semantics.dispose();
+    });
+
+    testWidgets('입력에서는 같은 칸을 다른 참여자 수로 읽는다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpGrid(tester, availability: answered);
+
+      expect(cellData('3월 1일 (월) 6:00 ~ 6:30').hint, '다른 참여자 1명, 1명 불가');
+      semantics.dispose();
+    });
+
+    testWidgets('내 칸은 채우지 않고 나를 넣은 농도 위에 테두리를 두른다', (tester) async {
+      await pumpGrid(
+        tester,
+        availability: [
+          availabilityOf(
+            'me',
+            userId: 'user-1',
+            slots: [(seoul(1, 6), seoul(1, 7))],
+          ),
+          availabilityOf('a', slots: [(seoul(2, 6), seoul(2, 7))]),
+        ],
+        viewing: true,
+      );
+      final mine = primary(tester);
+
+      // 나만 되는 칸은 둘 중 한 명의 농도(2단계)다
+      expect(gridPaint, fills(mine.withValues(alpha: 0.3)));
+      expect(gridPaint, isNot(fills(mine)));
+      expect(
+        gridPaint,
+        paints..something(
+          (method, args) =>
+              method == #drawRRect &&
+              (args[1] as Paint).style == PaintingStyle.stroke &&
+              (args[1] as Paint).strokeWidth == meetingOutlineWidth &&
+              (args[1] as Paint).color.toARGB32() == mine.toARGB32(),
+        ),
+      );
+    });
+
+    testWidgets('입력에서는 내 칸을 채우고 농도에 나를 넣지 않는다', (tester) async {
+      await pumpGrid(
+        tester,
+        availability: [
+          availabilityOf(
+            'me',
+            userId: 'user-1',
+            slots: [(seoul(1, 6), seoul(1, 7))],
+          ),
+          availabilityOf('a', slots: [(seoul(2, 6), seoul(2, 7))]),
+        ],
+      );
+      final mine = primary(tester);
+
+      expect(gridPaint, fills(mine));
+      expect(gridPaint, isNot(fills(mine.withValues(alpha: 0.3))));
+    });
+
+    testWidgets('입력에서 바꾸면 잠깐 두 모양을 섞어 그린 뒤 한눈에 보기 모양만 남는다', (tester) async {
+      final viewing = ValueNotifier(false);
+      addTearDown(viewing.dispose);
+      final board = MeetingBoard(
+        meeting: makeMeeting(),
+        availability: answered,
+        userId: 'user-1',
+        selfName: '지현',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ValueListenableBuilder(
+                valueListenable: viewing,
+                builder: (context, value, _) => MeetingAvailabilityGrid(
+                  shading: board,
+                  viewing: value,
+                  onPaint: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final blends = paints..something((method, _) => method == #saveLayer);
+
+      viewing.value = true;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(gridPaint, blends);
+
+      await tester.pumpAndSettle();
+      expect(gridPaint, isNot(blends));
+      expect(gridPaint, isNot(fills(primary(tester))));
+    });
+
+    testWidgets('색 설명은 나를 넣은 참여자 수와 내 시간 테두리다', (tester) async {
+      await pumpGrid(tester, availability: answered, viewing: true);
+
+      expect(find.text('참여자 1명'), findsOneWidget);
+      expect(find.text('3명'), findsOneWidget);
+      expect(find.text('내 시간'), findsOneWidget);
+      expect(find.textContaining('다른 참여자'), findsNothing);
+    });
+
+    testWidgets('다른 참여자가 없어도 나 한 명의 색 설명을 보인다', (tester) async {
+      await pumpGrid(
+        tester,
+        availability: [availabilityOf('me', userId: 'user-1')],
+        viewing: true,
+      );
+
+      expect(find.text('참여자 1명'), findsOneWidget);
+      expect(find.text('내 시간'), findsOneWidget);
+    });
+
+    testWidgets('입력의 색 설명은 다른 참여자 수만이다', (tester) async {
+      await pumpGrid(tester, availability: answered);
+
+      expect(find.text('다른 참여자 1명'), findsOneWidget);
+      expect(find.text('2명'), findsOneWidget);
+      expect(find.text('내 시간'), findsNothing);
+    });
   });
 
   group('로그인하기 전(칠할 수 없는 격자)', () {

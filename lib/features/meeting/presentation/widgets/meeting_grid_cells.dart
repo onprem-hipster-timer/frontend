@@ -1,5 +1,4 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/features/meeting/domain/meeting_brush.dart';
 import 'package:momeet/features/meeting/domain/meeting_grid.dart';
@@ -7,16 +6,11 @@ import 'package:momeet/features/meeting/domain/meeting_shading.dart';
 import 'package:momeet/features/meeting/domain/my_availability.dart';
 import 'package:momeet/features/meeting/presentation/utils/meeting_run_highlight.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_auto_scroll.dart';
+import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_fades.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_geometry.dart';
+import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_gestures.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_grid_painter.dart';
 import 'package:momeet/shared/ui/ui.dart';
-
-const _touchDevices = {
-  PointerDeviceKind.touch,
-  PointerDeviceKind.stylus,
-  PointerDeviceKind.invertedStylus,
-  PointerDeviceKind.unknown,
-};
 
 /// 격자 칸 자리. 칸을 그리고 칠하기 동작을 받는다.
 ///
@@ -28,6 +22,9 @@ const _touchDevices = {
 /// 바뀌면 짧게 섞여 바뀐다(애니메이션을 줄였으면 바로).
 ///
 /// [onPaint]가 없으면 칠할 수 없는 격자다. 칸을 누르거나 끌기 시작하면 칠하지 않고 [onLocked]를 부른다.
+///
+/// [viewing]이면 한눈에 보기 모양([MeetingGridPainter.viewing])이고, 입력과 한눈에 보기 사이를 바꾸면 짧게 섞여
+/// 바뀐다(애니메이션을 줄였으면 바로).
 class MeetingGridCells extends StatefulWidget {
   const MeetingGridCells({
     super.key,
@@ -37,12 +34,16 @@ class MeetingGridCells extends StatefulWidget {
     this.brush = MeetingAnswer.available,
     this.highlight,
     this.onLocked,
+    this.viewing = false,
   });
 
   final MeetingShading shading;
   final MeetingCellShape shape;
   final MeetingPaint? onPaint;
   final MeetingAnswer brush;
+
+  /// 한눈에 보기인지
+  final bool viewing;
 
   /// 강조할 추천 시간 카드. 고정하면 그 칸이 보이게 굴리고, 끌어 칠하는 동안은 강조를 감춘다
   final MeetingRunHighlight? highlight;
@@ -56,7 +57,7 @@ class _MeetingGridCellsState extends State<MeetingGridCells>
     with TickerProviderStateMixin {
   MeetingGridDrag? _drag;
   var _mouseDown = false;
-  late final _fade = _AnswerFade(this);
+  late final _fade = MeetingAnswerFade(this);
   late final _autoScroll = MeetingGridAutoScroll(
     vsync: this,
     onScrolled: _moveTo,
@@ -190,9 +191,6 @@ class _MeetingGridCellsState extends State<MeetingGridCells>
   @override
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
-    final colors = MeetingGridColors.of(context);
-    final textStyle = Theme.of(context).textTheme.bodyMedium!;
-    final direction = Directionality.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final geometry = _geometry = MeetingGridGeometry(
@@ -212,7 +210,7 @@ class _MeetingGridCellsState extends State<MeetingGridCells>
             onPointerCancel: (_) => _pointerUp(null),
             child: RawGestureDetector(
               excludeFromSemantics: true,
-              gestures: _touchGestures(
+              gestures: meetingTouchGestures(
                 onTap: (at) => _tapAt(geometry, at),
                 onStart: (global) => _begin(geometry, global),
                 onMove: _moveTo,
@@ -222,26 +220,12 @@ class _MeetingGridCellsState extends State<MeetingGridCells>
               child: _RevealPinned(
                 highlight: widget.highlight,
                 geometry: geometry,
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    size: geometry.size,
-                    painter: MeetingGridPainter(
-                      shading: widget.shading,
-                      geometry: geometry,
-                      preview: _preview,
-                      transition: _fade.value,
-                      highlighted: () => widget.highlight?.shown,
-                      repaint: Listenable.merge([
-                        _fade.controller,
-                        widget.highlight,
-                      ]),
-                      colors: colors,
-                      textStyle: textStyle,
-                      scaler: scaler,
-                      direction: direction,
-                      onToggle: widget.onPaint == null ? null : _toggle,
-                    ),
-                  ),
+                child: _GridPaint(
+                  cells: widget,
+                  geometry: geometry,
+                  preview: _preview,
+                  fade: _fade,
+                  onToggle: widget.onPaint == null ? null : _toggle,
                 ),
               ),
             ),
@@ -252,44 +236,79 @@ class _MeetingGridCellsState extends State<MeetingGridCells>
   }
 }
 
+/// 칸 그림([MeetingGridPainter]). 입력과 한눈에 보기 사이는 섞여 바뀐다([MeetingViewFade])
+class _GridPaint extends StatefulWidget {
+  const _GridPaint({
+    required this.cells,
+    required this.geometry,
+    required this.preview,
+    required this.fade,
+    required this.onToggle,
+  });
+
+  final MeetingGridCells cells;
+  final MeetingGridGeometry geometry;
+  final Map<MeetingCell, MeetingAnswer>? preview;
+  final MeetingAnswerFade fade;
+  final ValueChanged<MeetingCell>? onToggle;
+
+  @override
+  State<_GridPaint> createState() => _GridPaintState();
+}
+
+class _GridPaintState extends State<_GridPaint>
+    with SingleTickerProviderStateMixin {
+  late final _view = MeetingViewFade(this, viewing: widget.cells.viewing);
+
+  @override
+  void didUpdateWidget(_GridPaint oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _view.show(
+      widget.cells.viewing,
+      animate: !MediaQuery.disableAnimationsOf(context),
+    );
+  }
+
+  @override
+  void dispose() {
+    _view.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final _GridPaint(:cells, :fade) = widget;
+    final highlight = cells.highlight;
+    final share = _view.controller;
+    return RepaintBoundary(
+      child: CustomPaint(
+        size: widget.geometry.size,
+        painter: MeetingGridPainter(
+          shading: cells.shading,
+          geometry: widget.geometry,
+          preview: widget.preview,
+          transition: fade.value,
+          viewing: cells.viewing,
+          viewShare: () => share.value,
+          highlighted: () => highlight?.shown,
+          repaint: Listenable.merge([fade.controller, share, highlight]),
+          colors: MeetingGridColors.of(context),
+          textStyle: Theme.of(context).textTheme.bodyMedium!,
+          scaler: MediaQuery.textScalerOf(context),
+          direction: Directionality.of(context),
+          onToggle: widget.onToggle,
+        ),
+      ),
+    );
+  }
+}
+
 /// 화면 자리 [global]의 지금 격자([context]) 안 자리. 누른 뒤 화면이 굴렀으면 포인터 이벤트의 격자 안 자리는
 /// 누를 때 자리 기준이라 쓰지 않는다
 Offset? _localIn(BuildContext context, Offset global) {
   final box = context.mounted ? context.findRenderObject() : null;
   return box is RenderBox && box.attached ? box.globalToLocal(global) : null;
 }
-
-/// 터치의 누르기(한 칸)와 길게 누른 뒤 끌기(여러 칸)
-Map<Type, GestureRecognizerFactory> _touchGestures({
-  required ValueChanged<Offset> onTap,
-  required ValueChanged<Offset> onStart,
-  required ValueChanged<Offset> onMove,
-  required ValueChanged<Offset> onEnd,
-  required VoidCallback onCancel,
-}) => {
-  TapGestureRecognizer:
-      GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-        () => TapGestureRecognizer(supportedDevices: _touchDevices),
-        (recognizer) =>
-            recognizer.onTapUp = (details) => onTap(details.localPosition),
-      ),
-  LongPressGestureRecognizer:
-      GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-        () => LongPressGestureRecognizer(supportedDevices: _touchDevices),
-        (recognizer) => recognizer
-          ..onLongPressStart = (details) {
-            HapticFeedback.selectionClick();
-            onStart(details.globalPosition);
-          }
-          ..onLongPressMoveUpdate = (details) {
-            onMove(details.globalPosition);
-          }
-          ..onLongPressEnd = (details) {
-            onEnd(details.globalPosition);
-          }
-          ..onLongPressCancel = onCancel,
-      ),
-};
 
 /// 추천 시간 카드를 고정하면 그 칸이 화면에 보이게 굴린다(애니메이션을 줄였으면 바로). 마우스를 올린 것만으로는
 /// 굴리지 않는다
@@ -347,53 +366,4 @@ class _RevealPinnedState extends State<_RevealPinned> {
 
   @override
   Widget build(BuildContext context) => widget.child;
-}
-
-/// 바뀐 내 칸을 이전 답에서 지금 답으로 짧게 섞는다
-class _AnswerFade {
-  _AnswerFade(TickerProvider vsync)
-    : controller = AnimationController(
-        vsync: vsync,
-        duration: const Duration(milliseconds: 180),
-        value: 1,
-      );
-
-  final AnimationController controller;
-
-  /// 섞기 시작한 이전 답(칸 자리마다)
-  List<MeetingAnswer>? _from;
-
-  /// 끄는 동안 이미 보인 결과. 다음 바뀜에서 이 칸은 섞지 않는다
-  Map<MeetingCell, MeetingAnswer>? shown;
-
-  /// [before]에서 [after]로 바뀌었다. 내 답이 바뀐 칸이 있으면 섞는다
-  void changed(
-    MeetingShading before,
-    MeetingShading after, {
-    required bool animate,
-  }) {
-    final shown = this.shown;
-    this.shown = null;
-    if (!animate || before.grid != after.grid) return;
-    final from = [
-      for (final cell in before.grid.cells)
-        shown?[cell] ?? before.answerAt(cell),
-    ];
-    if (!after.grid.cells.any(
-      (cell) => from[cell.index] != after.answerAt(cell),
-    )) {
-      return;
-    }
-    _from = from;
-    controller.forward(from: 0);
-  }
-
-  MeetingGridTransition? value() {
-    final from = _from;
-    return from == null || controller.isCompleted
-        ? null
-        : (from: from, progress: Curves.easeOut.transform(controller.value));
-  }
-
-  void dispose() => controller.dispose();
 }

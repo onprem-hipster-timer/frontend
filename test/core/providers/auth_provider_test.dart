@@ -279,7 +279,7 @@ void main() {
   });
 
   group('로그아웃', () {
-    test('리프레시 토큰을 폐기하고 토큰과 적어 둔 게스트 모임을 지운 뒤 미인증이 된다', () async {
+    test('리프레시 토큰만 폐기하고 토큰과 적어 둔 게스트 모임을 지운 뒤 미인증이 된다', () async {
       harness = await AuthTestHarness.create();
       final container = await boot();
       await harness.prefs.setString(guestMeetingKey, 'guest-uid meeting-1');
@@ -290,10 +290,7 @@ void main() {
       expect(harness.server.revoked, ['rt-0']);
       expect(await harness.storedTokens(), isNull);
       expect(harness.prefs.getString(guestMeetingKey), isNull);
-      expect(harness.server.browserPaths, [
-        '/identity/self-service/logout/browser',
-        '/identity/self-service/logout',
-      ]);
+      expect(harness.server.paths, ['/oauth2/revoke']);
     });
 
     test('폐기 요청이 닿지 않아도 토큰을 지우고 미인증이 된다', () async {
@@ -337,7 +334,7 @@ void main() {
             : (jsonDecode(raw) as Map<String, dynamic>)['return_to'] as String;
       }
 
-      test('폐기와 로그인 세션 끝내기 뒤 브라우저를 로그아웃 주소로 보내고, 떠나는 동안 상태는 그대로다', () async {
+      test('리프레시 토큰을 폐기한 뒤 브라우저를 로그아웃 주소로 보내고, 떠나는 동안 상태는 그대로다', () async {
         final container = await bootWithIdToken();
         await harness.prefs.setString(guestMeetingKey, 'guest-uid meeting-1');
 
@@ -346,11 +343,7 @@ void main() {
         final out = harness.redirects.single;
         expect(out.path, '/oauth2/sessions/logout');
         expect(out.queryParameters['id_token_hint'], testIdToken());
-        expect(harness.server.revoked, ['rt-0']);
-        expect(harness.server.browserPaths, [
-          '/identity/self-service/logout/browser',
-          '/identity/self-service/logout',
-        ]);
+        expect(harness.server.paths, ['/oauth2/revoke']);
         expect(await harness.storedTokens(), isNull);
         expect(harness.prefs.getString(guestMeetingKey), isNull);
         expect(container.read(authProvider), isA<AuthAuthenticated>());
@@ -435,17 +428,14 @@ void main() {
       return boot();
     }
 
-    test('게스트가 로그아웃해도 리프레시 토큰을 폐기하고 인증 서버의 로그인 세션을 끝낸다', () async {
+    test('게스트가 로그아웃해도 리프레시 토큰을 폐기한다', () async {
       final container = await bootGuest();
 
       await container.read(authProvider.notifier).signOut();
 
       expect(container.read(authProvider), isA<AuthUnauthenticated>());
       expect(harness.server.revoked, ['rt-guest']);
-      expect(harness.server.browserPaths, [
-        '/identity/self-service/logout/browser',
-        '/identity/self-service/logout',
-      ]);
+      expect(harness.server.paths, ['/oauth2/revoke']);
       expect(await harness.storedTokens(), isNull);
     });
 
@@ -557,38 +547,14 @@ void main() {
       expect(harness.prefs.getString(guestMeetingKey), isNull);
     });
 
-    test('따로 두면 이 브라우저의 게스트 로그인 세션을 끝내 로그인 화면이 회원 로그인 방법을 모두 보인다', () async {
+    test('따로 둘 때는 인증 서버에 요청하지 않는다', () async {
       final container = await bootGuest();
 
       await container
           .read(authProvider.notifier)
           .keepGuestForImport(login: meetingLogin);
 
-      expect(harness.server.browserPaths, [
-        '/identity/self-service/logout/browser',
-        '/identity/self-service/logout',
-      ]);
-      expect(harness.server.revoked, isEmpty);
-    });
-
-    test('게스트 로그인 세션이 이미 끝났거나 인증 서버에 닿지 않아도 토큰을 따로 두고 true다', () async {
-      for (final gone in [true, false]) {
-        final container = await bootGuest();
-        harness.server
-          ..browserSessionGone = gone
-          ..browserFails = !gone;
-
-        expect(
-          await container
-              .read(authProvider.notifier)
-              .keepGuestForImport(login: meetingLogin),
-          isTrue,
-          reason: gone ? '세션 없음' : '닿지 않음',
-        );
-        expect(await store.read('meeting-1'), isNotNull);
-        expect(await harness.storedTokens(), isNull);
-        await store.drop('meeting-1');
-      }
+      expect(harness.server.paths, isEmpty);
     });
 
     test('두 번 눌러도 두 번째는 따로 두지 않고 첫 번째에 따로 둔 토큰을 그대로 둔다', () async {
@@ -596,15 +562,13 @@ void main() {
       final notifier = container.read(authProvider.notifier);
       final guestTokens = await harness.storedTokens();
       await notifier.keepGuestForImport(login: meetingLogin);
-      harness.server.browserPaths.clear();
 
       expect(await notifier.keepGuestForImport(login: meetingLogin), isFalse);
       expect(
         (await store.read('meeting-1'))?.refreshToken,
         guestTokens?.refreshToken,
       );
-      expect(harness.server.browserPaths, isEmpty);
-      expect(harness.server.revoked, isEmpty);
+      expect(harness.server.paths, isEmpty);
     });
 
     group('게스트의 ID 토큰이 있으면', () {
@@ -637,10 +601,7 @@ void main() {
                   as Map<String, dynamic>;
           expect(pending['return_to'], meetingLogin);
           expect(pending['state'], out.queryParameters['state']);
-          expect(harness.server.browserPaths, [
-            '/identity/self-service/logout/browser',
-            '/identity/self-service/logout',
-          ]);
+          expect(harness.server.paths, isEmpty);
           expect((await store.read('meeting-1'))?.refreshToken, 'rt-guest');
           expect(await harness.storedTokens(), isNull);
           expect(harness.server.revoked, isEmpty);
@@ -744,7 +705,7 @@ void main() {
       );
       expect(unknown.read(authProvider), isA<AuthGuest>());
       expect(await harness.storedTokens(), isNotNull);
-      expect(harness.server.browserPaths, isEmpty, reason: '로그인 세션은 그대로');
+      expect(harness.server.paths, isEmpty);
     });
 
     test('따로 둔 토큰이 아직 유효하면 인증 서버에 묻지 않고 그 게스트 토큰을 주며 인증 상태는 그대로다', () async {

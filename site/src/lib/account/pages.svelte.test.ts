@@ -4347,3 +4347,270 @@ describe('Kratos가 보낸 모르는 메시지', () => {
     );
   });
 });
+
+describe('이 브라우저에 남은 로그인 세션', () => {
+  const self = `${AUTH_PUBLIC_URL}/identity/self-service`;
+
+  const ended: Array<[string, Answer[]]> = [
+    ['/logout/browser', [{ status: 200, body: { logout_url: `${self}/logout?token=t` } }]],
+    ['/logout?token=t', [{ status: 204, body: {} }]]
+  ];
+
+  // 남은 세션의 계정을 다시 확인하는 플로우. 그 계정의 식별자가 숨은 칸에 들어 있다
+  function leftover(base: Flow): Flow {
+    base.ui.nodes.push({
+      attributes: { name: 'identifier', value: 'other@example.com' },
+      messages: []
+    });
+
+    return { ...base, refresh: true };
+  }
+
+  // 보낸 요청의 메서드와 주소(쿼리 없이)
+  function paths(sent: Sent[]) {
+    return sent.map((s) => `${s.method} ${s.url.split('?')[0]}`);
+  }
+
+  const loginBrowser = `GET ${self}/login/browser`;
+
+  beforeEach(() => {
+    openAt('?login_challenge=ch-1');
+    fakeTurnstile();
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'turnstile');
+  });
+
+  it('로그인 화면을 열 때 남은 세션이 있으면 그 세션을 한 번 끝내고 새 플로우로 로그인 폼을 보인다', async () => {
+    const sent = auth([
+      [
+        '/login/browser',
+        [
+          { status: 200, body: leftover(challengedFlow('l1', 'x=1')) },
+          { status: 200, body: challengedFlow('l2', 'x=1') }
+        ]
+      ],
+      ...ended,
+      ['/submit', [{ status: 400, body: challengedFlow('l2', 'x=1') }]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByLabelText('이메일').fill('haneul@example.com');
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('momeet-2026');
+    await screen.getByRole('button', { name: '로그인' }).click();
+
+    await vi.waitFor(() => expect(sent.some((s) => s.method === 'POST')).toBe(true));
+    expect(paths(sent)).toEqual([
+      loginBrowser,
+      `GET ${self}/logout/browser`,
+      `GET ${self}/logout`,
+      loginBrowser,
+      `POST ${self}/submit`
+    ]);
+    expect(sent[3].url).toContain('login_challenge=ch-1');
+    expect(JSON.parse(sent[4].body)).toMatchObject({
+      identifier: 'haneul@example.com',
+      csrf_token: 'csrf-l2'
+    });
+  });
+
+  it('남은 세션을 끝내는 동안은 기다리는 표시만 두고 남은 계정의 폼을 그리지 않는다', async () => {
+    let finish: (answer: { status: number; body: AuthBody }) => void = () => {};
+
+    const logoutPending = new Promise<{ status: number; body: AuthBody }>(
+      (resolve) => (finish = resolve)
+    );
+
+    auth([
+      [
+        '/login/browser',
+        [
+          { status: 200, body: leftover(challengedFlow('l1', 'x=1')) },
+          { status: 200, body: challengedFlow('l2', 'x=1') }
+        ]
+      ],
+      ['/logout/browser', [logoutPending]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.container.querySelectorAll('input, form, h1')).toHaveLength(0);
+    finish({ status: 401, body: {} });
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+  });
+
+  it('남은 세션이 없으면 세션을 끝내는 요청 없이 로그인 폼을 보인다', async () => {
+    const sent = auth([['/login/browser', [{ status: 200, body: challengedFlow('l1', 'x=1') }]]]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    expect(paths(sent)).toEqual([loginBrowser]);
+  });
+
+  it('세션이 이미 끝나 있으면 새 플로우를 만들어 로그인 폼을 보인다', async () => {
+    const sent = auth([
+      [
+        '/login/browser',
+        [
+          { status: 200, body: leftover(challengedFlow('l1', 'x=1')) },
+          { status: 200, body: challengedFlow('l2', 'x=1') }
+        ]
+      ],
+      ['/logout/browser', [{ status: 401, body: { error: { id: 'session_inactive' } } }]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    expect(paths(sent)).toEqual([loginBrowser, `GET ${self}/logout/browser`, loginBrowser]);
+  });
+
+  for (const [label, answer] of [
+    ['연결할 수 없어도', null],
+    ['서버가 실패해도', { status: 500, body: {} }]
+  ] as const) {
+    it(`남은 세션을 끝내는 요청이 ${label} 받은 플로우로 로그인 폼을 보인다`, async () => {
+      const sent = auth([
+        ['/login/browser', [{ status: 200, body: leftover(challengedFlow('l1', 'x=1')) }]],
+        ['/logout/browser', answer ? [answer] : []]
+      ]);
+
+      const screen = await render(LoginPage);
+
+      await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+      expect(paths(sent)).toEqual([loginBrowser, `GET ${self}/logout/browser`]);
+    });
+  }
+
+  it('모임 로그인을 열 때 남은 세션이 있으면 그 세션을 끝내고 참여 방법부터 보인다', async () => {
+    const sent = auth([
+      [
+        '/login/browser',
+        [
+          { status: 200, body: leftover(meetingFlow('l1')) },
+          { status: 200, body: meetingFlow('l2', [googleNode]) }
+        ]
+      ],
+      ...ended
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('heading', { name: '모임 참여' })).toBeVisible();
+    await expect
+      .element(screen.getByRole('button', { name: 'Google 계정으로 계속하기' }))
+      .toBeVisible();
+    expect(screen.container.querySelectorAll('input')).toHaveLength(0);
+    expect(paths(sent)).toEqual([
+      loginBrowser,
+      `GET ${self}/logout/browser`,
+      `GET ${self}/logout`,
+      loginBrowser
+    ]);
+  });
+
+  it('게스트 세션이 남은 모임 로그인에서 게스트로 참여하면 새 플로우로 로그인 제출을 보낸다', async () => {
+    const sent = auth([
+      [
+        '/login/browser',
+        [
+          { status: 200, body: leftover(meetingFlow('l1')) },
+          { status: 200, body: meetingFlow('l2') }
+        ]
+      ],
+      ...ended,
+      [guestLookup, [{ status: 200, body: { handle: 'g1@guest.invalid' } }]],
+      ['/submit', [googleRedirect()]]
+    ]);
+
+    const screen = await render(LoginPage);
+
+    await screen.getByRole('button', { name: '게스트로 참여' }).click();
+    await screen.getByLabelText('닉네임').fill('민수');
+    await screen.getByLabelText('비밀번호', { exact: true }).click();
+    await screen.getByLabelText('비밀번호', { exact: true }).fill('1234');
+    await screen.getByRole('button', { name: /^(들어가기|참여하기)$/ }).click();
+
+    await vi.waitFor(() => expect(location.hash).toBe('#accounts.google.com'));
+
+    const submit = sent.find((s) => s.url.includes('/submit'));
+
+    expect(submit?.url).toBe(`${self}/submit?flow=l2`);
+    expect(JSON.parse(submit?.body ?? '{}')).toMatchObject({
+      identifier: 'g1@guest.invalid',
+      csrf_token: 'csrf-l2'
+    });
+  });
+
+  it('인가 요청 없이 연 로그인 플로우는 남은 세션의 플로우여도 세션을 끝내지 않는다', async () => {
+    const sent = auth([['/login/flows', [{ status: 200, body: leftover(flow('l9')) }]]]);
+
+    openAt('?flow=l9');
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    expect(paths(sent)).toEqual([`GET ${self}/login/flows`]);
+  });
+
+  it('회원가입 화면에서 Google을 누를 때 남은 세션이 있으면 그 세션을 끝내고 새 로그인 플로우로 Google을 시작한다', async () => {
+    const sent = auth([
+      ['/registration/browser', [{ status: 200, body: flow('r1', [googleNode]) }]],
+      [
+        '/login/browser',
+        [
+          { status: 200, body: leftover(challengedFlow('l1', 'x=1')) },
+          { status: 200, body: { ...challengedFlow('l2', 'x=1') } }
+        ]
+      ],
+      ...ended,
+      ['/submit', [googleRedirect()]]
+    ]);
+
+    const screen = await render(RegistrationPage);
+
+    await screen.getByRole('button', { name: 'Google 계정으로 계속하기' }).click();
+
+    await vi.waitFor(() => expect(location.hash).toBe('#accounts.google.com'));
+    expect(sent.find((s) => s.method === 'POST')?.url).toBe(`${self}/submit?flow=l2`);
+    expect(paths(sent)).toContain(`GET ${self}/logout/browser`);
+  });
+
+  it('비밀번호 변경 화면은 이 브라우저의 세션을 끝내지 않는다', async () => {
+    const settings = { ...flow('s1'), identity: { traits: { email: 'haneul@example.com' } } };
+    const sent = auth([['/settings/flows', [{ status: 200, body: settings }]]]);
+
+    openAt('?flow=s1');
+    const screen = await render(SettingsPage);
+
+    await expect.element(screen.getByLabelText('새 비밀번호', { exact: true })).toBeVisible();
+    expect(sent.some((s) => s.url.includes('/logout'))).toBe(false);
+  });
+
+  it('비밀번호 재설정 화면은 열 때 이 브라우저의 세션을 끝내지 않는다', async () => {
+    localStorage.setItem('FlutterSecureStorage.momeet.oauth_tokens', 'sealed');
+
+    const sent = auth([
+      [
+        '/recovery/browser',
+        [{ status: 400, body: { error: { id: 'session_already_available' } } }]
+      ],
+      [
+        '/sessions/whoami',
+        [{ status: 200, body: { identity: { traits: { email: 'haneul@example.com' } } } }]
+      ]
+    ]);
+
+    const screen = await render(RecoveryPage);
+
+    await expect
+      .element(
+        screen.getByText(/^haneul@example\.com\s+이 주소로 비밀번호 변경 코드를 보냅니다\.$/)
+      )
+      .toBeVisible();
+    expect(sent.some((s) => s.url.includes('/logout'))).toBe(false);
+  });
+});

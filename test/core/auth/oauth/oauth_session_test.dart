@@ -19,12 +19,11 @@ import 'package:oauth2/oauth2.dart' as oauth2;
 final _redirect = Uri.parse('https://app.example.com/oauth/callback');
 final _tokenEndpoint = Uri.parse('https://auth.example.com/oauth2/token');
 
-OAuthClient _client(http.Client http, {http.Client? browser}) => OAuthClient(
+OAuthClient _client(http.Client http) => OAuthClient(
   http,
   authUrl: 'https://auth.example.com',
   clientId: 'app-web',
   audience: 'momeet-api',
-  browserClient: browser,
 );
 
 /// [verifier]로 만든 인가 요청의 code_challenge
@@ -56,7 +55,7 @@ class _FakeAuthServer {
 
   final DateTime Function() _now;
 
-  /// 쿠키 없이 온 요청의 경로
+  /// 인증 서버에 온 요청의 경로
   final paths = <String>[];
 
   /// /oauth2/token에 온 form
@@ -108,37 +107,6 @@ class _FakeAuthServer {
       'scope': 'openid offline_access',
       'token_type': 'bearer',
     });
-  }
-}
-
-/// 인증 서버의 브라우저 로그인 세션. 쿠키를 함께 보내는 클라이언트로 온 요청만 받는다
-class _BrowserSession {
-  /// 받은 요청(메서드, 주소, Accept)
-  final requests = <String>[];
-
-  /// 로그인 세션이 있는지. 없으면 로그아웃 시작에 401로 답한다
-  bool active = true;
-
-  /// 요청이 닿지 않는다
-  bool unreachable = false;
-
-  Future<http.Response> handle(http.Request request) async {
-    requests.add(
-      '${request.method} ${request.url} ${request.headers['Accept']}',
-    );
-    if (unreachable) throw http.ClientException('unreachable', request.url);
-    if (request.url.path.endsWith('/logout/browser')) {
-      return active
-          ? _json(200, {
-              'logout_url':
-                  'https://auth.example.com/identity/self-service/logout?token=lt',
-            })
-          : _json(401, {
-              'error': {'id': 'session_inactive'},
-            });
-    }
-    active = false;
-    return http.Response('', 204);
   }
 }
 
@@ -252,7 +220,6 @@ void main() {
     CrossTabLock lock = const NoCrossTabLock(),
     TabStorage? tabStorage,
     Future<void> Function(Uri url)? redirect,
-    _BrowserSession? browser,
   }) async {
     if (stored != null) {
       FlutterSecureStorage.setMockInitialValues({
@@ -262,10 +229,7 @@ void main() {
     final store = OAuthTokenStore(storage);
     await store.load();
     return OAuthSession(
-      client: _client(
-        MockClient(server.handle),
-        browser: browser == null ? null : MockClient(browser.handle),
-      ),
+      client: _client(MockClient(server.handle)),
       tokenStore: store,
       pendingStore: PendingAuthorizationStore(tabStorage ?? tab),
       redirectUri: _redirect,
@@ -919,56 +883,7 @@ void main() {
       ]);
     });
 
-    test('웹에서 로그아웃하면 폐기와 함께 쿠키를 보내는 요청으로 인증 서버의 로그인 세션도 끝낸다', () async {
-      final browser = _BrowserSession();
-      final session = await start(
-        stored: tokens(const Duration(minutes: 5)),
-        browser: browser,
-      );
-
-      await session.signOut();
-
-      expect(browser.requests, [
-        'GET https://auth.example.com/identity/self-service/logout/browser application/json',
-        'GET https://auth.example.com/identity/self-service/logout?token=lt application/json',
-      ]);
-      expect(browser.active, isFalse);
-      expect(server.paths, ['/oauth2/revoke']);
-      expect(server.revokeForms.single['token'], 'rt-1');
-      expect(await _stored(), isNull);
-    });
-
-    test('인증 서버에 로그인 세션이 없으면 로그아웃 주소를 묻는 요청만 보내고 로그아웃은 끝난다', () async {
-      final browser = _BrowserSession()..active = false;
-      final session = await start(
-        stored: tokens(const Duration(minutes: 5)),
-        browser: browser,
-      );
-
-      await session.signOut();
-
-      expect(browser.requests, hasLength(1));
-      expect(browser.requests.single, contains('/logout/browser'));
-      expect(session.hasSession, isFalse);
-      expect(await _stored(), isNull);
-    });
-
-    test('인증 서버의 로그인 세션을 끝내는 요청이 닿지 않아도 로그아웃은 끝나고 저장소는 비어 있다', () async {
-      final browser = _BrowserSession()..unreachable = true;
-      final session = await start(
-        stored: tokens(const Duration(minutes: 5)),
-        browser: browser,
-      );
-
-      await session.signOut();
-
-      expect(browser.requests, hasLength(1));
-      expect(server.revokeForms.single['token'], 'rt-1');
-      expect(session.hasSession, isFalse);
-      expect(await _stored(), isNull);
-    });
-
-    test('웹이 아니면 로그아웃할 때 폐기 요청만 보낸다', () async {
+    test('로그아웃할 때 인증 서버에는 폐기 요청만 보낸다', () async {
       final session = await start(stored: tokens(const Duration(minutes: 5)));
 
       await session.signOut();
@@ -1073,15 +988,12 @@ void main() {
       'https://auth.example.com/oauth2/sessions/logout',
     );
 
-    test('ID 토큰이 있으면 폐기와 로그인 세션 끝내기, 토큰 삭제를 마친 뒤 브라우저를 로그아웃 주소로 보낸다', () async {
-      final browser = _BrowserSession();
+    test('ID 토큰이 있으면 폐기와 토큰 삭제를 마친 뒤 브라우저를 로그아웃 주소로 보낸다', () async {
       final seen = <String>[];
       final session = await start(
         stored: tokens(const Duration(minutes: 5), id: _idToken),
-        browser: browser,
         redirect: (url) async {
           seen.add('revoke ${server.revokeForms.length}');
-          seen.add('browser ${browser.requests.length}');
           seen.add('stored ${await _stored()}');
           redirects.add(url);
         },
@@ -1089,7 +1001,8 @@ void main() {
 
       expect(await session.signOut(returnTo: '/meetings/abc'), isTrue);
 
-      expect(seen, ['revoke 1', 'browser 2', 'stored null']);
+      expect(seen, ['revoke 1', 'stored null']);
+      expect(server.paths, ['/oauth2/revoke']);
       final url = redirects.single;
       expect(url.replace(query: ''), logoutEndpoint.replace(query: ''));
       expect(url.queryParametersAll, {
@@ -1139,31 +1052,24 @@ void main() {
       ),
       ('ID 토큰이 JWT가 아니면', 'not-a-jwt'),
     ]) {
-      test(
-        '$label 브라우저를 보내지 않고 로그아웃 요청도 남기지 않으며, 폐기와 로그인 세션 끝내기는 하고 토큰은 지운다',
-        () async {
-          final browser = _BrowserSession();
-          final session = await start(
-            stored: tokens(const Duration(minutes: 5), id: idToken),
-            browser: browser,
-          );
+      test('$label 브라우저를 보내지 않고 로그아웃 요청도 남기지 않으며, 폐기는 하고 토큰은 지운다', () async {
+        final session = await start(
+          stored: tokens(const Duration(minutes: 5), id: idToken),
+        );
 
-          expect(await session.signOut(returnTo: '/meetings/abc'), isFalse);
+        expect(await session.signOut(returnTo: '/meetings/abc'), isFalse);
 
-          expect(redirects, isEmpty);
-          expect(tab.values, isEmpty);
-          expect(server.revokeForms.single['token'], 'rt-1');
-          expect(browser.requests, hasLength(2));
-          expect(session.hasSession, isFalse);
-          expect(await _stored(), isNull);
-        },
-      );
+        expect(redirects, isEmpty);
+        expect(tab.values, isEmpty);
+        expect(server.paths, ['/oauth2/revoke']);
+        expect(session.hasSession, isFalse);
+        expect(await _stored(), isNull);
+      });
     }
 
-    test('폐기 요청과 로그인 세션 끝내기가 닿지 않아도 브라우저를 로그아웃 주소로 보낸다', () async {
+    test('폐기 요청이 닿지 않아도 브라우저를 로그아웃 주소로 보낸다', () async {
       final session = await start(
         stored: tokens(const Duration(minutes: 5), id: _idToken),
-        browser: _BrowserSession()..unreachable = true,
       );
       server.revokeFails = true;
 
