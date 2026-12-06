@@ -3580,6 +3580,75 @@ describe('연결된 앱 화면', () => {
   });
 });
 
+const privacyNotice =
+  '이 앱은 받아 간 정보를 자체 방침에 따라 보관하고, 국외에서 처리할 수 있어요. 연결은 언제든 끊을 수 있어요. 자세히 보기';
+
+describe('승인 화면의 정보 처리 안내', () => {
+  async function expectNotice(screen: Awaited<ReturnType<typeof render>>) {
+    const link = screen.getByRole('link', { name: '개인정보처리방침에서 자세히 보기' });
+
+    await expect
+      .element(screen.getByText(/^이 앱은 받아 간 정보를/))
+      .toHaveTextContent(privacyNotice);
+    await expect.element(link).toHaveTextContent('자세히 보기');
+    await expect.element(link).toHaveAttribute('href', '/privacy');
+    await expect.element(link).toHaveAttribute('target', '_blank');
+    await expect.element(link).toHaveAttribute('rel', 'noopener');
+  }
+
+  it('주소로 된 클라이언트면 이동할 주소 아래, 계속하기 위에 안내와 개인정보처리방침 링크를 새 탭으로 둔다', async () => {
+    const { screen } = await openUrlClient(urlClient());
+
+    await expectNotice(screen);
+
+    const notice = screen.getByText(/^이 앱은 받아 간 정보를/).element();
+
+    const place = (node: Node) => notice.compareDocumentPosition(node);
+
+    expect(
+      place(screen.getByText('이동할 주소').element()) & Node.DOCUMENT_POSITION_PRECEDING
+    ).toBeTruthy();
+    expect(
+      place(screen.getByRole('button', { name: '계속하기' }).element()) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('주소로 되지 않은 클라이언트도 계속하기 위에 같은 안내와 링크를 둔다', async () => {
+    openAt('?consent_challenge=cc-1');
+
+    auth([
+      [
+        '/consent/request',
+        [
+          {
+            status: 200,
+            body: { client_id: 'c1', client_name: '스터디 플래너', requested_scope: ['openid'] }
+          }
+        ]
+      ]
+    ]);
+
+    const screen = await render(ConsentPage);
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+    await expectNotice(screen);
+  });
+
+  it('요청을 읽지 못해 버튼이 없으면 안내도 두지 않는다', async () => {
+    openAt('?consent_challenge=cc-1');
+
+    auth([['/consent/request', [{ status: 404, body: { error: { id: 'not_found' } } }]]]);
+
+    const screen = await render(ConsentPage);
+
+    await expect.element(screen.getByRole('alert')).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).not.toBeInTheDocument();
+    await expect.element(screen.getByText(/^이 앱은 받아 간 정보를/)).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('link', { name: /자세히 보기/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('오류 화면', () => {
   it('오류 ID와 Kratos의 설명을 보이고, 그 밖의 필드는 보이지 않는다', async () => {
     auth([
