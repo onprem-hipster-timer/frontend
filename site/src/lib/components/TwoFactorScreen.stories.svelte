@@ -51,9 +51,6 @@
 <!-- 앱의 설정에서 열었다 -->
 <Story name="등록" exportName="Enrol" />
 
-<!-- 2차 인증을 요구하는 클라이언트의 로그인 중에 등록하지 않은 계정이 왔다 -->
-<Story name="로그인 중 등록" exportName="EnrolDuringLogin" args={{ reason: 'login' }} />
-
 <Story name="새 기기에 등록" exportName="EnrolReplace" args={{ reason: 'replace' }} />
 
 <Story

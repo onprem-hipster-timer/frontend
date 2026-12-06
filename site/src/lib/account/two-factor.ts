@@ -25,11 +25,6 @@ export function secondFactorStep(flow: Flow): SecondFactorStep | null {
   return 'enrol';
 }
 
-// 인가 요청을 2차 인증으로 잇는 주소. refresh=true라 이미 2차 인증을 마친 세션에서도 코드를 새로 받는다
-export function secondFactorLoginUrl(loginChallenge: string): string {
-  return browserFlowUrl('login', { refresh: 'true', aal: 'aal2', login_challenge: loginChallenge });
-}
-
 // 승인 화면이 2차 인증을 받고 돌아왔다는 표시. 승인 화면은 이 표시가 있으면 2차 인증으로 다시 자동으로 보내지 않는다
 export const secondFactorMark = 'second_factor';
 

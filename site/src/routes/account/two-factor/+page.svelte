@@ -22,23 +22,19 @@
     hasRecoveryCodes,
     reauthUrl,
     recoveryCodes,
-    secondFactorLoginUrl,
     sendVerified,
     totpSetup,
     twoFactorView
   } from '#lib/account/two-factor.js';
 
   // 2차 인증 화면. 설정 플로우로 인증 앱을 등록하고 복구 코드를 받으며, 등록한 계정은 새 기기 등록·새 복구 코드·끄기를 한다.
-  // 주소에 받는 값: flow(설정 플로우), login_challenge(로그인 중 클라이언트가 요구해 온 경우. 마치면 그 인가 요청의 2차 인증으로 간다),
-  // return_to(돌아갈 주소. 설정 플로우를 만들 때 Kratos에 넘겨 Kratos가 허용한 주소만 쓴다. 승인 화면이면 마친 뒤 그 화면으로 간다)
-  let challenge = $state<string | null>(null);
-
+  // 주소에 받는 값: flow(설정 플로우), return_to(돌아갈 주소. 설정 플로우를 만들 때 Kratos에 넘겨 Kratos가 허용한 주소만 쓴다. 승인 화면이면 마친 뒤 그 화면으로 간다)
   let returnTo = $state<string | null>(null);
 
   let code = $state('');
 
-  // 로그인 중 클라이언트가 요구해 왔거나(login), 새 기기로 바꾸는 중(replace)이다
-  let reason = $state<'login' | 'replace' | null>(null);
+  // 새 기기로 바꾸는 중이다
+  let reason = $state<'replace' | null>(null);
 
   // 인증 앱을 등록하고 복구 코드를 만드는 중이면 등록 화면을 그대로 둔다
   let enrolling = $state(false);
@@ -59,19 +55,17 @@
 
   const view = $derived(screen.flow && (enrolling ? 'enrol' : twoFactorView(screen.flow)));
 
-  const returnHref = $derived(!challenge && backTo ? safeTarget(backTo, location.href) : null);
+  const returnHref = $derived(backTo ? safeTarget(backTo, location.href) : null);
 
   // 2차 인증을 요구한 승인 화면. 등록을 마치면 그 화면으로 돌아간다
-  const approvalBack = $derived(
-    !challenge && backTo ? approvalReturn(backTo, location.href) : null
-  );
+  const approvalBack = $derived(backTo ? approvalReturn(backTo, location.href) : null);
 
   // 다시 로그인한 뒤 돌아올 이 화면의 주소. 플로우가 있으면 그 플로우로 돌아온다
   function here(): string {
     const flow = screen.flow?.id;
 
     return flow
-      ? new URL(accountHref('two-factor', flow, challenge), location.href).href
+      ? new URL(accountHref('two-factor', flow, null), location.href).href
       : location.href;
   }
 
@@ -92,9 +86,9 @@
 
     keep();
 
-    // 이미 인증 앱을 등록한 계정이면 로그인 중에 더 할 일이 없다
-    if ((challenge || approvalBack) && screen.flow && twoFactorView(screen.flow) === 'manage') {
-      await continueLogin();
+    // 승인 화면에서 왔는데 이미 인증 앱을 등록한 계정이면 더 할 일이 없다
+    if (approvalBack && screen.flow && twoFactorView(screen.flow) === 'manage') {
+      await backToApproval();
     }
   }
 
@@ -121,17 +115,13 @@
     return !reauth && res.status === 200;
   }
 
-  async function continueLogin() {
-    if (challenge) {
-      await screen.apply({ kind: 'go', url: secondFactorLoginUrl(challenge), replace: true });
-    } else if (approvalBack) {
-      await screen.apply({ kind: 'go', url: approvalBack, replace: true });
-    }
+  async function backToApproval() {
+    if (approvalBack) await screen.apply({ kind: 'go', url: approvalBack, replace: true });
   }
 
-  // 로그인 중이면 그 인가 요청의 2차 인증으로, 승인 화면에서 왔으면 그 화면으로 가고, 아니면 관리 화면에 마쳤다고 알린다
+  // 승인 화면에서 왔으면 그 화면으로 가고, 아니면 관리 화면에 마쳤다고 알린다
   async function finish(text: string) {
-    if (challenge || approvalBack) return continueLogin();
+    if (approvalBack) return backToApproval();
 
     reason = null;
     screen.notice = { text, tone: 'info' };
@@ -200,9 +190,7 @@
   onMount(() => {
     const params = new URLSearchParams(location.search);
 
-    challenge = params.get('login_challenge');
     returnTo = params.get('return_to');
-    reason = challenge ? 'login' : null;
 
     screen.run(() => start(params.get('flow')));
   });
