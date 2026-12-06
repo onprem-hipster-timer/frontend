@@ -117,21 +117,9 @@ describe('afterLogin', () => {
     redirect_browser_to: 'http://localhost:8080/oauth2/auth?login_verifier=x'
   });
 
-  const toSecondFactor = `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&aal=aal2&login_challenge=ch1`;
-
-  it('2차 인증을 요구하는 클라이언트면 비밀번호 단계 뒤 Hydra 대신 같은 인가 요청의 2차 인증으로 간다', () => {
+  it('문서 주소를 client_id로 쓰는 클라이언트도 비밀번호 단계를 마치면 다른 로그인 플로우를 만들지 않고 Hydra가 준 주소로 간다', () => {
     const outcome = afterLogin(toHydra, 'ch1', loginFlow({ owner: 'client-id-metadata-document' }));
 
-    expect(outcome).toEqual({ kind: 'go', url: toSecondFactor, replace: true });
-  });
-
-  it('2차 인증을 요구하는 클라이언트라도 2차 인증 단계를 마치면 Hydra가 준 주소로 간다', () => {
-    const outcome = afterLogin(
-      toHydra,
-      'ch1',
-      loginFlow({ owner: 'client-id-metadata-document', requested_aal: 'aal2' })
-    );
-
     expect(outcome).toEqual({
       kind: 'go',
       url: 'http://localhost:8080/oauth2/auth?login_verifier=x',
@@ -139,17 +127,7 @@ describe('afterLogin', () => {
     });
   });
 
-  it('2차 인증을 요구하지 않는 클라이언트면 등록하지 않은 계정은 비밀번호만으로 Hydra가 준 주소로 간다', () => {
-    const outcome = afterLogin(toHydra, 'ch1', loginFlow({ owner: 'first-party' }));
-
-    expect(outcome).toEqual({
-      kind: 'go',
-      url: 'http://localhost:8080/oauth2/auth?login_verifier=x',
-      replace: true
-    });
-  });
-
-  it('2차 인증을 요구하는 클라이언트라도 비밀번호가 틀리면 그 플로우로 남는다', () => {
+  it('비밀번호가 틀리면 그 플로우로 남는다', () => {
     const wrong = loginFlow({ owner: 'client-id-metadata-document' });
 
     const outcome = afterLogin(res(400, wrong), 'ch1', wrong);

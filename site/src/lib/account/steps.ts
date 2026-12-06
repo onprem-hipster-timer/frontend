@@ -14,7 +14,6 @@ import {
   type SubmitValues
 } from './auth';
 import { errorNotice, settle, type Notice, type Outcome } from './outcome';
-import { requiresSecondFactor, secondFactorLoginUrl } from './two-factor';
 
 // 로그인 플로우를 만든 뒤. login_challenge로 만들지 못했고 연결 실패, 요청 제한, 서버 오류가 아니면
 // 그 인가 요청은 다시 써도 같으므로(만료되었거나 없는 요청) 로그인을 처음부터 시작해야 한다
@@ -32,9 +31,7 @@ export function afterLoginStart(
 }
 
 // 로그인 제출 뒤. login_challenge 없이 연 화면은 이어 갈 인가 요청이 없어 로그인했다는 것만 알리고,
-// 돌아갈 곳(return_to)이 있는 플로우면 Kratos가 준 그 주소로 간다.
-// 2차 인증을 요구하는 클라이언트의 로그인은 첫 단계를 마치면 같은 인가 요청의 2차 인증으로 간다. 등록하지 않은 계정이면
-// Kratos가 첫 단계만으로 인가 요청을 넘기기 때문이다
+// 돌아갈 곳(return_to)이 있는 플로우면 Kratos가 준 그 주소로 간다
 export function afterLogin(
   res: AuthResponse,
   loginChallenge: string | null,
@@ -56,18 +53,7 @@ export function afterLogin(
     return back ? { kind: 'go', url: back, replace: true } : { kind: 'signed-in' };
   }
 
-  const outcome = signedInGo(settle(res));
-
-  if (
-    outcome.kind === 'go' &&
-    loginChallenge &&
-    requiresSecondFactor(flow) &&
-    flow.requested_aal !== 'aal2'
-  ) {
-    return { kind: 'go', url: secondFactorLoginUrl(loginChallenge), replace: true };
-  }
-
-  return outcome;
+  return signedInGo(settle(res));
 }
 
 // 로그인을 마치고 auth가 준 주소로 갈 때는 쓴 로그인 화면을 방문 기록에 남기지 않는다

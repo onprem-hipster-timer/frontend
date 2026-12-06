@@ -1806,7 +1806,7 @@ describe('2차 인증 단계', () => {
   });
 });
 
-describe('2차 인증을 요구하는 클라이언트의 로그인', () => {
+describe('인가 요청 클라이언트의 owner에 따른 로그인', () => {
   beforeEach(() => openAt('?login_challenge=ch-1'));
 
   function clientFlow(owner: string): Flow {
@@ -1829,17 +1829,10 @@ describe('2차 인증을 요구하는 클라이언트의 로그인', () => {
     return visits;
   }
 
-  it('비밀번호를 마치면 Hydra 대신 같은 인가 요청의 2차 인증 플로우를 만들러 간다', async () => {
+  it('문서 주소를 client_id로 쓰는 클라이언트도 비밀번호를 마치면 다른 로그인 플로우를 만들지 않고 Kratos가 준 주소로 간다', async () => {
     const visits = await signInWithPassword('client-id-metadata-document');
 
-    await vi.waitFor(() =>
-      expect(visits).toEqual([
-        {
-          url: `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&aal=aal2&login_challenge=ch-1`,
-          type: 'replace'
-        }
-      ])
-    );
+    await vi.waitFor(() => expect(visits).toEqual([{ url: hydraContinue(), type: 'replace' }]));
   });
 
   it('다른 클라이언트면 비밀번호를 마치고 Kratos가 준 주소로 간다', async () => {
@@ -3351,7 +3344,7 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
   });
 });
 
-// auth가 10분 안에 마친 2차 인증이 없는 세션에 주는 응답. 인가 요청은 그대로 남는다
+// auth가 2차 인증을 거치지 않은 계정의 세션에 주는 응답. 인가 요청은 그대로 남는다
 const secondFactorRequired: Reply = {
   status: 403,
   body: { error: { id: 'second_factor_required', code: 403 } }

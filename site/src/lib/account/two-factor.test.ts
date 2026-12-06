@@ -7,7 +7,6 @@ import {
   approvalSecondFactorUrl,
   reauthUrl,
   recoveryCodes,
-  requiresSecondFactor,
   secondFactorLoginUrl,
   secondFactorStep,
   sendVerified,
@@ -101,16 +100,6 @@ describe('secondFactorStep', () => {
 
   it('2차 인증을 등록하지 않은 계정이면 칸이 없어 등록부터 한다', () => {
     expect(secondFactorStep(flow([], { requested_aal: 'aal2' }))).toBe('enrol');
-  });
-});
-
-describe('requiresSecondFactor', () => {
-  it('문서 주소를 client_id로 쓰는 클라이언트만 2차 인증을 요구한다', () => {
-    const owned = (owner: string) => flow([], { oauth2_login_request: { client: { owner } } });
-
-    expect(requiresSecondFactor(owned('client-id-metadata-document'))).toBe(true);
-    expect(requiresSecondFactor(owned('first-party'))).toBe(false);
-    expect(requiresSecondFactor(flow([]))).toBe(false);
   });
 });
 

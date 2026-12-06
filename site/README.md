@@ -90,7 +90,7 @@ auth의 Kratos가 Google을 켜면 로그인 플로우에 Google 버튼(`oidc` �
 
 - 비밀번호를 마치면 Kratos가 2차 인증 플로우(`requested_aal`이 `aal2`)를 만들어 로그인 화면으로 보낸다. 로그인 화면은 비밀번호 칸 대신 인증 앱 코드 칸을 두고, '복구 코드로 로그인'으로 복구 코드 칸으로 바꾼다. 인증 앱 없이 복구 코드만 남은 계정은 복구 코드 칸만 보인다.
 - 복구 코드는 한 번씩만 쓸 수 있다. 복구 코드로 로그인한 세션도 2차 인증을 마친 세션이다. 휴대폰을 잃어버렸으면 복구 코드로 로그인한 뒤 2차 인증 화면의 '새 기기에 등록'으로 인증 앱을 다시 등록한다.
-- 인가 요청의 클라이언트 `owner`가 `client-id-metadata-document`이면(로그인 플로우의 `oauth2_login_request.client.owner`) 2차 인증을 거쳐야 로그인할 수 있다. 로그인 화면은 비밀번호 단계를 마치면 같은 `login_challenge`로 `login/browser?refresh=true&aal=aal2`에 간다. 등록하지 않은 계정이면 Kratos가 칸 없는 플로우를 주고, 로그인 화면은 `/account/two-factor?login_challenge=…`로 보낸다. 등록과 복구 코드 확인을 마치면 같은 인가 요청의 2차 인증으로 돌아와 인증 앱의 코드를 받는다.
+- 2차 인증을 요구하는 로그인 플로우에 인증 앱 코드 칸과 복구 코드 칸이 모두 없으면(등록하지 않은 계정) 로그인 화면은 `/account/two-factor?login_challenge=…`로 보낸다. 등록과 복구 코드 확인을 마치면 같은 인가 요청의 2차 인증(`login/browser?refresh=true&aal=aal2`)으로 돌아와 인증 앱의 코드를 받는다.
 - 2차 인증 제출(로그인의 코드, 인증 앱 등록·지우기, 복구 코드 만들기·확인·지우기)에는 Turnstile 위젯의 새 토큰을 하나씩 `X-Turnstile-Token` 헤더로 싣는다. `TURNSTILE_SITE_KEY`가 빈 값이면 토큰 없이 보낸다. auth가 확인에 실패하면 `verification_failed`, 확인할 수 없으면 `verification_unavailable`로 답한다.
 
 `/account/two-factor`는 설정 플로우로 인증 앱을 등록(QR 코드, 직접 입력할 키, 코드 확인)하고 복구 코드를 한 번 보인다. 등록한 계정에는 새 기기 등록, 새 복구 코드 받기, 2차 인증 끄기를 둔다.
@@ -121,7 +121,7 @@ auth의 Kratos가 Google을 켜면 로그인 플로우에 Google 버튼(`oidc` �
 
 - `read_requested`가 `false`이면 스위치를 켜야 계속하기를 누를 수 있다. 줄 권한 없이 계속하면 auth가 거부한다.
 - 다른 클라이언트에는 확인할 점, 스위치, 이동할 주소가 없고 결정에 `write`를 싣지 않는다.
-- 요청을 읽거나 계속하기를 보낼 때 auth가 `403 second_factor_required`(10분 안에 마친 2차 인증이 없는 세션)로 답하면 `login/browser?refresh=true&aal=aal2`로 간다. `return_to`는 같은 `consent_challenge`에 `second_factor=1`을 붙인 이 화면 주소다. 2차 인증을 등록하지 않은 계정이면 로그인 화면이 `/account/two-factor?return_to=…`로 보내고, 등록과 복구 코드 확인을 마치면 이 화면으로 돌아온다. 두 화면이 저절로 돌아가는 `return_to`는 이 사이트의 `/account/consent`뿐이다.
+- 요청을 읽거나 계속하기를 보낼 때 auth가 `403 second_factor_required`(2차 인증을 거치지 않은 계정)로 답하면 `login/browser?refresh=true&aal=aal2`로 간다. `return_to`는 같은 `consent_challenge`에 `second_factor=1`을 붙인 이 화면 주소다. 2차 인증을 등록하지 않은 계정이면 로그인 화면이 `/account/two-factor?return_to=…`로 보내고, 등록과 복구 코드 확인을 마치면 이 화면으로 돌아온다. 두 화면이 저절로 돌아가는 `return_to`는 이 사이트의 `/account/consent`뿐이다.
 - `second_factor=1`을 붙여 연 화면이 요청을 읽을 때 다시 `second_factor_required`를 받으면 2차 인증으로 가지 않고 알린 뒤 '다시 시도'를 둔다. 이 값은 저절로 다시 가는 것만 막는다. 취소는 2차 인증 없이 보낸다.
 
 ### 연결된 앱
