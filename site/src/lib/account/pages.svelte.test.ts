@@ -114,7 +114,7 @@ describe('로그인 화면', () => {
   // Hydra가 login_challenge를 붙여 연다
   beforeEach(() => openAt('?login_challenge=ch-1'));
 
-  it('Hydra가 보낸 login_challenge와 refresh=true로 로그인 플로우를 만든다', async () => {
+  it('Hydra가 보낸 login_challenge로 로그인 플로우를 만들고 다시 로그인하라는 refresh는 붙이지 않는다', async () => {
     const sent = auth([['/login/browser', [{ status: 200, body: flow('l1') }]]]);
 
     openAt('?login_challenge=ch-1');
@@ -122,8 +122,39 @@ describe('로그인 화면', () => {
 
     await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
     expect(sent[0].url).toBe(
-      `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&login_challenge=ch-1`
+      `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?login_challenge=ch-1`
     );
+  });
+
+  it('이 브라우저에 로그인한 세션이 있어 Kratos가 session_already_available로 답하면 폼 없이 같은 인가 요청으로 Kratos에 가고, 이 화면은 방문 기록에 남기지 않는다', async () => {
+    auth([
+      ['/login/browser', [{ status: 400, body: { error: { id: 'session_already_available' } } }]]
+    ]);
+
+    const visits = watchNavigation();
+    const screen = await render(LoginPage);
+
+    await vi.waitFor(() =>
+      expect(visits).toEqual([
+        {
+          url: `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?login_challenge=ch-1`,
+          type: 'replace'
+        }
+      ])
+    );
+    expect(screen.container.querySelectorAll('input, form')).toHaveLength(0);
+    await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('세션이 있어도 Kratos가 다시 로그인할 플로우를 주면(Hydra가 skip이 아님) 폼을 보인다', async () => {
+    // SAFETY: Kratos가 다시 로그인할 플로우에 싣는 refresh를 더한 플로우다. Flow는 화면이 읽는 필드만 적는다
+    auth([['/login/browser', [{ status: 200, body: { ...flow('l1'), refresh: true } as Flow }]]]);
+
+    const visits = watchNavigation();
+    const screen = await render(LoginPage);
+
+    await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+    expect(visits).toEqual([]);
   });
 
   it('주소에 login_challenge도 flow도 없으면 플로우를 만들지 않고 앱의 로그인으로 주소를 바꾼다', async () => {
@@ -152,7 +183,7 @@ describe('로그인 화면', () => {
 
     await expect.element(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
     expect(sent.map((s) => s.url)).toEqual([
-      `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&login_challenge=ch-saved`
+      `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?login_challenge=ch-saved`
     ]);
     expect(visits).toEqual([]);
   });
@@ -814,7 +845,7 @@ describe('Google 로그인', () => {
     await vi.waitFor(() => expect(location.hash).toBe('#accounts.google.com'));
     expect(sent.map((s) => `${s.method} ${s.url}`)).toEqual([
       `GET ${AUTH_PUBLIC_URL}/identity/self-service/registration/browser`,
-      `GET ${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&login_challenge=ch-1`,
+      `GET ${AUTH_PUBLIC_URL}/identity/self-service/login/browser?login_challenge=ch-1`,
       `POST ${AUTH_PUBLIC_URL}/identity/self-service/submit?flow=l1`
     ]);
     expect(JSON.parse(sent[2].body)).toEqual({
@@ -1726,7 +1757,7 @@ describe('2차 인증 단계', () => {
       .toHaveTextContent('요청 시간이 지났습니다. 처음부터 다시 시도해주세요');
     await expect.element(screen.getByLabelText('이메일')).toBeVisible();
     expect(sent.at(-1)?.url).toBe(
-      `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&login_challenge=ch-1`
+      `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?login_challenge=ch-1`
     );
   });
 
