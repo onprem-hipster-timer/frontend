@@ -179,6 +179,16 @@ describe('afterLoginStart', () => {
   it('login_challenge로 플로우를 받으면 그 플로우로 계속한다', () => {
     expect(afterLoginStart(res(200, flow), 'ch1')).toMatchObject({ kind: 'flow' });
   });
+
+  it('이미 로그인한 세션이 있으면 같은 login_challenge로 브라우저를 Kratos에 보내 그 세션으로 잇게 하고, 이 화면은 방문 기록에 남기지 않는다', () => {
+    expect(
+      afterLoginStart(res(400, { error: { id: 'session_already_available' } }), 'ch 1')
+    ).toEqual({
+      kind: 'go',
+      url: `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?login_challenge=ch+1`,
+      replace: true
+    });
+  });
 });
 
 describe('afterRegistration', () => {

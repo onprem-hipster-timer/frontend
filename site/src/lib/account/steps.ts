@@ -1,6 +1,7 @@
 // 화면마다 다른 응답 처리. 공통 처리는 settle(outcome.ts)이 맡는다
 import {
   accountHref,
+  browserFlowUrl,
   continueFlowId,
   getFlow,
   loadFlow,
@@ -20,6 +21,16 @@ export function afterLoginStart(
   res: AuthResponse,
   loginChallenge: string | null
 ): Outcome | { kind: 'request-expired' } {
+  // 이 브라우저에 로그인한 세션이 있다. 브라우저로 같은 요청을 하면 Kratos가 Hydra의 판단(skip)에 따라 그 세션으로 인가 요청을 잇거나
+  // 다시 로그인할 플로우를 만들어 이 화면으로 보낸다
+  if (res.body.error?.id === 'session_already_available') {
+    return {
+      kind: 'go',
+      url: browserFlowUrl('login', { login_challenge: loginChallenge }),
+      replace: true
+    };
+  }
+
   const outcome = settle(res);
 
   if (!loginChallenge || outcome.kind === 'go' || outcome.kind === 'flow') return outcome;
