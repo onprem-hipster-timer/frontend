@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:momeet/app_route.dart';
 import 'package:momeet/core/analytics/analytics_consent.dart';
 import 'package:momeet/core/providers/my_profile_provider.dart';
 import 'package:momeet/shared/ui/ui.dart';
@@ -39,7 +40,7 @@ class SettingsSection extends StatelessWidget {
               const Divider(height: 1),
               const _TimezoneTile(),
               const Divider(height: 1),
-              const _PasswordTile(),
+              const _AccountPageTiles(),
               const _AnalyticsTile(),
               const Divider(height: 1),
               const _LegalTiles(),
@@ -72,38 +73,86 @@ class SettingsSection extends StatelessWidget {
   }
 }
 
-/// 같은 사이트의 계정 화면에서 이메일로 본인을 확인하고 비밀번호를 바꾼다.
-class _PasswordTile extends ConsumerWidget {
-  const _PasswordTile();
+/// 같은 사이트의 계정 화면으로 가는 줄들. 비밀번호 변경은 이메일로 본인을 확인하는 화면부터 열고, 2차 인증과 연결된 앱은
+/// 마치면 마이페이지로 돌아오는 링크를 둔다(돌아온 뒤 갈 곳은 라우터가 정한다)
+class _AccountPageTiles extends ConsumerWidget {
+  const _AccountPageTiles();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(isWebProvider)) return const SizedBox.shrink();
-    return Column(
+    return const Column(
       children: [
-        ListTile(
-          leading: const Icon(Icons.lock_outline),
-          title: const Text('비밀번호 변경'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () async {
-            final url = Uri.parse(
-              ref.read(appOriginProvider),
-            ).resolve('/account/recovery');
-            try {
-              await ref.read(browserRedirectProvider)(url);
-            } on Object {
-              if (context.mounted) {
-                showAppSnackBar(
-                  context,
-                  '비밀번호 변경 화면을 열지 못했습니다',
-                  kind: AppNoticeKind.error,
-                );
-              }
-            }
-          },
+        _AccountPageTile(
+          icon: Icons.lock_outline,
+          title: '비밀번호 변경',
+          path: '/account/recovery',
         ),
-        const Divider(height: 1),
+        Divider(height: 1),
+        _AccountPageTile(
+          icon: Icons.phonelink_lock_outlined,
+          title: '2차 인증',
+          path: '/account/two-factor',
+          returnHere: true,
+        ),
+        Divider(height: 1),
+        _AccountPageTile(
+          icon: Icons.apps,
+          title: '연결된 앱',
+          path: '/account/connected-apps',
+          returnHere: true,
+        ),
+        Divider(height: 1),
       ],
+    );
+  }
+}
+
+/// 누르면 현재 탭을 같은 사이트의 계정 화면 [path]로 보낸다. [returnHere]이면 마이페이지 주소를 `return_to`로 붙인다
+class _AccountPageTile extends ConsumerWidget {
+  const _AccountPageTile({
+    required this.icon,
+    required this.title,
+    required this.path,
+    this.returnHere = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String path;
+  final bool returnHere;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () async {
+        final origin = Uri.parse(ref.read(appOriginProvider));
+        var url = origin.resolve(path);
+        if (returnHere) {
+          url = url.replace(
+            queryParameters: {
+              'return_to': origin
+                  .resolve('/')
+                  .replace(fragment: AppRoute.mypage.path)
+                  .toString(),
+            },
+          );
+        }
+        try {
+          await ref.read(browserRedirectProvider)(url);
+        } on Object {
+          if (context.mounted) {
+            showAppSnackBar(
+              context,
+              '$title 화면을 열지 못했습니다',
+              kind: AppNoticeKind.error,
+            );
+          }
+        }
+      },
     );
   }
 }

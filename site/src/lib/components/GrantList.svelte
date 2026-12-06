@@ -9,9 +9,11 @@
   // 앱이 할 수 있는 일의 목록. 줄마다 할 수 있는 일의 종류를 아이콘으로 앞에 둔다
   type Props = {
     grants: Grant[];
+    // 목록의 이름. 한 화면에 목록이 여럿이면 붙인다
+    label?: string;
   };
 
-  let { grants }: Props = $props();
+  let { grants, label }: Props = $props();
 
   const icons = {
     profile: IconUser,
@@ -22,11 +24,11 @@
   };
 </script>
 
-<ul class="flex flex-col gap-2">
+<ul class="flex flex-col gap-2" aria-label={label}>
   {#each grants as grant (grant.text)}
     {@const Icon = icons[grant.kind]}
     <li class="flex gap-3 wrap-anywhere break-keep">
-      <Icon class="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+      <Icon class="mt-[0.125em] size-[1.25em] shrink-0 text-primary" aria-hidden="true" />
       {grant.text}
     </li>
   {/each}

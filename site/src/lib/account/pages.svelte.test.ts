@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { API_BASE_URL, AUTH_PUBLIC_URL } from '$app/env/public';
+import ConnectedAppsPage from '../../routes/account/connected-apps/+page.svelte';
 import ConsentPage from '../../routes/account/consent/+page.svelte';
 import ErrorPage from '../../routes/account/error/+page.svelte';
 import LoginPage from '../../routes/account/login/+page.svelte';
@@ -13,7 +14,13 @@ import TwoFactorPage from '../../routes/account/two-factor/+page.svelte';
 import VerificationPage from '../../routes/account/verification/+page.svelte';
 import ClientApprovalScreen from '#lib/components/ClientApprovalScreen.svelte';
 import LoginScreen from '#lib/components/LoginScreen.svelte';
-import { accountLoginChallenge, type AuthBody, type ClientIdMetadata, type Flow } from './auth';
+import {
+  accountLoginChallenge,
+  type Approval,
+  type AuthBody,
+  type ClientIdMetadata,
+  type Flow
+} from './auth';
 import type { GuestResponse } from './guest';
 import { consentGrants } from './steps';
 import '../../routes/layout.css';
@@ -3474,6 +3481,331 @@ describe('주소로 되지 않은 클라이언트의 승인 화면', () => {
   });
 });
 
+// 연결된 앱 화면이 받는 목록의 항목. 이름을 확인한 도구, 확인되지 않은 도구, 주소로 되지 않은 클라이언트
+const toolApp: Approval = {
+  client_id: 'https://planner.example.com/oauth/client.json',
+  client_name: '스터디 플래너 AI',
+  granted_scope: ['openid', 'offline_access', 'mcp:read', 'mcp:write'],
+  handled_at: '2026-12-05T09:30:00Z',
+  client_id_metadata: {
+    trusted: true,
+    client_id_host: 'planner.example.com',
+    declared_name: '스터디 플래너 AI',
+    read_granted: true,
+    write_granted: true
+  }
+};
+
+const unverifiedApp: Approval = {
+  client_id: 'https://tool.example.net/oauth/client.json',
+  client_name: '',
+  granted_scope: ['openid', 'mcp:read'],
+  handled_at: '2026-12-03T02:00:00Z',
+  client_id_metadata: {
+    trusted: false,
+    client_id_host: 'tool.example.net',
+    declared_name: '일정 정리 도우미',
+    read_granted: true,
+    write_granted: false
+  }
+};
+
+const partnerApp: Approval = {
+  client_id: 'partner-app',
+  client_name: '캠퍼스 시간표',
+  granted_scope: ['openid', 'offline_access'],
+  handled_at: '2026-11-20T05:00:00Z'
+};
+
+const approvalsUrl = `${AUTH_PUBLIC_URL}/consent/approvals`;
+
+function approvals(list: Approval[]): Reply {
+  return { status: 200, body: { approvals: list } };
+}
+
+const noSession: Reply = { status: 403, body: { error: { id: 'consent_forbidden' } } };
+
+async function openConnectedApps(list: Approval[], search = '') {
+  const sent = auth([['/consent/approvals', [approvals(list)]]]);
+
+  openAt(search);
+  const screen = await render(ConnectedAppsPage);
+
+  await expect.element(screen.getByRole('heading', { name: '연결된 앱', level: 1 })).toBeVisible();
+
+  return { sent, screen };
+}
+
+// 목록의 앱 하나. 앱 이름이 들어간 항목으로 찾는다
+function appItem(name: string) {
+  return page
+    .getByRole('list', { name: '연결된 앱' })
+    .getByRole('listitem')
+    .filter({ hasText: name });
+}
+
+describe('연결된 앱 화면', () => {
+  it('auth가 준 차례(최근에 연결한 앱부터)대로 앱 이름과 연결한 날을 보인다', async () => {
+    const { sent, screen } = await openConnectedApps([toolApp, unverifiedApp, partnerApp]);
+
+    expect(
+      screen
+        .getByRole('heading', { level: 2 })
+        .elements()
+        .map((h) => h.textContent)
+    ).toEqual(['스터디 플래너 AI', 'tool.example.net', '캠퍼스 시간표']);
+    await expect
+      .element(appItem('스터디 플래너 AI'))
+      .toMatchTextContent(/연결한 날 2026\. 12\. 5\./);
+    await expect.element(screen.getByText('내 모모밋 계정에 연결한 앱이에요.')).toBeVisible();
+    expect(sent.map((s) => [s.method, s.url])).toEqual([['GET', approvalsUrl]]);
+  });
+
+  it('이름을 확인한 앱은 이름으로 부르고 확인되지 않은 앱이라는 안내를 두지 않는다', async () => {
+    const { screen } = await openConnectedApps([toolApp]);
+
+    await expect
+      .element(screen.getByText('누가 만든 앱인지 알 수 없어요.'))
+      .not.toBeInTheDocument();
+  });
+
+  it('확인되지 않은 앱은 client_id의 호스트로 부르고, 앱이 밝힌 이름은 확인되지 않은 앱이라는 안내 안에만 보인다', async () => {
+    const { screen } = await openConnectedApps([unverifiedApp]);
+
+    const item = appItem('tool.example.net');
+
+    await expect
+      .element(item)
+      .toMatchTextContent(
+        '누가 만든 앱인지 알 수 없어요. 앱이 적은 이름 ‘일정 정리 도우미’도 지어낸 것일 수 있어요.'
+      );
+    await expect
+      .element(screen.getByRole('heading', { level: 2 }))
+      .not.toHaveTextContent('일정 정리 도우미');
+  });
+
+  it('앱이 밝힌 이름이 없는 확인되지 않은 앱은 확인되지 않은 앱이라는 안내만 보인다', async () => {
+    const { screen } = await openConnectedApps([
+      {
+        ...unverifiedApp,
+        client_id_metadata: { ...unverifiedApp.client_id_metadata!, declared_name: '' }
+      }
+    ]);
+
+    await expect.element(screen.getByText('누가 만든 앱인지 알 수 없어요.')).toBeVisible();
+    await expect.element(screen.getByText(/앱이 적은 이름/)).not.toBeInTheDocument();
+  });
+
+  it('보기만 허락한 앱은 일정과 할 일 보기만, 수정도 허락한 앱은 수정하기와 계속 연결하기까지 보인다', async () => {
+    await openConnectedApps([toolApp, unverifiedApp]);
+
+    const grants = (name: string) =>
+      appItem(name)
+        .getByRole('list', { name: '할 수 있는 일' })
+        .getByRole('listitem')
+        .elements()
+        .map((item) => item.textContent?.trim());
+
+    expect(grants('스터디 플래너 AI')).toEqual([
+      '내 일정과 할 일 보기',
+      '내 일정과 할 일 수정하기',
+      '매번 로그인하지 않고 계속 연결하기'
+    ]);
+    expect(grants('tool.example.net')).toEqual(['내 일정과 할 일 보기']);
+  });
+
+  it('주소로 되지 않은 클라이언트는 client_name으로 부르고, 이름이 없으면 client_id로 부르며, 클라이언트 승인 화면과 같은 설명을 보인다', async () => {
+    const { screen } = await openConnectedApps([
+      partnerApp,
+      { ...partnerApp, client_id: 'planner-web', client_name: '' }
+    ]);
+
+    await expect.element(screen.getByRole('heading', { name: 'planner-web' })).toBeVisible();
+    await expect
+      .element(appItem('캠퍼스 시간표').getByRole('list', { name: '할 수 있는 일' }))
+      .toMatchTextContent(/내 이메일 주소와 이름 보기/);
+    await expect
+      .element(appItem('캠퍼스 시간표'))
+      .toMatchTextContent(/매번 로그인하지 않고 계속 연결하기/);
+  });
+
+  it('연결된 앱이 없으면 무엇이 여기에 나오는지 알린다', async () => {
+    const { screen } = await openConnectedApps([]);
+
+    await expect
+      .element(screen.getByText(/연결한 앱이 없어요/))
+      .toHaveTextContent(
+        '연결한 앱이 없어요. 다른 앱에서 모모밋 계정으로 로그인하면 여기에 보여요.'
+      );
+    await expect.element(screen.getByRole('list', { name: '연결된 앱' })).not.toBeInTheDocument();
+  });
+
+  it('연결 끊기를 누르면 무엇이 바뀌는지 묻기만 하고, 취소하면 아무것도 보내지 않는다', async () => {
+    const { sent, screen } = await openConnectedApps([toolApp, unverifiedApp]);
+
+    await appItem('tool.example.net').getByRole('button', { name: '연결 끊기' }).click();
+
+    const confirm = screen.getByRole('group', { name: 'tool.example.net 연결 끊기' });
+
+    await expect
+      .element(confirm)
+      .toMatchTextContent(/^끊으면 이 앱은 다시 로그인하기 전까지 내 계정을 쓸 수 없어요\./);
+    await confirm.getByRole('button', { name: '취소' }).click();
+
+    await expect.element(confirm).not.toBeInTheDocument();
+    expect(sent.map((s) => s.method)).toEqual(['GET']);
+  });
+
+  it('끊기를 누르면 그 앱의 client_id를 보내고, 목록에서 빼고 다시 읽으며, 끊었고 몇 분은 동작할 수 있다고 알린다', async () => {
+    const sent = auth([
+      [
+        '/consent/approvals',
+        [approvals([toolApp, unverifiedApp]), { status: 204, body: {} }, approvals([toolApp])]
+      ]
+    ]);
+
+    const screen = await render(ConnectedAppsPage);
+
+    await appItem('tool.example.net').getByRole('button', { name: '연결 끊기' }).click();
+    await screen.getByRole('button', { name: '끊기', exact: true }).click();
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent(
+        'tool.example.net 연결을 끊었어요. 몇 분 동안은 끊기 전처럼 동작할 수 있어요.'
+      );
+    await expect
+      .element(screen.getByRole('heading', { name: 'tool.example.net' }))
+      .not.toBeInTheDocument();
+    await vi.waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent.map((s) => [s.method, s.url, s.body])).toEqual([
+      ['GET', approvalsUrl, ''],
+      ['DELETE', approvalsUrl, JSON.stringify({ client_id: unverifiedApp.client_id })],
+      ['GET', approvalsUrl, '']
+    ]);
+    expect(sent[1].headers.get('Content-Type')).toBe('application/json');
+    await expect.element(screen.getByRole('heading', { name: '스터디 플래너 AI' })).toBeVisible();
+  });
+
+  it('끊지 못하면 오류를 알리고 그 앱을 목록에 그대로 둔다', async () => {
+    auth([['/consent/approvals', [approvals([toolApp]), { status: 502, body: {} }]]]);
+
+    const screen = await render(ConnectedAppsPage);
+
+    await screen.getByRole('button', { name: '연결 끊기' }).click();
+    await screen.getByRole('button', { name: '끊기', exact: true }).click();
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('오류가 발생했습니다. 잠시 후 다시 시도해주세요');
+    await expect.element(screen.getByRole('heading', { name: '스터디 플래너 AI' })).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: '연결 끊기' })).toBeEnabled();
+  });
+
+  it('목록을 읽지 못하면 오류와 다시 시도를 보이고, 다시 시도하면 목록을 보인다', async () => {
+    const sent = auth([
+      ['/consent/approvals', [{ status: 502, body: {} }, approvals([partnerApp])]]
+    ]);
+
+    const screen = await render(ConnectedAppsPage);
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('오류가 발생했습니다. 잠시 후 다시 시도해주세요');
+    await screen.getByRole('button', { name: '다시 시도' }).click();
+
+    await expect.element(screen.getByRole('heading', { name: '캠퍼스 시간표' })).toBeVisible();
+    await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+    expect(sent).toHaveLength(2);
+  });
+
+  it('세션이 없으면 Kratos의 로그인으로 가고, 로그인한 뒤 돌아올 곳은 돌아갈 주소까지 붙은 이 화면이다', async () => {
+    const search = `?return_to=${encodeURIComponent(`${location.origin}/#/mypage`)}`;
+
+    openAt(search);
+    auth([
+      ['/consent/approvals', [noSession]],
+      ['/sessions/whoami', [{ status: 401, body: { error: { id: 'session_inactive' } } }]]
+    ]);
+    const visits = watchNavigation();
+
+    await render(ConnectedAppsPage);
+
+    await vi.waitFor(() =>
+      expect(visits).toEqual([
+        {
+          url: `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?return_to=${encodeURIComponent(location.href)}`,
+          type: 'push'
+        }
+      ])
+    );
+  });
+
+  it('2차 인증을 마치지 않은 세션이면 Kratos가 준 2차 인증 로그인으로 가고, 돌아올 곳은 이 화면으로 바꾼다', async () => {
+    auth([
+      ['/consent/approvals', [noSession]],
+      [
+        '/sessions/whoami',
+        [
+          {
+            status: 403,
+            body: {
+              error: { id: 'session_aal2_required' },
+              redirect_browser_to: `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?aal=aal2&return_to=https%3A%2F%2Felsewhere.example%2F`
+            }
+          }
+        ]
+      ]
+    ]);
+    const visits = watchNavigation();
+
+    await render(ConnectedAppsPage);
+
+    await vi.waitFor(() => expect(visits).toHaveLength(1));
+
+    const target = new URL(visits[0].url);
+
+    expect(target.searchParams.get('aal')).toBe('aal2');
+    expect(target.searchParams.get('return_to')).toBe(location.href);
+  });
+
+  it('끊을 때 세션이 끝났으면 끊지 않고 로그인으로 간다', async () => {
+    auth([
+      ['/consent/approvals', [approvals([toolApp]), noSession]],
+      ['/sessions/whoami', [{ status: 401, body: { error: { id: 'session_inactive' } } }]]
+    ]);
+
+    const screen = await render(ConnectedAppsPage);
+    const visits = watchNavigation();
+
+    await screen.getByRole('button', { name: '연결 끊기' }).click();
+    await screen.getByRole('button', { name: '끊기', exact: true }).click();
+
+    await vi.waitFor(() => expect(visits).toHaveLength(1));
+    expect(visits[0].url).toContain('/identity/self-service/login/browser?return_to=');
+    await expect.element(screen.getByRole('heading', { name: '스터디 플래너 AI' })).toBeVisible();
+  });
+
+  it('앱의 설정에서 이 사이트의 주소를 return_to로 붙여 열면 돌아가기 링크를 둔다', async () => {
+    const back = `${location.origin}/#/mypage`;
+
+    const { screen } = await openConnectedApps([toolApp], `?return_to=${encodeURIComponent(back)}`);
+
+    await expect
+      .element(screen.getByRole('link', { name: '돌아가기' }))
+      .toHaveAttribute('href', back);
+  });
+
+  it('return_to가 다른 출처의 주소면 돌아가기 링크를 두지 않는다', async () => {
+    const { screen } = await openConnectedApps(
+      [toolApp],
+      `?return_to=${encodeURIComponent('https://elsewhere.example/#/mypage')}`
+    );
+
+    await expect.element(screen.getByRole('link', { name: '돌아가기' })).not.toBeInTheDocument();
+  });
+});
+
 const privacyNotice =
   '이 앱은 받아 간 정보를 자체 방침에 따라 보관하고, 국외에서 처리할 수 있어요. 연결은 언제든 끊을 수 있어요. 자세히 보기';
 
@@ -3744,6 +4076,49 @@ describe('휴대폰 화면의 주소로 된 클라이언트 승인', () => {
         screen.getByRole('switch', writeSwitch).element(),
         screen.getByRole('button', { name: '계속하기' }).element(),
         screen.getByRole('button', { name: '취소' }).element()
+      ];
+
+      for (const target of targets) {
+        expect(uncovered(target), target.textContent ?? target.tagName).toBe(true);
+      }
+    }
+  );
+});
+
+describe('휴대폰 화면의 연결된 앱', () => {
+  it.each([
+    [360, 640],
+    [390, 844]
+  ])(
+    '%i×%i 화면에서 긴 이름의 앱이 있어도 가로로 넘치지 않고, 글자와 버튼, 끊기 확인이 다른 요소에 가리지 않는다',
+    async (width, height) => {
+      await page.viewport(width, height);
+
+      const longTool: Approval = {
+        ...unverifiedApp,
+        client_id_metadata: {
+          ...unverifiedApp.client_id_metadata!,
+          client_id_host: 'weekly-planner-assistant-for-study-groups.tools.example.net',
+          declared_name: 'Weekly Planner Assistant for Study Groups and Teams International Edition'
+        }
+      };
+
+      const { screen } = await openConnectedApps([
+        { ...toolApp, client_name: 'WeeklyPlannerForStudyGroupsAndTeamsInternationalEdition' },
+        longTool,
+        partnerApp
+      ]);
+
+      await appItem('weekly-planner-assistant-for-study-groups.tools.example.net')
+        .getByRole('button', { name: '연결 끊기' })
+        .click();
+      await document.fonts.ready;
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+
+      const targets = [
+        screen.getByRole('heading', { level: 1 }).element(),
+        ...screen.container.querySelectorAll('h2, li li, li > p, li [role=group] p'),
+        ...screen.getByRole('button').elements()
       ];
 
       for (const target of targets) {
