@@ -93,15 +93,13 @@
     // 비밀번호로 로그인하던 플로우면 그 오류가 보이게 이메일 폼부터 연다
     if (screen.flow?.active === 'password') emailOpen = true;
 
-    // 2차 인증을 등록하지 않은 계정은 등록부터 하고, 등록을 마치면 같은 인가 요청이나 승인 화면으로 돌아온다
+    // 2차 인증을 등록하지 않은 계정은 2차 인증 화면에서 등록한다. 승인 화면에서 왔으면 등록을 마치고 그 화면으로 돌아온다
     if (secondFactor === 'enrol') {
       const back = approvalReturn(screen.flow?.return_to ?? '', location.href);
 
       await screen.apply({
         kind: 'go',
-        url: back
-          ? accountHref('two-factor', null, null, { return_to: back })
-          : accountHref('two-factor', null, challenge),
+        url: accountHref('two-factor', null, null, back ? { return_to: back } : {}),
         replace: true
       });
     }
