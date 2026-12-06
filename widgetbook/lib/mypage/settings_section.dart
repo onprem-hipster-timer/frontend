@@ -59,6 +59,11 @@ Widget settingsSection(BuildContext context) {
       myProfileProvider.overrideWith(() => _SampleProfile(fails: saveFails)),
       // 약관 링크는 새 탭으로 여는데, 카탈로그에서는 아무것도 열지 않는다
       openLinkProvider.overrideWithValue((_) async {}),
+      // 비밀번호 변경, 2차 인증, 연결된 앱은 웹에서만 보이고 현재 탭을 로그인 사이트의 계정 화면으로 보내는데,
+      // 카탈로그에서는 그대로 둔다
+      isWebProvider.overrideWithValue(true),
+      appOriginProvider.overrideWithValue('https://mo.momeet.date'),
+      browserRedirectProvider.overrideWithValue((_) async {}),
     ],
     // 앱에서는 마이페이지 맨 아래, 좌우 20 여백 안에 놓인다
     child: Scaffold(

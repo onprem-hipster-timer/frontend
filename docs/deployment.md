@@ -200,7 +200,7 @@ Turnstile 위젯에는 쿠키를 쓰는 설정(사전 승인, pre-clearance)을 
 `/privacy`·`/terms`·`/trust`(개인정보 보호 조치 안내)·`/meet`(모임 소개)·`/timer`(집중 타이머 안내)·`/demo`(체험하기)는 `site/`가 만든 정적 페이지 `privacy.html`·`terms.html`·`trust.html`·`meet.html`·`timer.html`·`demo.html`로 보냅니다.
 `demo.html`은 랜딩 없이 체험하기의 제목·설명과 앱을 담은 페이지이고, `site/static/landing/kratos-paths.js`가 주소를 `/#/demo`로 바꿔
 체험하기 화면을 바로 엽니다. 랜딩과 체험하기 페이지는 `<base href="/">`를 적습니다.
-계정 화면 `/account/login`·`/account/registration`·`/account/verification`·`/account/recovery`·`/account/settings`·`/account/consent`·`/account/error`·`/account/two-factor`는 `account/<화면>.html`로 보냅니다. 이 페이지들은 `noindex`를 적어 검색 결과에 넣지 않습니다.
+계정 화면 `/account/login`·`/account/registration`·`/account/verification`·`/account/recovery`·`/account/settings`·`/account/consent`·`/account/error`·`/account/two-factor`·`/account/connected-apps`는 `account/<화면>.html`로 보냅니다. 이 페이지들은 `noindex`를 적어 검색 결과에 넣지 않습니다.
 그 밖의 경로는 SPA(Single Page Application) 라우팅을 위해 파일이 없으면 `index.html`로 폴백합니다.
 `index.html`의 canonical은 `https://mo.momeet.date/`이므로, `index.html`로 응답하는 앱 경로(`/login`, `/meetings/<모임 번호>`, 없는 경로 등)는 검색 엔진에 랜딩과 같은 주소로 잡힙니다.
 로그인 콜백 `/oauth/callback?code=…&state=…`도 `index.html`로 응답하고, `site/static/landing/kratos-paths.js`가 주소를 `/#/oauth/callback?…`로 바꿔 앱을 띄웁니다. 앱은 첫 화면을 그리기 전에 로그인을 마치고 주소를 돌아갈 화면으로 바꿉니다.

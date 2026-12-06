@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { AUTH_PUBLIC_URL } from '$app/env/public';
-import type { AuthBody, AuthResponse, Flow } from './auth';
+import type { Approval, AuthBody, AuthResponse, ClientIdMetadata, Flow } from './auth';
 import {
   afterLogin,
   afterLoginStart,
   afterRecovery,
   afterRegistration,
   afterSettings,
+  approvalGrants,
+  consentClientName,
   consentGrants,
   recoverSignedIn,
-  submitVerification
+  submitVerification,
+  urlClientGrants
 } from './steps';
 
 function res(status: number, body: AuthBody): AuthResponse {
@@ -369,20 +372,133 @@ describe('recoverSignedIn', () => {
 
 describe('consentGrants', () => {
   it('scope와 상관없이 이메일 주소와 이름을 받는다는 것을 맨 앞에 보인다', () => {
-    expect(consentGrants(['openid'])).toEqual(['내 이메일 주소와 이름 보기']);
+    expect(consentGrants(['openid'])).toEqual([
+      { kind: 'profile', text: '내 이메일 주소와 이름 보기' }
+    ]);
   });
 
-  it('offline_access는 로그인 상태 유지로 설명한다', () => {
+  it('offline_access는 계속 연결하기로 설명한다', () => {
     expect(consentGrants(['openid', 'offline_access'])).toEqual([
-      '내 이메일 주소와 이름 보기',
-      '다시 로그인하지 않아도 로그인 상태 유지하기'
+      { kind: 'profile', text: '내 이메일 주소와 이름 보기' },
+      { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' }
     ]);
   });
 
   it('설명을 정하지 않은 scope도 숨기지 않고 이름을 그대로 보인다', () => {
     expect(consentGrants(['openid', 'calendar.read'])).toEqual([
-      '내 이메일 주소와 이름 보기',
-      'calendar.read'
+      { kind: 'profile', text: '내 이메일 주소와 이름 보기' },
+      { kind: 'scope', text: 'calendar.read' }
+    ]);
+  });
+});
+
+const metadata: ClientIdMetadata = {
+  trusted: false,
+  client_id_host: 'tool.example.net',
+  declared_name: '일정 정리 도우미',
+  redirect_host: 'tool.example.net',
+  loopback_redirect: false,
+  new_domain: 'no',
+  read_requested: true,
+  write_requested: true
+};
+
+describe('consentClientName', () => {
+  it('일반 클라이언트는 client_name을, 없으면 client_id를 쓴다', () => {
+    expect(consentClientName({ client_id: 'c1', client_name: '스터디 플래너' })).toBe(
+      '스터디 플래너'
+    );
+    expect(consentClientName({ client_id: 'planner-web', client_name: '' })).toBe('planner-web');
+  });
+
+  it('이름을 보여 주는 주소 클라이언트는 client_name을 쓴다', () => {
+    expect(
+      consentClientName({
+        client_name: '일정 정리 도우미',
+        client_id_metadata: { ...metadata, trusted: true }
+      })
+    ).toBe('일정 정리 도우미');
+  });
+
+  it('확인되지 않은 주소 클라이언트는 앱이 밝힌 이름 대신 client_id의 호스트를 쓴다', () => {
+    expect(consentClientName({ client_name: '', client_id_metadata: metadata })).toBe(
+      'tool.example.net'
+    );
+  });
+
+  it('결과를 이 기기의 앱이 받으면 이름을 보여 주라고 해도 호스트를 쓴다', () => {
+    expect(
+      consentClientName({
+        client_name: '일정 정리 도우미',
+        client_id_metadata: {
+          ...metadata,
+          trusted: true,
+          loopback_redirect: true,
+          redirect_host: 'localhost'
+        }
+      })
+    ).toBe('tool.example.net');
+  });
+});
+
+describe('urlClientGrants', () => {
+  it('이메일 주소와 이름 보기는 넣지 않고, 읽기를 요청하면 일정과 할 일 보기를, offline_access를 요청하면 계속 연결하기를 넣는다', () => {
+    expect(urlClientGrants(metadata, ['mcp:read', 'mcp:write', 'offline_access'])).toEqual([
+      { kind: 'read', text: '내 일정과 할 일 보기' },
+      { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' }
+    ]);
+  });
+
+  it('쓰기만 요청하면 수정하는 권한을 넣지 않아 목록이 빈다', () => {
+    expect(urlClientGrants({ ...metadata, read_requested: false }, ['mcp:write'])).toEqual([]);
+  });
+});
+
+describe('approvalGrants', () => {
+  const tool: Approval = {
+    client_id: 'https://tool.example.net/oauth/client.json',
+    client_name: '',
+    granted_scope: ['mcp:read', 'mcp:write', 'offline_access'],
+    handled_at: '2026-12-05T09:30:00Z',
+    client_id_metadata: {
+      trusted: false,
+      client_id_host: 'tool.example.net',
+      declared_name: '',
+      read_granted: true,
+      write_granted: true
+    }
+  };
+
+  it('주소로 된 클라이언트는 준 권한에 따라 보기, 수정하기, 계속 연결하기를 차례로 넣고 이메일 주소와 이름 보기는 넣지 않는다', () => {
+    expect(approvalGrants(tool)).toEqual([
+      { kind: 'read', text: '내 일정과 할 일 보기' },
+      { kind: 'write', text: '내 일정과 할 일 수정하기' },
+      { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' }
+    ]);
+  });
+
+  it('주소로 된 클라이언트에 읽기만 주었으면 보기만 넣는다', () => {
+    expect(
+      approvalGrants({
+        ...tool,
+        granted_scope: ['mcp:read'],
+        client_id_metadata: { ...tool.client_id_metadata!, write_granted: false }
+      })
+    ).toEqual([{ kind: 'read', text: '내 일정과 할 일 보기' }]);
+  });
+
+  it('주소로 되지 않은 클라이언트는 클라이언트 승인 화면과 같은 설명을 쓴다', () => {
+    expect(
+      approvalGrants({
+        client_id: 'partner-app',
+        client_name: '캠퍼스 시간표',
+        granted_scope: ['openid', 'offline_access', 'calendar.read'],
+        handled_at: '2026-12-01T02:00:00Z'
+      })
+    ).toEqual([
+      { kind: 'profile', text: '내 이메일 주소와 이름 보기' },
+      { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' },
+      { kind: 'scope', text: 'calendar.read' }
     ]);
   });
 });

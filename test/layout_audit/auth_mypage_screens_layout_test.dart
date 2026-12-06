@@ -107,6 +107,9 @@ void main() {
     build: (text) => wrapWithApp(
       overrides: [
         ...signedIn.overrides,
+        // 설정의 계정 화면 줄(비밀번호 변경, 2차 인증, 연결된 앱)은 웹에서만 보인다
+        isWebProvider.overrideWithValue(true),
+        appOriginProvider.overrideWithValue('https://app.example.com'),
         myMeetingsProvider.overrideWith(
           (ref) async => myMeetings(text.value, 7),
         ),
