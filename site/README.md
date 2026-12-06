@@ -89,7 +89,7 @@ auth의 Kratos가 Google을 켜면 로그인 플로우에 Google 버튼(`oidc` �
 
 - 비밀번호를 마치면 Kratos가 2차 인증 플로우(`requested_aal`이 `aal2`)를 만들어 로그인 화면으로 보낸다. 로그인 화면은 비밀번호 칸 대신 인증 앱 코드 칸을 두고, '복구 코드로 로그인'으로 복구 코드 칸으로 바꾼다. 인증 앱 없이 복구 코드만 남은 계정은 복구 코드 칸만 보인다.
 - 복구 코드는 한 번씩만 쓸 수 있다. 복구 코드로 로그인한 세션도 2차 인증을 마친 세션이다. 휴대폰을 잃어버렸으면 복구 코드로 로그인한 뒤 2차 인증 화면의 '새 기기에 등록'으로 인증 앱을 다시 등록한다.
-- 인가 요청의 클라이언트 `owner`가 `client-id-metadata-document`이면(로그인 플로우의 `oauth2_login_request.client.owner`) 2차 인증을 거쳐야 로그인할 수 있다. 로그인 화면은 비밀번호 단계를 마치면 같은 `login_challenge`로 `login/browser?refresh=true&aal=aal2`에 간다. 등록하지 않은 계정이면 Kratos가 칸 없는 플로우를 주고, 로그인 화면은 `/account/two-factor?login_challenge=…`로 보낸다. 등록과 복구 코드 확인을 마치면 같은 인가 요청의 2차 인증으로 돌아와 인증 앱의 코드를 받는다.
+- 2차 인증을 요구하는 로그인 플로우에 인증 앱 코드 칸과 복구 코드 칸이 모두 없으면(등록하지 않은 계정) 로그인 화면은 `/account/two-factor?login_challenge=…`로 보낸다. 등록과 복구 코드 확인을 마치면 같은 인가 요청의 2차 인증(`login/browser?refresh=true&aal=aal2`)으로 돌아와 인증 앱의 코드를 받는다.
 - 2차 인증 제출(로그인의 코드, 인증 앱 등록·지우기, 복구 코드 만들기·확인·지우기)에는 Turnstile 위젯의 새 토큰을 하나씩 `X-Turnstile-Token` 헤더로 싣는다. `TURNSTILE_SITE_KEY`가 빈 값이면 토큰 없이 보낸다. auth가 확인에 실패하면 `verification_failed`, 확인할 수 없으면 `verification_unavailable`로 답한다.
 
 `/account/two-factor`는 설정 플로우로 인증 앱을 등록(QR 코드, 직접 입력할 키, 코드 확인)하고 복구 코드를 한 번 보인다. 등록한 계정에는 새 기기 등록, 새 복구 코드 받기, 2차 인증 끄기를 둔다.
