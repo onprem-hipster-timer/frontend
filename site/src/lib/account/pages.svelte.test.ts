@@ -3259,12 +3259,12 @@ describe('승인 화면의 정보 처리 안내', () => {
       .element(screen.getByText(/^이 앱은 받아 간 정보를/))
       .toHaveTextContent(privacyNotice);
     await expect.element(link).toHaveTextContent('자세히 보기');
-    await expect.element(link).toHaveAttribute('href', '/privacy');
+    await expect.element(link).toHaveAttribute('href', '/privacy#s5');
     await expect.element(link).toHaveAttribute('target', '_blank');
     await expect.element(link).toHaveAttribute('rel', 'noopener');
   }
 
-  it('주소로 된 클라이언트면 이동할 주소 아래, 계속하기 위에 안내와 개인정보처리방침 링크를 새 탭으로 둔다', async () => {
+  it('주소로 된 클라이언트면 이동할 주소 아래, 계속하기 위에 안내와 개인정보처리방침 제3자 제공 항목으로 가는 링크를 새 탭으로 둔다', async () => {
     const { screen } = await openUrlClient(urlClient());
 
     await expectNotice(screen);

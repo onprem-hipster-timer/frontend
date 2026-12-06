@@ -151,7 +151,7 @@
       이 앱은 받아 간 정보를 자체 방침에 따라 보관하고, 국외에서 처리할 수 있어요. 연결은 언제든
       끊을 수 있어요.
       <a
-        href="/privacy"
+        href="/privacy#s5"
         target="_blank"
         rel="noopener"
         aria-label="개인정보처리방침에서 자세히 보기"
