@@ -383,20 +383,22 @@ describe('recoverSignedIn', () => {
 
 describe('consentGrants', () => {
   it('scope와 상관없이 이메일 주소와 이름을 받는다는 것을 맨 앞에 보인다', () => {
-    expect(consentGrants(['openid'])).toEqual(['내 이메일 주소와 이름 보기']);
+    expect(consentGrants(['openid'])).toEqual([
+      { kind: 'profile', text: '내 이메일 주소와 이름 보기' }
+    ]);
   });
 
-  it('offline_access는 로그인 상태 유지로 설명한다', () => {
+  it('offline_access는 계속 연결하기로 설명한다', () => {
     expect(consentGrants(['openid', 'offline_access'])).toEqual([
-      '내 이메일 주소와 이름 보기',
-      '다시 로그인하지 않아도 로그인 상태 유지하기'
+      { kind: 'profile', text: '내 이메일 주소와 이름 보기' },
+      { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' }
     ]);
   });
 
   it('설명을 정하지 않은 scope도 숨기지 않고 이름을 그대로 보인다', () => {
     expect(consentGrants(['openid', 'calendar.read'])).toEqual([
-      '내 이메일 주소와 이름 보기',
-      'calendar.read'
+      { kind: 'profile', text: '내 이메일 주소와 이름 보기' },
+      { kind: 'scope', text: 'calendar.read' }
     ]);
   });
 });
@@ -451,14 +453,14 @@ describe('consentClientName', () => {
 });
 
 describe('urlClientGrants', () => {
-  it('이메일 주소와 이름 보기는 넣지 않고, 읽기를 요청하면 일정과 할 일 보기를, offline_access를 요청하면 로그인 상태 유지를 넣는다', () => {
+  it('이메일 주소와 이름 보기는 넣지 않고, 읽기를 요청하면 일정과 할 일 보기를, offline_access를 요청하면 계속 연결하기를 넣는다', () => {
     expect(urlClientGrants(metadata, ['mcp:read', 'mcp:write', 'offline_access'])).toEqual([
-      '내 일정과 할 일 보기',
-      '다시 로그인하지 않아도 로그인 상태 유지하기'
+      { kind: 'read', text: '내 일정과 할 일 보기' },
+      { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' }
     ]);
   });
 
-  it('쓰기만 요청하면 바꾸는 권한을 넣지 않아 목록이 빈다', () => {
+  it('쓰기만 요청하면 수정하는 권한을 넣지 않아 목록이 빈다', () => {
     expect(urlClientGrants({ ...metadata, read_requested: false }, ['mcp:write'])).toEqual([]);
   });
 });
