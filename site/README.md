@@ -59,6 +59,7 @@ auth(Kratos, Hydra)가 로그인 중에 브라우저를 보내는 화면이다. 
 
 - 화면은 `src/lib/components/*Screen.svelte`, auth 요청과 응답 처리는 `src/lib/account/`에 있다.
 - `/account/login`을 `login_challenge`와 `flow` 없이 열면 앱의 `/#/login`으로 주소를 바꾼다. 로그인은 앱이 시작한다.
+- 로그인 플로우는 `refresh` 없이 `login_challenge`로 만든다. 다시 로그인할지는 Kratos가 Hydra의 로그인 요청으로 정한다. 클라이언트가 `prompt=login`이나 `max_age`로 새 로그인을 요구하면 Kratos가 다시 로그인할 플로우를 준다. 이 브라우저의 세션을 그대로 쓸 수 있으면 Kratos가 `session_already_available`로 답하고, 화면은 같은 `login_challenge`로 브라우저를 Kratos의 `login/browser`에 보내 Kratos가 인가 요청을 잇게 한다.
 - 로그인·게스트 로그인 제출과 클라이언트 승인을 마치고 auth가 준 주소로 갈 때는 `location.replace`를 쓴다. 쓴 화면은 방문 기록에 남지 않는다. Google로 가거나 계정 화면 사이를 오갈 때는 `location.assign`을 쓴다.
 - auth의 `CORS_ALLOWED_ORIGINS`에 이 사이트의 출처를 넣는다.
 - 계정 화면의 `Content-Security-Policy`는 배포한 사이트가 응답 헤더로 붙인다(`../vercel.json`의 `/account/(.*)` 규칙). 요청은 `AUTH_PUBLIC_URL`과 `API_BASE_URL`로만 보내고, 스크립트·스타일·글꼴·그림은 이 사이트에서만 받으며(Turnstile 위젯의 스크립트와 프레임만 `https://challenges.cloudflare.com`, 2차 인증 화면의 인증 앱 QR 코드만 `data:` 그림), 다른 사이트의 프레임 안에 표시되지 않는다. 인라인 스크립트는 허용하지 않고, 인라인 `style` 속성은 해시로 지정한 것만 허용한다. 다른 페이지에는 붙이지 않는다.

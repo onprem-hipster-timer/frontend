@@ -55,9 +55,7 @@
   // Kratos가 422로 Google 주소를 준다
   function google() {
     screen.startGoogle(async () => {
-      const started = settle(
-        await loadFlow(fetch, 'login', null, { refresh: 'true', login_challenge: challenge })
-      );
+      const started = settle(await loadFlow(fetch, 'login', null, { login_challenge: challenge }));
 
       if (started.kind !== 'flow') {
         await screen.apply(started);
