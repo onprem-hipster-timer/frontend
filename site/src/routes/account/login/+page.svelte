@@ -20,7 +20,7 @@
   import { settle, verificationUnavailableNotice } from '#lib/account/outcome.js';
   import { afterLogin, afterLoginStart } from '#lib/account/steps.js';
   import { Turnstile } from '#lib/account/turnstile.svelte.js';
-  import { secondFactorStep, sendVerified } from '#lib/account/two-factor.js';
+  import { approvalReturn, secondFactorStep, sendVerified } from '#lib/account/two-factor.js';
 
   // 로그인 화면(KRATOS_LOGIN_UI_URL). Hydra가 login_challenge를 붙여 보낸다.
   // Google 계정 연결을 요청할 때는 Kratos가 주소에 flow만 붙여 보내고, login_challenge는 플로우에 있다
@@ -90,9 +90,15 @@
     // 비밀번호로 로그인하던 플로우면 그 오류가 보이게 이메일 폼부터 연다
     if (screen.flow?.active === 'password') emailOpen = true;
 
-    // 2차 인증을 등록하지 않은 계정은 2차 인증 화면에서 등록한다
+    // 2차 인증을 등록하지 않은 계정은 2차 인증 화면에서 등록한다. 승인 화면에서 왔으면 등록을 마치고 그 화면으로 돌아온다
     if (secondFactor === 'enrol') {
-      await screen.apply({ kind: 'go', url: accountHref('two-factor', null, null), replace: true });
+      const back = approvalReturn(screen.flow?.return_to ?? '', location.href);
+
+      await screen.apply({
+        kind: 'go',
+        url: accountHref('two-factor', null, null, back ? { return_to: back } : {}),
+        replace: true
+      });
     }
   }
 

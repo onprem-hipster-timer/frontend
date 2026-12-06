@@ -3,6 +3,8 @@ import { AUTH_PUBLIC_URL } from '$app/env/public';
 import type { AuthResponse, Flow, UiNode } from './auth';
 import { TurnstileFailure } from './turnstile.svelte';
 import {
+  approvalReturn,
+  approvalSecondFactorUrl,
   reauthUrl,
   recoveryCodes,
   secondFactorStep,
@@ -97,6 +99,65 @@ describe('secondFactorStep', () => {
 
   it('2차 인증을 등록하지 않은 계정이면 칸이 없어 등록부터 한다', () => {
     expect(secondFactorStep(flow([], { requested_aal: 'aal2' }))).toBe('enrol');
+  });
+});
+
+const site = 'https://login.momeet.date';
+
+describe('approvalSecondFactorUrl', () => {
+  it('2차 인증을 다시 받는 로그인 플로우를 만들고, 돌아올 곳은 같은 인가 요청의 승인 화면에 2차 인증을 거쳤다는 표시를 붙인 주소다', () => {
+    const url = new URL(
+      approvalSecondFactorUrl('cc 1', `${site}/account/consent?consent_challenge=cc+1`)
+    );
+
+    expect(`${url.origin}${url.pathname}`).toBe(`${selfService}/login/browser`);
+    expect(url.searchParams.get('refresh')).toBe('true');
+    expect(url.searchParams.get('aal')).toBe('aal2');
+    expect(url.searchParams.get('login_challenge')).toBeNull();
+    expect(url.searchParams.get('return_to')).toBe(
+      `${site}/account/consent?consent_challenge=cc+1&second_factor=1`
+    );
+  });
+
+  it('지금 주소의 다른 값은 돌아올 곳에 싣지 않는다', () => {
+    const url = new URL(
+      approvalSecondFactorUrl(
+        'cc-1',
+        `${site}/account/consent?consent_challenge=cc-1&second_factor=1&x=y#z`
+      )
+    );
+
+    expect(url.searchParams.get('return_to')).toBe(
+      `${site}/account/consent?consent_challenge=cc-1&second_factor=1`
+    );
+  });
+});
+
+describe('approvalReturn', () => {
+  const base = `${site}/account/two-factor`;
+
+  it('이 사이트의 승인 화면 주소면 그대로 돌려준다', () => {
+    const back = `${site}/account/consent?consent_challenge=cc-1&second_factor=1`;
+
+    expect(approvalReturn(back, base)).toBe(back);
+  });
+
+  it('다른 출처의 같은 경로는 쓰지 않는다', () => {
+    expect(
+      approvalReturn('https://elsewhere.example/account/consent?consent_challenge=cc-1', base)
+    ).toBeNull();
+  });
+
+  it('이 사이트의 다른 화면이나 앱 주소는 쓰지 않는다', () => {
+    expect(approvalReturn(`${site}/account/settings`, base)).toBeNull();
+    expect(approvalReturn(`${site}/#/mypage`, base)).toBeNull();
+    expect(approvalReturn(`${site}/account/consent/../settings`, base)).toBeNull();
+  });
+
+  it('http, https가 아니거나 읽을 수 없는 주소는 쓰지 않는다', () => {
+    expect(approvalReturn('javascript:alert(1)//account/consent', base)).toBeNull();
+    expect(approvalReturn('http://[', base)).toBeNull();
+    expect(approvalReturn('', base)).toBeNull();
   });
 });
 

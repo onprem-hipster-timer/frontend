@@ -18,6 +18,7 @@
   import { settle, verificationUnavailableNotice } from '#lib/account/outcome.js';
   import { Turnstile } from '#lib/account/turnstile.svelte.js';
   import {
+    approvalReturn,
     hasRecoveryCodes,
     reauthUrl,
     recoveryCodes,
@@ -27,7 +28,7 @@
   } from '#lib/account/two-factor.js';
 
   // 2차 인증 화면. 설정 플로우로 인증 앱을 등록하고 복구 코드를 받으며, 등록한 계정은 새 기기 등록·새 복구 코드·끄기를 한다.
-  // 주소에 받는 값: flow(설정 플로우), return_to(돌아갈 주소. 설정 플로우를 만들 때 Kratos에 넘겨 Kratos가 허용한 주소만 쓴다)
+  // 주소에 받는 값: flow(설정 플로우), return_to(돌아갈 주소. 설정 플로우를 만들 때 Kratos에 넘겨 Kratos가 허용한 주소만 쓴다. 승인 화면이면 마친 뒤 그 화면으로 간다)
   let returnTo = $state<string | null>(null);
 
   let code = $state('');
@@ -56,6 +57,9 @@
 
   const returnHref = $derived(backTo ? safeTarget(backTo, location.href) : null);
 
+  // 2차 인증을 요구한 승인 화면. 등록을 마치면 그 화면으로 돌아간다
+  const approvalBack = $derived(backTo ? approvalReturn(backTo, location.href) : null);
+
   // 다시 로그인한 뒤 돌아올 이 화면의 주소. 플로우가 있으면 그 플로우로 돌아온다
   function here(): string {
     const flow = screen.flow?.id;
@@ -81,6 +85,11 @@
     await screen.apply(reauth ? { kind: 'go', url: reauth } : settle(res));
 
     keep();
+
+    // 승인 화면에서 왔는데 이미 인증 앱을 등록한 계정이면 더 할 일이 없다
+    if (approvalBack && screen.flow && twoFactorView(screen.flow) === 'manage') {
+      await backToApproval();
+    }
   }
 
   // 설정 플로우에 낸다. 제출마다 사람 확인의 새 토큰을 싣는다. Kratos가 받아들였으면 true
@@ -106,8 +115,14 @@
     return !reauth && res.status === 200;
   }
 
-  // 관리 화면에 마쳤다고 알린다
-  function finish(text: string) {
+  async function backToApproval() {
+    if (approvalBack) await screen.apply({ kind: 'go', url: approvalBack, replace: true });
+  }
+
+  // 승인 화면에서 왔으면 그 화면으로 가고, 아니면 관리 화면에 마쳤다고 알린다
+  async function finish(text: string) {
+    if (approvalBack) return backToApproval();
+
     reason = null;
     screen.notice = { text, tone: 'info' };
   }
@@ -128,7 +143,7 @@
           codesFor = 'enrol';
           await send({ method: 'lookup_secret', lookup_secret_regenerate: true });
         } else {
-          finish(reason === 'replace' ? '새 기기를 등록했습니다' : '2차 인증을 켰습니다');
+          await finish(reason === 'replace' ? '새 기기를 등록했습니다' : '2차 인증을 켰습니다');
         }
       } finally {
         enrolling = false;
@@ -139,7 +154,7 @@
   function confirmCodes() {
     screen.run(async () => {
       if (await send({ method: 'lookup_secret', lookup_secret_confirm: true })) {
-        finish(codesFor === 'enrol' ? '2차 인증을 켰습니다' : '새 복구 코드를 저장했습니다');
+        await finish(codesFor === 'enrol' ? '2차 인증을 켰습니다' : '새 복구 코드를 저장했습니다');
       }
     });
   }

@@ -57,6 +57,22 @@ export type AuthBody = Partial<Flow> & {
   client_id?: string;
   client_name?: string;
   requested_scope?: string[];
+  client_id_metadata?: ClientIdMetadata;
+};
+
+// client_id가 https 주소인 클라이언트의 인가 요청에만 오는 값. trusted가 false이면 client_name은 빈 문자열이다
+export type ClientIdMetadata = {
+  // 클라이언트 이름(client_name)을 보여 주는 클라이언트인지
+  trusted: boolean;
+  client_id_host: string;
+  // 클라이언트가 스스로 정한 이름. 없으면 빈 문자열
+  declared_name: string;
+  // 로그인 결과를 받을 redirect_uri의 호스트
+  redirect_host: string;
+  loopback_redirect: boolean;
+  new_domain: 'yes' | 'no' | 'unknown';
+  read_requested: boolean;
+  write_requested: boolean;
 };
 
 // status 0은 연결하지 못한 것이다
@@ -93,7 +109,7 @@ export function turnstileHeader(token: string) {
 export async function call(
   fetcher: typeof fetch,
   url: string,
-  body?: SubmitValues | { consent_challenge: string; accept: boolean },
+  body?: SubmitValues | { consent_challenge: string; accept: boolean; write?: boolean },
   turnstileToken?: string
 ): Promise<AuthResponse> {
   let response: Response;
@@ -223,28 +239,35 @@ export function readConsentRequest(
   );
 }
 
+// write는 client_id가 https 주소인 클라이언트에 일정과 할 일을 바꾸는 권한을 줄지다. 다른 클라이언트에는 보내지 않는다
 export function decideConsent(
   fetcher: typeof fetch,
   challenge: string,
-  accept: boolean
+  accept: boolean,
+  write?: boolean
 ): Promise<AuthResponse> {
-  return call(fetcher, `${AUTH_PUBLIC_URL}/consent`, { consent_challenge: challenge, accept });
+  return call(fetcher, `${AUTH_PUBLIC_URL}/consent`, {
+    consent_challenge: challenge,
+    accept,
+    ...(write !== undefined && { write })
+  });
 }
 
 export function readFlowError(fetcher: typeof fetch, id: string): Promise<AuthResponse> {
   return call(fetcher, `${selfService}/errors?id=${encodeURIComponent(id)}`);
 }
 
-// 화면 사이에 주소로 넘기는 값은 flow와 login_challenge뿐이다
+// 화면 사이에 주소로 넘기는 값은 flow와 login_challenge, 그리고 승인 화면을 잇는 값(extra)뿐이다
 export function accountHref(
   screen: Screen,
   flow: string | null | undefined,
-  loginChallenge: string | null
+  loginChallenge: string | null,
+  extra: Record<string, string | null> = {}
 ): string {
   // 인가 요청이 없으면 앱이 PKCE 로그인을 먼저 시작해야 토큰을 받을 수 있다.
   if (screen === 'login' && !flow && !loginChallenge) return '/#/login';
 
-  return `/account/${screen}${query({ flow: flow ?? null, login_challenge: loginChallenge })}`;
+  return `/account/${screen}${query({ flow: flow ?? null, login_challenge: loginChallenge, ...extra })}`;
 }
 
 // auth가 준 주소 중 http, https만 따른다. 상대 주소(이 사이트의 화면)는 현재 주소를 기준으로 푼다
