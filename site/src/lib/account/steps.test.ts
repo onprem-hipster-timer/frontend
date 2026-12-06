@@ -219,14 +219,19 @@ describe('afterRecovery', () => {
 });
 
 describe('afterSettings', () => {
+  const settingsUrl = 'https://mo.momeet.date/account/settings?flow=s1';
+
   it('세션이 없으면 계정 복구로 가게 한다', () => {
-    const outcome = afterSettings(res(401, { error: { id: 'session_inactive' } }));
+    const outcome = afterSettings(res(401, { error: { id: 'session_inactive' } }), settingsUrl);
 
     expect(outcome.kind).toBe('recover');
   });
 
   it('계정 복구로 만든 세션이 아니면 계정 복구로 가게 한다', () => {
-    const outcome = afterSettings(res(403, { error: { id: 'settings_require_email_recovery' } }));
+    const outcome = afterSettings(
+      res(403, { error: { id: 'settings_require_email_recovery' } }),
+      settingsUrl
+    );
 
     expect(outcome).toEqual({
       kind: 'recover',
@@ -240,7 +245,24 @@ describe('afterSettings', () => {
   it('비밀번호를 바꾸면 success 상태의 플로우로 계속한다', () => {
     const done = { ...flow, state: 'success' };
 
-    expect(afterSettings(res(200, done))).toEqual({ kind: 'flow', flow: done });
+    expect(afterSettings(res(200, done), settingsUrl)).toEqual({ kind: 'flow', flow: done });
+  });
+
+  it('2차 인증을 마치지 않은 세션이면 Kratos가 준 2차 인증 로그인으로 가고 이 화면으로 돌아온다', () => {
+    const login = `${AUTH_PUBLIC_URL}/identity/self-service/login/browser`;
+
+    const outcome = afterSettings(
+      res(403, {
+        error: { id: 'session_aal2_required' },
+        redirect_browser_to: `${login}?aal=aal2`
+      }),
+      settingsUrl
+    );
+
+    expect(outcome).toEqual({
+      kind: 'go',
+      url: `${login}?aal=aal2&return_to=${encodeURIComponent(settingsUrl)}`
+    });
   });
 });
 

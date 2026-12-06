@@ -14,6 +14,7 @@ import {
   type SubmitValues
 } from './auth';
 import { errorNotice, settle, type Notice, type Outcome } from './outcome';
+import { reauthUrl } from './two-factor';
 
 // 인가 요청(login_challenge)을 잇는 로그인 플로우를 읽거나 만든다. 이 브라우저에 남은 세션이 있으면 Kratos는 그 계정을 다시
 // 확인하는 플로우(refresh)를 주므로, 세션을 끝내고 새 플로우를 만들어 어느 계정으로든 로그인하게 한다.
@@ -121,13 +122,21 @@ export async function recoverSignedIn(fetcher: typeof fetch, email: string): Pro
   return submitFlow(fetcher, { ...created.body, id, ui }, { method: 'code', email });
 }
 
-// 설정 플로우를 읽거나 제출한 뒤. 계정 복구로 만든 세션이 없으면 계정 복구로 가게 한다
-export function afterSettings(res: AuthResponse): Outcome | { kind: 'recover'; notice: Notice } {
+// 설정 플로우를 읽거나 제출한 뒤. 계정 복구로 만든 세션이 없으면 계정 복구로 가게 한다.
+// Kratos가 2차 인증이나 다시 로그인을 요구하면 Kratos가 준 로그인 주소로 가고, 마치면 이 화면(here)으로 돌아온다
+export function afterSettings(
+  res: AuthResponse,
+  here: string
+): Outcome | { kind: 'recover'; notice: Notice } {
   const id = res.body.error?.id;
 
   if (id === 'session_inactive' || id === 'settings_require_email_recovery') {
     return { kind: 'recover', notice: errorNotice(res) };
   }
+
+  const reauth = reauthUrl(res, here);
+
+  if (reauth) return { kind: 'go', url: reauth };
 
   return settle(res);
 }
