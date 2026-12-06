@@ -1,6 +1,7 @@
 // 화면마다 다른 응답 처리. 공통 처리는 settle(outcome.ts)이 맡는다
 import {
   accountHref,
+  browserFlowUrl,
   continueFlowId,
   getFlow,
   loadFlow,
@@ -18,6 +19,16 @@ export function afterLoginStart(
   res: AuthResponse,
   loginChallenge: string | null
 ): Outcome | { kind: 'request-expired' } {
+  // 이 브라우저에 로그인한 세션이 있다. 브라우저로 같은 요청을 하면 Kratos가 Hydra의 판단(skip)에 따라 그 세션으로 인가 요청을 잇거나
+  // 다시 로그인할 플로우를 만들어 이 화면으로 보낸다
+  if (res.body.error?.id === 'session_already_available') {
+    return {
+      kind: 'go',
+      url: browserFlowUrl('login', { login_challenge: loginChallenge }),
+      replace: true
+    };
+  }
+
   const outcome = settle(res);
 
   if (!loginChallenge || outcome.kind === 'go' || outcome.kind === 'flow') return outcome;
@@ -27,10 +38,12 @@ export function afterLoginStart(
   return { kind: 'request-expired' };
 }
 
-// 로그인 제출 뒤. login_challenge 없이 연 화면은 이어 갈 인가 요청이 없어 로그인했다는 것만 알린다
+// 로그인 제출 뒤. login_challenge 없이 연 화면은 이어 갈 인가 요청이 없어 로그인했다는 것만 알리고,
+// 돌아갈 곳(return_to)이 있는 플로우면 Kratos가 준 그 주소로 간다
 export function afterLogin(
   res: AuthResponse,
-  loginChallenge: string | null
+  loginChallenge: string | null,
+  flow: Flow
 ): Outcome | { kind: 'signed-in' } {
   if (res.body.error?.id === 'session_verified_address_required') {
     // 이메일 인증 전 계정. Kratos가 인증 코드를 다시 보내고 그 인증 플로우를 알려 준다
@@ -39,7 +52,14 @@ export function afterLogin(
     return { kind: 'go', url: accountHref('verification', flow, loginChallenge) };
   }
 
-  if (res.status === 200 && res.body.session) return { kind: 'signed-in' };
+  if (res.status === 200 && res.body.session) {
+    const back =
+      flow.return_to &&
+      res.body.continue_with?.find((item) => item.action === 'redirect_browser_to')
+        ?.redirect_browser_to;
+
+    return back ? { kind: 'go', url: back, replace: true } : { kind: 'signed-in' };
+  }
 
   return signedInGo(settle(res));
 }

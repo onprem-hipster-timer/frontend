@@ -186,9 +186,9 @@ export function loginRefusal(res: AuthResponse): GuestRefusal {
 
   const id = res.body.error?.id;
 
-  if (id === 'guest_verification_failed') return 'verification-failed';
+  if (id === 'verification_failed') return 'verification-failed';
 
-  if (id === 'guest_verification_unavailable' || res.status >= 500) {
+  if (id === 'verification_unavailable' || res.status >= 500) {
     return 'verification-unavailable';
   }
 
