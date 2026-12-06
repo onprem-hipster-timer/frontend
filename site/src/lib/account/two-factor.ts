@@ -17,11 +17,6 @@ export function secondFactorStep(flow: Flow): SecondFactorStep | null {
   return 'enrol';
 }
 
-// 인가 요청을 2차 인증으로 잇는 주소. refresh=true라 이미 2차 인증을 마친 세션에서도 코드를 새로 받는다
-export function secondFactorLoginUrl(loginChallenge: string): string {
-  return browserFlowUrl('login', { refresh: 'true', aal: 'aal2', login_challenge: loginChallenge });
-}
-
 export type TwoFactorView = 'enrol' | 'codes' | 'manage';
 
 // 설정 플로우로 보일 2차 인증 화면. 새로 만든 복구 코드가 있으면 그 코드, 인증 앱을 등록했으면 관리, 아니면 등록이다

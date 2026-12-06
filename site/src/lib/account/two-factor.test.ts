@@ -5,7 +5,6 @@ import { TurnstileFailure } from './turnstile.svelte';
 import {
   reauthUrl,
   recoveryCodes,
-  secondFactorLoginUrl,
   secondFactorStep,
   sendVerified,
   totpSetup,
@@ -98,14 +97,6 @@ describe('secondFactorStep', () => {
 
   it('2차 인증을 등록하지 않은 계정이면 칸이 없어 등록부터 한다', () => {
     expect(secondFactorStep(flow([], { requested_aal: 'aal2' }))).toBe('enrol');
-  });
-});
-
-describe('secondFactorLoginUrl', () => {
-  it('이미 2차 인증을 마친 세션에서도 코드를 새로 받도록 refresh=true를 붙여 같은 인가 요청으로 만든다', () => {
-    expect(secondFactorLoginUrl('ch 1')).toBe(
-      `${selfService}/login/browser?refresh=true&aal=aal2&login_challenge=ch+1`
-    );
   });
 });
 

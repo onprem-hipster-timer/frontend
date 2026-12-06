@@ -1679,7 +1679,7 @@ describe('2차 인증 단계', () => {
       .not.toBeInTheDocument();
   });
 
-  it('2차 인증을 등록하지 않은 계정이면 폼 없이 같은 인가 요청으로 2차 인증 화면에 간다', async () => {
+  it('2차 인증을 등록하지 않은 계정이면 폼 없이 2차 인증 화면으로 가고 인가 요청은 싣지 않는다', async () => {
     auth([
       [
         '/login/flows',
@@ -1693,7 +1693,7 @@ describe('2차 인증 단계', () => {
     await vi.waitFor(() =>
       expect(visits).toEqual([
         {
-          url: new URL('/account/two-factor?login_challenge=ch-9', location.href).href,
+          url: new URL('/account/two-factor', location.href).href,
           type: 'replace'
         }
       ])
@@ -1935,17 +1935,17 @@ describe('2차 인증 화면', () => {
     );
   }
 
-  it('로그인 중에 열면 지금 요구하는 까닭을 한 줄로 알리고 QR 코드와 직접 입력할 키를 보인다', async () => {
+  it('등록하지 않은 계정이면 QR 코드와 직접 입력할 키를 보인다', async () => {
     const sent = auth([
       ['/settings/browser', [{ status: 200, body: settingsFlow('s1', 'enrol') }]]
     ]);
 
-    openAt('?login_challenge=ch-1');
+    openAt('');
     const screen = await render(TwoFactorPage);
 
     await expect.element(screen.getByRole('heading', { name: '2차 인증 설정' })).toBeVisible();
     await expect
-      .element(screen.getByText('로그인하려는 서비스가 2차 인증을 요구합니다.'))
+      .element(screen.getByText('로그인할 때 비밀번호와 함께 인증 앱의 코드를 입력합니다.'))
       .toBeVisible();
     await expect
       .element(screen.getByRole('img', { name: '인증 앱에 등록할 QR 코드' }))
@@ -1960,7 +1960,7 @@ describe('2차 인증 화면', () => {
       ['/submit', [saved('s1', 'enrolled'), { status: 200, body: settingsFlow('s1', 'codes') }]]
     ]);
 
-    openAt('?login_challenge=ch-1');
+    openAt('');
     const screen = await render(TwoFactorPage);
 
     await screen.getByLabelText('인증 앱 코드').fill('123 456');
@@ -1986,51 +1986,6 @@ describe('2차 인증 화면', () => {
         token: 'token-2'
       }
     ]);
-  });
-
-  it('로그인 중이면 복구 코드를 확인한 뒤 같은 인가 요청의 2차 인증으로 가서 새 코드를 받고, 이 화면은 방문 기록에 남기지 않는다', async () => {
-    const sent = auth([
-      ['/settings/flows', [{ status: 200, body: settingsFlow('s1', 'codes') }]],
-      ['/submit', [saved('s1', 'manage')]]
-    ]);
-
-    openAt('?flow=s1&login_challenge=ch-1');
-    const visits = watchNavigation();
-    const screen = await render(TwoFactorPage);
-
-    await screen.getByRole('button', { name: '계속하기' }).click();
-
-    await vi.waitFor(() =>
-      expect(visits).toEqual([
-        {
-          url: `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&aal=aal2&login_challenge=ch-1`,
-          type: 'replace'
-        }
-      ])
-    );
-    expect(posts(sent)).toEqual([
-      {
-        method: 'lookup_secret',
-        lookup_secret_confirm: true,
-        csrf_token: 'csrf-s1',
-        token: 'token-1'
-      }
-    ]);
-  });
-
-  it('로그인 중인데 이미 인증 앱을 등록한 계정이면 바로 그 인가 요청의 2차 인증으로 간다', async () => {
-    auth([['/settings/browser', [{ status: 200, body: settingsFlow('s1', 'manage') }]]]);
-
-    openAt('?login_challenge=ch-1');
-    const visits = watchNavigation();
-
-    await render(TwoFactorPage);
-
-    await vi.waitFor(() =>
-      expect(visits.map((v) => v.url)).toEqual([
-        `${AUTH_PUBLIC_URL}/identity/self-service/login/browser?refresh=true&aal=aal2&login_challenge=ch-1`
-      ])
-    );
   });
 
   it('돌아갈 주소를 붙여 열면 그 주소로 설정 플로우를 만들고, 등록을 마치면 켰다고 알리며 Kratos가 허용한 주소로 돌아가는 링크를 둔다', async () => {
