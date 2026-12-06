@@ -49,8 +49,11 @@
           <h2 class="text-base font-bold wrap-anywhere">{app.name}</h2>
           <!-- 앱이 밝힌 이름은 누구인지 확인한 이름이 아니므로 이름 자리에 쓰지 않는다 -->
           {#if app.unverified}
-            <p class="flex gap-2 text-sm wrap-anywhere break-keep">
-              <IconAlertTriangle class="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+            <p class="flex gap-3 text-sm wrap-anywhere break-keep">
+              <IconAlertTriangle
+                class="mt-[0.125em] size-[1.25em] shrink-0 text-primary"
+                aria-hidden="true"
+              />
               <span>
                 <strong class="font-bold">누가 만든 앱인지 알 수 없어요.</strong>
                 {app.declaredName
