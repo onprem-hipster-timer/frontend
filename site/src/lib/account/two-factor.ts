@@ -1,6 +1,14 @@
 // 2차 인증(인증 앱의 코드 totp, 복구 코드 lookup_secret). 로그인 화면의 코드 단계와 2차 인증 화면(/account/two-factor)이 쓴다.
 // 요구 수준(aal)과 다시 로그인할 때는 Kratos의 판단을 따르고, 화면은 플로우에 있는 칸으로 단계를 고른다
-import { browserFlowUrl, hasNode, nodeById, type AuthResponse, type Flow } from './auth';
+import {
+  accountHref,
+  browserFlowUrl,
+  hasNode,
+  nodeById,
+  safeTarget,
+  type AuthResponse,
+  type Flow
+} from './auth';
 import { TurnstileFailure, type Turnstile } from './turnstile.svelte';
 
 // 로그인 중 2차 인증을 꼭 거쳐야 하는 클라이언트의 owner. 문서 주소를 client_id로 쓰는 클라이언트다
@@ -28,6 +36,33 @@ export function requiresSecondFactor(flow: Flow): boolean {
 // 인가 요청을 2차 인증으로 잇는 주소. refresh=true라 이미 2차 인증을 마친 세션에서도 코드를 새로 받는다
 export function secondFactorLoginUrl(loginChallenge: string): string {
   return browserFlowUrl('login', { refresh: 'true', aal: 'aal2', login_challenge: loginChallenge });
+}
+
+// 승인 화면이 2차 인증을 받고 돌아왔다는 표시. 승인 화면은 이 표시가 있으면 2차 인증으로 다시 자동으로 보내지 않는다
+export const secondFactorMark = 'second_factor';
+
+// 승인 화면(here)이 2차 인증을 받으러 갈 로그인 주소. 마치면 같은 인가 요청의 승인 화면으로 돌아온다
+export function approvalSecondFactorUrl(consentChallenge: string, here: string): string {
+  const back = new URL(
+    accountHref('consent', null, null, {
+      consent_challenge: consentChallenge,
+      [secondFactorMark]: '1'
+    }),
+    here
+  ).href;
+
+  return browserFlowUrl('login', { refresh: 'true', aal: 'aal2', return_to: back });
+}
+
+// 돌아갈 주소(url)가 이 사이트의 승인 화면이면 그 주소, 아니면 null. 2차 인증을 마친 뒤 저절로 돌아가는 곳은 승인 화면뿐이다
+export function approvalReturn(url: string, here: string): string | null {
+  const target = safeTarget(url, here);
+
+  if (!target) return null;
+
+  const { origin, pathname } = new URL(target);
+
+  return origin === new URL(here).origin && pathname === '/account/consent' ? target : null;
 }
 
 export type TwoFactorView = 'enrol' | 'codes' | 'manage';

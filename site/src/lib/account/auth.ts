@@ -298,16 +298,17 @@ export function readFlowError(fetcher: typeof fetch, id: string): Promise<AuthRe
   return call(fetcher, `${selfService}/errors?id=${encodeURIComponent(id)}`);
 }
 
-// 화면 사이에 주소로 넘기는 값은 flow와 login_challenge뿐이다
+// 화면 사이에 주소로 넘기는 값은 flow와 login_challenge, 그리고 승인 화면을 잇는 값(extra)뿐이다
 export function accountHref(
   screen: Screen,
   flow: string | null | undefined,
-  loginChallenge: string | null
+  loginChallenge: string | null,
+  extra: Record<string, string | null> = {}
 ): string {
   // 인가 요청이 없으면 앱이 PKCE 로그인을 먼저 시작해야 토큰을 받을 수 있다.
   if (screen === 'login' && !flow && !loginChallenge) return '/#/login';
 
-  return `/account/${screen}${query({ flow: flow ?? null, login_challenge: loginChallenge })}`;
+  return `/account/${screen}${query({ flow: flow ?? null, login_challenge: loginChallenge, ...extra })}`;
 }
 
 // auth가 준 주소 중 http, https만 따른다. 상대 주소(이 사이트의 화면)는 현재 주소를 기준으로 푼다

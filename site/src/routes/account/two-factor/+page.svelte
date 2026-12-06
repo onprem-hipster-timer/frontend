@@ -18,6 +18,7 @@
   import { settle, verificationUnavailableNotice } from '#lib/account/outcome.js';
   import { Turnstile } from '#lib/account/turnstile.svelte.js';
   import {
+    approvalReturn,
     hasRecoveryCodes,
     reauthUrl,
     recoveryCodes,
@@ -29,7 +30,7 @@
 
   // 2차 인증 화면. 설정 플로우로 인증 앱을 등록하고 복구 코드를 받으며, 등록한 계정은 새 기기 등록·새 복구 코드·끄기를 한다.
   // 주소에 받는 값: flow(설정 플로우), login_challenge(로그인 중 클라이언트가 요구해 온 경우. 마치면 그 인가 요청의 2차 인증으로 간다),
-  // return_to(돌아갈 주소. 설정 플로우를 만들 때 Kratos에 넘겨 Kratos가 허용한 주소만 쓴다)
+  // return_to(돌아갈 주소. 설정 플로우를 만들 때 Kratos에 넘겨 Kratos가 허용한 주소만 쓴다. 승인 화면이면 마친 뒤 그 화면으로 간다)
   let challenge = $state<string | null>(null);
 
   let returnTo = $state<string | null>(null);
@@ -60,6 +61,11 @@
 
   const returnHref = $derived(!challenge && backTo ? safeTarget(backTo, location.href) : null);
 
+  // 2차 인증을 요구한 승인 화면. 등록을 마치면 그 화면으로 돌아간다
+  const approvalBack = $derived(
+    !challenge && backTo ? approvalReturn(backTo, location.href) : null
+  );
+
   // 다시 로그인한 뒤 돌아올 이 화면의 주소. 플로우가 있으면 그 플로우로 돌아온다
   function here(): string {
     const flow = screen.flow?.id;
@@ -87,7 +93,9 @@
     keep();
 
     // 이미 인증 앱을 등록한 계정이면 로그인 중에 더 할 일이 없다
-    if (challenge && screen.flow && twoFactorView(screen.flow) === 'manage') await continueLogin();
+    if ((challenge || approvalBack) && screen.flow && twoFactorView(screen.flow) === 'manage') {
+      await continueLogin();
+    }
   }
 
   // 설정 플로우에 낸다. 제출마다 사람 확인의 새 토큰을 싣는다. Kratos가 받아들였으면 true
@@ -116,12 +124,14 @@
   async function continueLogin() {
     if (challenge) {
       await screen.apply({ kind: 'go', url: secondFactorLoginUrl(challenge), replace: true });
+    } else if (approvalBack) {
+      await screen.apply({ kind: 'go', url: approvalBack, replace: true });
     }
   }
 
-  // 로그인 중이면 그 인가 요청의 2차 인증으로 가고, 아니면 관리 화면에 마쳤다고 알린다
+  // 로그인 중이면 그 인가 요청의 2차 인증으로, 승인 화면에서 왔으면 그 화면으로 가고, 아니면 관리 화면에 마쳤다고 알린다
   async function finish(text: string) {
-    if (challenge) return continueLogin();
+    if (challenge || approvalBack) return continueLogin();
 
     reason = null;
     screen.notice = { text, tone: 'info' };
