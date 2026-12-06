@@ -146,6 +146,20 @@
         <dd class="min-w-0 font-medium wrap-anywhere">{metadata.redirect_host}</dd>
       </dl>
     {/if}
+    <!-- 새 탭으로 열어 이 탭의 인가 요청을 잃지 않는다 -->
+    <p class="px-1 text-sm break-keep text-muted-foreground">
+      이 앱은 받아 간 정보를 자체 방침에 따라 보관하고, 국외에서 처리할 수 있어요. 연결은 언제든
+      끊을 수 있어요.
+      <a
+        href="/privacy"
+        target="_blank"
+        rel="noopener"
+        aria-label="개인정보처리방침에서 자세히 보기"
+        class="rounded-sm underline underline-offset-4"
+      >
+        자세히 보기
+      </a>
+    </p>
     <div class="flex flex-col gap-3">
       <Button
         class="h-12 text-base font-bold"
