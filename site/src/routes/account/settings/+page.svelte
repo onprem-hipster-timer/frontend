@@ -26,7 +26,7 @@
   const screen = new FlowScreen(['password'], () => start(null));
 
   async function handle(res: AuthResponse) {
-    const outcome = afterSettings(res);
+    const outcome = afterSettings(res, location.href);
 
     if (outcome.kind === 'recover') {
       needsRecovery = true;
