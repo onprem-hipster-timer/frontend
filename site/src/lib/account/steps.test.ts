@@ -11,6 +11,7 @@ import {
   consentClientName,
   consentGrants,
   loadOAuthLoginFlow,
+  optInGrant,
   recoverSignedIn,
   submitVerification,
   urlClientGrants
@@ -535,6 +536,26 @@ describe('urlClientGrants', () => {
   });
 });
 
+describe('optInGrant', () => {
+  it('mcp:visibility는 공개 범위 바꾸기로 설명한다', () => {
+    expect(optInGrant('mcp:visibility')).toEqual({
+      kind: 'visibility',
+      scope: 'mcp:visibility',
+      text: '공개 범위 바꾸기',
+      description: '켜면 이 앱이 일정, 할 일, 약속을 누구에게 보일지 바꿀 수 있어요.'
+    });
+  });
+
+  it('설명을 정하지 않은 scope는 설명 없이 이름을 그대로 보인다', () => {
+    expect(optInGrant('mcp:export')).toEqual({
+      kind: 'scope',
+      scope: 'mcp:export',
+      text: 'mcp:export',
+      description: ''
+    });
+  });
+});
+
 describe('approvalGrants', () => {
   const tool: Approval = {
     client_id: 'https://tool.example.net/oauth/client.json',
@@ -554,6 +575,24 @@ describe('approvalGrants', () => {
     expect(approvalGrants(tool)).toEqual([
       { kind: 'read', text: '내 일정과 할 일 보기' },
       { kind: 'write', text: '내 일정과 할 일 수정하기' },
+      { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' }
+    ]);
+  });
+
+  it('주소로 된 클라이언트에 켜서 준 scope가 있으면 수정하기 다음에 넣고, 설명을 정하지 않은 scope는 이름을 그대로 넣는다', () => {
+    expect(
+      approvalGrants({
+        ...tool,
+        client_id_metadata: {
+          ...tool.client_id_metadata!,
+          opt_in_granted: ['mcp:visibility', 'mcp:export']
+        }
+      })
+    ).toEqual([
+      { kind: 'read', text: '내 일정과 할 일 보기' },
+      { kind: 'write', text: '내 일정과 할 일 수정하기' },
+      { kind: 'visibility', text: '공개 범위 바꾸기' },
+      { kind: 'scope', text: 'mcp:export' },
       { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' }
     ]);
   });

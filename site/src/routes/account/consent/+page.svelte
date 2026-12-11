@@ -13,8 +13,10 @@
   import {
     consentClientName,
     consentGrants,
+    optInGrant,
     urlClientGrants,
-    type Grant
+    type Grant,
+    type OptInGrant
   } from '#lib/account/steps.js';
   import { approvalSecondFactorUrl, secondFactorMark } from '#lib/account/two-factor.js';
 
@@ -29,6 +31,10 @@
   let metadata = $state<ClientIdMetadata | null>(null);
 
   let write = $state(false);
+
+  let optIns = $state<OptInGrant[]>([]);
+
+  let optIn = $state<string[]>([]);
 
   let notice = $state<Notice | null>(null);
 
@@ -49,12 +55,14 @@
 
     busy = true;
 
-    // 일정과 할 일을 바꾸는 권한은 client_id가 https 주소인 클라이언트를 허용할 때만 보낸다
+    // 일정과 할 일을 바꾸는 권한과 켠 opt_in_requested는 client_id가 https 주소인 클라이언트를 허용할 때만 보낸다.
+    // opt_in은 클라이언트가 opt_in_requested를 요청했을 때만 싣는다
     const res = await decideConsent(
       fetch,
       challenge,
       accept,
-      metadata && accept ? write : undefined
+      metadata && accept ? write : undefined,
+      metadata && accept && optIns.length ? optIn : undefined
     );
 
     if (accept && res.body.error?.id === 'second_factor_required') return goSecondFactor();
@@ -86,6 +94,7 @@
       metadata = res.body.client_id_metadata ?? null;
       client = consentClientName(res.body);
       grants = metadata ? urlClientGrants(metadata, scopes) : consentGrants(scopes);
+      optIns = (metadata?.opt_in_requested ?? []).map(optInGrant);
     } else {
       notice = errorNotice(res);
     }
@@ -113,6 +122,8 @@
     {grants}
     {metadata}
     bind:write
+    {optIns}
+    bind:optIn
     {notice}
     disabled={busy}
     onaccept={() => decide(true)}
