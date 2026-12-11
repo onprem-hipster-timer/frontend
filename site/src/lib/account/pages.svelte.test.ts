@@ -3299,7 +3299,7 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
   });
 });
 
-const visibilitySwitch = { name: '내 일정, 할 일, 약속의 공개 범위 바꾸기' };
+const visibilitySwitch = { name: '공개 범위 바꾸기' };
 
 const visibilityDescription = '켜면 이 앱이 일정, 할 일, 약속을 누구에게 보일지 바꿀 수 있어요.';
 
@@ -3763,7 +3763,7 @@ describe('연결된 앱 화면', () => {
     ).toEqual([
       '내 일정과 할 일 보기',
       '내 일정과 할 일 수정하기',
-      '내 일정, 할 일, 약속의 공개 범위 바꾸기',
+      '공개 범위 바꾸기',
       'mcp:export',
       '매번 로그인하지 않고 계속 연결하기'
     ]);

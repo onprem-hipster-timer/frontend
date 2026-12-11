@@ -28,7 +28,7 @@
   const visibility: OptInGrant = {
     kind: 'visibility',
     scope: 'mcp:visibility',
-    text: '내 일정, 할 일, 약속의 공개 범위 바꾸기',
+    text: '공개 범위 바꾸기',
     description: '켜면 이 앱이 일정, 할 일, 약속을 누구에게 보일지 바꿀 수 있어요.'
   };
 

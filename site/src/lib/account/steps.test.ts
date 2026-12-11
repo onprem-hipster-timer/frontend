@@ -541,7 +541,7 @@ describe('optInGrant', () => {
     expect(optInGrant('mcp:visibility')).toEqual({
       kind: 'visibility',
       scope: 'mcp:visibility',
-      text: '내 일정, 할 일, 약속의 공개 범위 바꾸기',
+      text: '공개 범위 바꾸기',
       description: '켜면 이 앱이 일정, 할 일, 약속을 누구에게 보일지 바꿀 수 있어요.'
     });
   });
@@ -591,7 +591,7 @@ describe('approvalGrants', () => {
     ).toEqual([
       { kind: 'read', text: '내 일정과 할 일 보기' },
       { kind: 'write', text: '내 일정과 할 일 수정하기' },
-      { kind: 'visibility', text: '내 일정, 할 일, 약속의 공개 범위 바꾸기' },
+      { kind: 'visibility', text: '공개 범위 바꾸기' },
       { kind: 'scope', text: 'mcp:export' },
       { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' }
     ]);
