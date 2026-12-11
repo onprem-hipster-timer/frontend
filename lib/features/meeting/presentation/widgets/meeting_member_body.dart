@@ -15,7 +15,6 @@ import 'package:momeet/features/meeting/presentation/widgets/meeting_guest_impor
 import 'package:momeet/features/meeting/presentation/widgets/meeting_guest_problem.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_guest_upgrade_prompt.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_guest_sheet.dart';
-import 'package:momeet/features/meeting/presentation/widgets/meeting_layout.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_member_body_view.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_link_panel.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_name_sheet.dart';
@@ -142,7 +141,7 @@ class _Participants extends ConsumerWidget {
       onRename: guest != null
           ? ref.watch(turnstileFactoryProvider) == null
                 ? null
-                : () => showMeetingGuestSheet(context)
+                : () => showMeetingGuestSheet(context, ref, guest)
           : () => showMeetingNameSheet(
               context,
               meetingId: meetingId,
@@ -217,25 +216,6 @@ class _Account extends ConsumerWidget {
     }
   }
 
-  /// '안전한 정규 유저로 바꾸기': 무엇이 바뀌는지 묻고, 고르면 게스트 토큰을 폐기하지 않고 따로 둔 뒤 이 모임으로
-  /// 돌아오는 로그인으로 간다(돌아오면 게스트 시간을 옮긴다)
-  Future<void> _upgrade(
-    BuildContext context,
-    WidgetRef ref,
-    GuestUser guest,
-  ) async {
-    final meetingId = guest.meetingId;
-    if (meetingId == null) return;
-    final wide = !MeetingLayout.narrow(MediaQuery.sizeOf(context).width);
-    final auth = ref.read(authProvider.notifier);
-    if (!await askGuestUpgrade(context, wide: wide) || !context.mounted) return;
-    final login = meetingLoginLocation(context, meetingId);
-    if (!await auth.keepGuestForImport(login: login) || !context.mounted) {
-      return;
-    }
-    goToLoginForMeeting(context, meetingId);
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final guest = this.guest;
@@ -249,7 +229,7 @@ class _Account extends ConsumerWidget {
       text: '게스트 ${guest.name.withJosa('으로', '로')} 진행 중입니다',
       guest: true,
       onSignOut: () => _signOut(context, ref),
-      onUpgrade: () => _upgrade(context, ref, guest),
+      onUpgrade: () => upgradeMeetingGuest(context, ref, guest),
     );
   }
 }

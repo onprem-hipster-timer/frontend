@@ -1,6 +1,30 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:momeet/core/auth/guest_user.dart';
+import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/features/meeting/presentation/utils/meeting_brush_texts.dart';
+import 'package:momeet/features/meeting/presentation/utils/meeting_link.dart';
+import 'package:momeet/features/meeting/presentation/widgets/meeting_layout.dart';
 import 'package:momeet/shared/ui/ui.dart';
+
+/// '안전한 정규 유저로 바꾸기': 무엇이 바뀌는지 묻고, 고르면 게스트 토큰을 폐기하지 않고 따로 둔 뒤 이 모임으로
+/// 돌아오는 로그인으로 간다(돌아오면 게스트 시간을 옮긴다). 계정 줄과 게스트의 '편집' 시트가 부른다
+Future<void> upgradeMeetingGuest(
+  BuildContext context,
+  WidgetRef ref,
+  GuestUser guest,
+) async {
+  final meetingId = guest.meetingId;
+  if (meetingId == null) return;
+  final wide = !MeetingLayout.narrow(MediaQuery.sizeOf(context).width);
+  final auth = ref.read(authProvider.notifier);
+  if (!await askGuestUpgrade(context, wide: wide) || !context.mounted) return;
+  final login = meetingLoginLocation(context, meetingId);
+  if (!await auth.keepGuestForImport(login: login) || !context.mounted) {
+    return;
+  }
+  goToLoginForMeeting(context, meetingId);
+}
 
 /// '안전한 정규 유저로 바꾸기'를 고른 게스트에게 무엇이 바뀌는지 알리고 묻는다. [wide]면 대화상자, 아니면 하단
 /// 시트다. '로그인하고 옮기기'를 고르면 true, 취소하면 false

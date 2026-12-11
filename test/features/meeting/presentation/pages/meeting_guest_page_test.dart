@@ -495,6 +495,39 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('편집 시트는 닉네임을 보이고 바꾸려면 정규 유저가 되어야 한다고 알린다', (tester) async {
+      await pumpGuest(tester);
+      await openEdit(tester);
+
+      final sheet = find.byType(BottomSheet);
+      expect(
+        find.descendant(of: sheet, matching: find.text('민수')),
+        findsOneWidget,
+      );
+      expect(find.text('닉네임은 정규 유저가 되면 바꿀 수 있습니다.'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing, reason: '닉네임은 고칠 수 없다');
+    });
+
+    testWidgets('편집 시트에서 정규 유저로 바꾸기를 누르면 확인 상자의 토큰 없이 시트를 닫고 무엇이 바뀌는지 묻는다', (
+      tester,
+    ) async {
+      await pumpGuest(tester);
+      await openEdit(tester);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('안전한 정규 유저로 바꾸기'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('게스트 정보 편집'), findsNothing);
+      expect(find.text('로그인하고 옮기기'), findsOneWidget);
+      expect(turnstiles.issued, isEmpty);
+      expect(guests.deletes, isEmpty);
+    });
+
     testWidgets('지우기를 누르면 되돌릴 수 없다고 한 번 더 묻고 아직 보내지 않는다', (tester) async {
       await pumpGuest(tester);
       await openEdit(tester);
