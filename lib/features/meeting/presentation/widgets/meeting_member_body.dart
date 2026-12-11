@@ -67,59 +67,57 @@ class _MeetingMemberBodyState extends ConsumerState<MeetingMemberBody> {
   Widget build(BuildContext context) {
     final MeetingMemberBody(:meetingId) = widget;
     final provider = meetingBoardProvider(meetingId);
-    return ref
-        .watch(provider)
-        .when(
-          data: (state) {
-            final guest = widget.guest;
-            final denial = guest == null
-                ? null
-                : ref.watch(currentGuestDenialProvider);
-            // 저장하다 거절되면 파이프라인이 적은 까닭의 화면이다
-            if (guest != null && denial != null) {
-              return _LoadError(meetingId: meetingId, guest: guest);
-            }
-            final board = state.board;
-            final notifier = ref.read(provider.notifier);
-            return MeetingMemberBodyView(
-              board: board,
-              highlight: _highlight,
-              slotsKey: _slotsKey,
-              link: meetingLink(context, ref, meetingId),
-              onPaint: notifier.paint,
-              viewing: !state.editing,
-              onAddToCalendar: guest != null
-                  ? null
-                  : (run) => addMeetingRunToCalendar(context, board, run),
-              account: _Account(meetingId: meetingId, guest: guest),
-              linkPanel: MeetingLinkPanel(
-                meetingId: meetingId,
-                title: board.meeting.title,
-                owner: board.ownedByMe,
-                level: board.meeting.visibilityLevel,
-              ),
-              participants: _Participants(
-                board: board,
-                meetingId: meetingId,
-                guest: guest,
-              ),
-              notice: guest != null
-                  ? null
-                  : MeetingGuestImportNotice(meetingId: meetingId),
-              action: (pinned) => MeetingFinishSlot(
-                meetingId: meetingId,
-                slotsKey: _slotsKey,
-                pinned: pinned,
-              ),
-            );
-          },
-          loading: () => const AppLoading(),
-          error: (error, _) => _LoadError(
+    final load = ref.watch(provider);
+    // 오류 뒤에 다시 불러오는 동안은 지난 오류 대신 불러오는 중이다
+    return load.when(
+      skipLoadingOnRefresh: !load.hasError,
+      data: (state) {
+        final guest = widget.guest;
+        final denial = guest == null
+            ? null
+            : ref.watch(currentGuestDenialProvider);
+        // 저장하다 거절되면 파이프라인이 적은 까닭의 화면이다
+        if (guest != null && denial != null) {
+          return _LoadError(meetingId: meetingId, guest: guest);
+        }
+        final board = state.board;
+        final notifier = ref.read(provider.notifier);
+        return MeetingMemberBodyView(
+          board: board,
+          highlight: _highlight,
+          slotsKey: _slotsKey,
+          link: meetingLink(context, ref, meetingId),
+          onPaint: notifier.paint,
+          viewing: !state.editing,
+          onAddToCalendar: guest != null
+              ? null
+              : (run) => addMeetingRunToCalendar(context, board, run),
+          account: _Account(meetingId: meetingId, guest: guest),
+          linkPanel: MeetingLinkPanel(
             meetingId: meetingId,
-            guest: widget.guest,
-            error: error,
+            title: board.meeting.title,
+            owner: board.ownedByMe,
+            level: board.meeting.visibilityLevel,
+          ),
+          participants: _Participants(
+            board: board,
+            meetingId: meetingId,
+            guest: guest,
+          ),
+          notice: guest != null
+              ? null
+              : MeetingGuestImportNotice(meetingId: meetingId),
+          action: (pinned) => MeetingFinishSlot(
+            meetingId: meetingId,
+            slotsKey: _slotsKey,
+            pinned: pinned,
           ),
         );
+      },
+      loading: () => const AppLoading(),
+      error: (error, _) =>
+          _LoadError(meetingId: meetingId, guest: widget.guest, error: error),
+    );
   }
 }
 

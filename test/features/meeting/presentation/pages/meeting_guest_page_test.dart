@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,7 @@ import 'package:momeet/core/turnstile/turnstile.dart';
 import 'package:momeet/features/meeting/presentation/pages/meeting_page.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_login_panel.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
+import 'package:momeet/shared/ui/ui.dart';
 import 'package:timezone/data/latest.dart' as tz;
 
 import '../../../../helpers/fake_rest_clients.dart';
@@ -302,6 +305,42 @@ void main() {
       expect(meetings.participations, ['민수', '민수']);
       expect(find.text('게스트 민수로 진행 중입니다'), findsOneWidget);
     });
+
+    for (final (name, refuse) in [
+      (
+        '참여가',
+        (FakeMeetingsClient m) =>
+            m.participateError = guestError(428, 'ConsentRequiredError'),
+      ),
+      (
+        '모임 조회가',
+        (FakeMeetingsClient m) =>
+            m.readError = guestError(428, 'ConsentRequiredError'),
+      ),
+    ]) {
+      testWidgets('$name 약관 동의를 요구해 동의한 뒤 다시 불러오는 동안 오류 대신 불러오는 중을 보인다', (
+        tester,
+      ) async {
+        refuse(meetings);
+        await pumpGuest(tester);
+        meetings.readError = null;
+        final gate = Completer<void>();
+        meetings.availabilityGate = gate;
+        await tester.tap(find.text('전체 동의'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.widgetWithText(FilledButton, '동의하고 계속하기'));
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(find.text('모임을 불러오지 못했습니다'), findsNothing);
+        }
+        expect(find.byType(AppLoading), findsOneWidget);
+
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('게스트 민수로 진행 중입니다'), findsOneWidget);
+      });
+    }
 
     testWidgets('동의하는 사이 약관이 또 바뀌면 알리고 체크를 지운다', (tester) async {
       meetings.participateError = guestError(428, 'ConsentRequiredError');
