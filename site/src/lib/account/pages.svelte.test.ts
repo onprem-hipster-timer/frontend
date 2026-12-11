@@ -3583,6 +3583,32 @@ describe('연결된 앱 화면', () => {
     expect(grants('tool.example.net')).toEqual(['내 일정과 할 일 보기']);
   });
 
+  it('켜서 준 권한이 있는 앱은 수정하기 다음에 그 권한을 보이고, 설명이 없는 권한은 이름을 보인다', async () => {
+    await openConnectedApps([
+      {
+        ...toolApp,
+        client_id_metadata: {
+          ...toolApp.client_id_metadata!,
+          opt_in_granted: ['mcp:visibility', 'mcp:export']
+        }
+      }
+    ]);
+
+    expect(
+      appItem('스터디 플래너 AI')
+        .getByRole('list', { name: '할 수 있는 일' })
+        .getByRole('listitem')
+        .elements()
+        .map((item) => item.textContent?.trim())
+    ).toEqual([
+      '내 일정과 할 일 보기',
+      '내 일정과 할 일 수정하기',
+      '내 일정, 할 일, 약속의 공개 범위 바꾸기',
+      'mcp:export',
+      '매번 로그인하지 않고 계속 연결하기'
+    ]);
+  });
+
   it('주소로 되지 않은 클라이언트는 client_name으로 부르고, 이름이 없으면 client_id로 부르며, 클라이언트 승인 화면과 같은 설명을 보인다', async () => {
     const { screen } = await openConnectedApps([
       partnerApp,

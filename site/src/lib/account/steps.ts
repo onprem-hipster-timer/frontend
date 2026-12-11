@@ -152,7 +152,10 @@ export function consentClientName(body: AuthBody | Approval): string {
 }
 
 // 클라이언트가 할 수 있는 일 하나. kind는 앞에 둘 아이콘을 정하고, scope는 설명을 정하지 않은 scope로 text가 그 이름이다
-export type Grant = { kind: 'profile' | 'read' | 'write' | 'stay' | 'scope'; text: string };
+export type Grant = {
+  kind: 'profile' | 'read' | 'write' | 'stay' | 'visibility' | 'scope';
+  text: string;
+};
 
 const grantTexts = {
   profile: '내 이메일 주소와 이름 보기',
@@ -165,8 +168,27 @@ function grant(kind: keyof typeof grantTexts): Grant {
   return { kind, text: grantTexts[kind] };
 }
 
+// 사용자가 하나씩 켜야 주는 scope(opt_in_requested, opt_in_granted) 하나. description은 클라이언트 승인 화면의 스위치 아래에 보인다
+export type OptInGrant = Grant & { scope: string; description: string };
+
+const optInTexts = new Map<string, Omit<OptInGrant, 'scope'>>([
+  [
+    'mcp:visibility',
+    {
+      kind: 'visibility',
+      text: '내 일정, 할 일, 약속의 공개 범위 바꾸기',
+      description: '켜면 이 앱이 일정, 할 일, 약속을 누구에게 보일지 바꿀 수 있어요.'
+    }
+  ]
+]);
+
+// 설명을 정하지 않은 scope는 이름을 그대로 보인다
+export function optInGrant(scope: string): OptInGrant {
+  return { scope, ...(optInTexts.get(scope) ?? { kind: 'scope', text: scope, description: '' }) };
+}
+
 // client_id가 https 주소인 클라이언트가 계속하면 할 수 있는 일. 이 클라이언트의 토큰에는 계정의 이메일 주소와 이름이 들어가지 않는다.
-// 일정과 할 일을 수정하는 권한은 따로 켜야 하므로 넣지 않는다
+// 일정과 할 일을 수정하는 권한과 opt_in_requested는 따로 켜야 하므로 넣지 않는다
 export function urlClientGrants(meta: ClientIdMetadata, scopes: string[]): Grant[] {
   return [
     ...(meta.read_requested ? [grant('read')] : []),
@@ -197,6 +219,11 @@ export function approvalGrants(approval: Approval): Grant[] {
   return [
     ...(meta.read_granted ? [grant('read')] : []),
     ...(meta.write_granted ? [grant('write')] : []),
+    ...(meta.opt_in_granted ?? []).map((scope): Grant => {
+      const { kind, text } = optInGrant(scope);
+
+      return { kind, text };
+    }),
     ...(approval.granted_scope.includes('offline_access') ? [grant('stay')] : [])
   ];
 }

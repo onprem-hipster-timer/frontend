@@ -76,6 +76,8 @@ export type ClientIdMetadata = {
   new_domain: 'yes' | 'no' | 'unknown';
   read_requested: boolean;
   write_requested: boolean;
+  // 사용자가 하나씩 켜야 주는 scope. 없으면 요청하지 않은 것이다
+  opt_in_requested?: string[];
 };
 
 // 사용자가 승인한 클라이언트 하나(GET /consent/approvals). 마지막으로 승인한 것이 앞에 온다
@@ -90,6 +92,8 @@ export type Approval = {
   client_id_metadata?: Pick<ClientIdMetadata, 'trusted' | 'client_id_host' | 'declared_name'> & {
     read_granted: boolean;
     write_granted: boolean;
+    // 사용자가 켜서 준 scope. 없으면 준 것이 없다
+    opt_in_granted?: string[];
   };
 };
 
@@ -129,7 +133,7 @@ export async function call(
   url: string,
   body?:
     | SubmitValues
-    | { consent_challenge: string; accept: boolean; write?: boolean }
+    | { consent_challenge: string; accept: boolean; write?: boolean; opt_in?: string[] }
     | { client_id: string },
   turnstileToken?: string,
   method = body ? 'POST' : 'GET'
@@ -266,17 +270,20 @@ export function readConsentRequest(
   );
 }
 
-// write는 client_id가 https 주소인 클라이언트에 일정과 할 일을 바꾸는 권한을 줄지다. 다른 클라이언트에는 보내지 않는다
+// write는 client_id가 https 주소인 클라이언트에 일정과 할 일을 바꾸는 권한을 줄지다. 다른 클라이언트에는 보내지 않는다.
+// optIn은 그 클라이언트가 요청한 opt_in_requested 가운데 사용자가 켠 scope다
 export function decideConsent(
   fetcher: typeof fetch,
   challenge: string,
   accept: boolean,
-  write?: boolean
+  write?: boolean,
+  optIn?: string[]
 ): Promise<AuthResponse> {
   return call(fetcher, `${AUTH_PUBLIC_URL}/consent`, {
     consent_challenge: challenge,
     accept,
-    ...(write !== undefined && { write })
+    ...(write !== undefined && { write }),
+    ...(optIn !== undefined && { opt_in: optIn })
   });
 }
 
