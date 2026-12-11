@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_guest_sheet_view.dart';
+import 'package:momeet/shared/ui/ui.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
@@ -33,8 +34,7 @@ Widget meetingGuestSheetView(BuildContext context) {
     label: '보내는 중',
     description: '누른 뒤 끝날 때까지 지우기를 누를 수 없다',
   );
-  // 앱에서는 게스트가 '일정 참여자'의 편집을 누르면 아래에서 올라온다. 지우기를 누르면 시트를 닫고 되돌리기
-  // 알림을 띄운다
+  // 앱에서는 게스트가 '일정 참여자'의 편집을 누르면 아래에서 올라온다. 지우기를 누르면 확인 창으로 한 번 더 묻는다
   return SheetPreview(
     child: Builder(
       builder: (context) => MeetingGuestSheetView(
@@ -43,6 +43,23 @@ Widget meetingGuestSheetView(BuildContext context) {
         turnstile: SampleTurnstileField(status: turnstile),
         onDelete: () => Navigator.of(context).pop(),
       ),
+    ),
+  );
+}
+
+@widgetbook.UseCase(
+  name: '게스트 계정 지우기 확인 창',
+  type: AppConfirmDialog,
+  path: '[모임]/참여자',
+)
+Widget meetingGuestDeleteDialog(BuildContext context) {
+  // 시트의 지우기를 누르면 뜬다. 지우기를 누르면 바로 지우고 시트를 닫으며, 취소하면 시트로 돌아간다
+  return const DialogPreview(
+    child: AppConfirmDialog(
+      title: meetingGuestDeleteTitle,
+      content: meetingGuestDeleteQuestion,
+      confirmText: meetingGuestDeleteConfirm,
+      destructive: true,
     ),
   );
 }

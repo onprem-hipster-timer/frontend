@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:momeet/core/analytics/usage_analytics.dart';
 import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/features/meeting/presentation/providers/meeting_providers.dart';
-import 'package:momeet/features/meeting/presentation/utils/meeting_guest_leave.dart';
 import 'package:momeet/features/meeting/presentation/utils/meeting_link.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_glass_scaffold.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_member_body.dart';
@@ -59,9 +58,7 @@ class _MeetingPageState extends ConsumerState<MeetingPage> {
       currentUserProvider.select((user) => user != null),
     );
     final guest = ref.watch(currentGuestProvider);
-    // 자기를 지우는 게스트는 되돌리기를 기다리는 동안에도 방문자 화면을 본다
-    final leaving = ref.watch(meetingGuestLeavingProvider);
-    final signedIn = member || (guest != null && !leaving);
+    final signedIn = member || guest != null;
     _report(
       member
           ? MeetingAccountTag.member

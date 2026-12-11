@@ -1,24 +1,35 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:momeet/core/providers/auth_provider.dart';
 import 'package:momeet/core/turnstile/turnstile.dart';
 import 'package:momeet/core/turnstile/turnstile_field.dart';
+import 'package:momeet/features/meeting/presentation/providers/meeting_guest_steps.dart';
 import 'package:momeet/features/meeting/presentation/utils/meeting_guest_errors.dart';
-import 'package:momeet/features/meeting/presentation/utils/meeting_guest_leave.dart';
 import 'package:momeet/features/meeting/presentation/widgets/meeting_guest_sheet_view.dart';
+import 'package:momeet/shared/providers/api_providers.dart';
 import 'package:momeet/shared/ui/ui.dart';
 
-/// 게스트의 '편집' 시트를 연다: 게스트 계정 지우기. 지우기를 고르면 [leaveMeetingAsGuest]로 간다
-Future<void> showMeetingGuestSheet(BuildContext context, WidgetRef ref) async {
-  final token = await showAppSheet<String>(
+/// 게스트의 '편집' 시트를 연다: 게스트 계정 지우기. 지우면 알리고 이 기기의 게스트 세션을 끝낸다(모임 화면은
+/// 방문자 화면이 된다)
+Future<void> showMeetingGuestSheet(BuildContext context) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final messenger = ScaffoldMessenger.of(context);
+  final deleted = await showAppSheet<bool>(
     context,
     builder: (context) => const MeetingGuestSheet(),
   );
-  if (token != null && context.mounted) {
-    await leaveMeetingAsGuest(context, ref, token);
+  if (deleted != true) return;
+  messenger.showAppSnackBar(meetingGuestDeleted);
+  // 게스트를 지우면 그 세션도 끝난다. 이 기기의 토큰을 지운다(끝내지 못하면 다음 요청이 알아챈다)
+  try {
+    await container.read(authProvider.notifier).signOut();
+  } on Exception {
+    return;
   }
 }
 
-/// 게스트 계정 지우기. 확인 상자의 새 토큰을 받아 시트를 닫으며 돌려준다(보내기는 되돌리기를 기다린 뒤다)
+/// 게스트 계정 지우기. 지우기를 누르면 한 번 더 묻고, 확인 상자의 새 토큰으로 바로 `DELETE /v1/guests/me`를
+/// 보낸다. 지우면 true로 닫고, 지우지 못하면 시트에 까닭을 보인다
 class MeetingGuestSheet extends ConsumerStatefulWidget {
   const MeetingGuestSheet({super.key});
 
@@ -31,6 +42,8 @@ class _MeetingGuestSheetState extends ConsumerState<MeetingGuestSheet> {
     turnstileFactoryProvider,
   )!();
 
+  /// 확인 창이 떠 있다
+  var _confirming = false;
   var _busy = false;
   String? _message;
 
@@ -41,14 +54,26 @@ class _MeetingGuestSheetState extends ConsumerState<MeetingGuestSheet> {
   }
 
   Future<void> _delete() async {
-    if (_busy) return;
+    if (_busy || _confirming) return;
+    _confirming = true;
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: meetingGuestDeleteTitle,
+      content: meetingGuestDeleteQuestion,
+      confirmText: meetingGuestDeleteConfirm,
+      destructive: true,
+    );
+    _confirming = false;
+    if (!confirmed || !mounted) return;
     final navigator = Navigator.of(context);
+    final guests = ref.read(guestsApiProvider);
     setState(() {
       _busy = true;
       _message = null;
     });
     try {
-      navigator.pop(await _turnstile.nextToken());
+      await deleteGuestSelf(guests, await _turnstile.nextToken());
+      navigator.pop(true);
     } catch (error) {
       if (mounted) setState(() => _message = guestRefusalText(error));
     } finally {

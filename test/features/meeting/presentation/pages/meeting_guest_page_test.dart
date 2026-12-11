@@ -485,60 +485,127 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> letUndoPass(WidgetTester tester) async {
-      await tester.pump(const Duration(seconds: 6));
+    final confirm = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(FilledButton, '지우기'),
+    );
+
+    Future<void> tapDelete(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(FilledButton, '지우기').first);
       await tester.pumpAndSettle();
     }
 
-    testWidgets('지우면 바로 방문자 화면이 되고 되돌리면 게스트 화면으로 돌아와 보내지 않는다', (tester) async {
+    testWidgets('지우기를 누르면 되돌릴 수 없다고 한 번 더 묻고 아직 보내지 않는다', (tester) async {
       await pumpGuest(tester);
       await openEdit(tester);
 
-      await tester.tap(find.widgetWithText(FilledButton, '지우기'));
-      await tester.pumpAndSettle();
-      expect(find.text('게스트 계정을 지웠습니다'), findsOneWidget);
-      expect(find.byType(MeetingLoginPanel), findsOneWidget);
+      await tapDelete(tester);
 
-      await tester.tap(find.text('되돌리기'));
-      await tester.pumpAndSettle();
-      await letUndoPass(tester);
-
+      expect(find.text('게스트 계정 삭제'), findsOneWidget);
+      expect(
+        find.text('이 모임에 남긴 내 시간과 닉네임이 지워집니다. 지운 뒤에는 되돌릴 수 없습니다.'),
+        findsOneWidget,
+      );
       expect(guests.deletes, isEmpty);
-      expect(find.text('게스트 민수로 진행 중입니다'), findsOneWidget);
+    });
+
+    testWidgets('확인 창에서 취소하면 시트로 돌아오고 보내지 않는다', (tester) async {
+      await pumpGuest(tester);
+      await openEdit(tester);
+      await tapDelete(tester);
+
+      await tester.tap(find.widgetWithText(TextButton, '취소'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('게스트 계정 지우기'), findsOneWidget);
+      expect(guests.deletes, isEmpty);
+      expect(turnstiles.issued, isEmpty);
       expect(container(tester).read(currentGuestProvider), isNotNull);
     });
 
-    testWidgets('알림이 되돌리기 없이 닫히면 시트에서 받은 토큰으로 지우고 세션을 끝낸다', (tester) async {
+    testWidgets('확인하면 시트의 토큰으로 바로 지우고 알린 뒤 세션을 끝낸다', (tester) async {
       await pumpGuest(tester);
       await openEdit(tester);
+      await tapDelete(tester);
 
-      await tester.tap(find.widgetWithText(FilledButton, '지우기'));
+      await tester.tap(confirm);
       await tester.pumpAndSettle();
-      expect(guests.deletes, isEmpty);
-      await letUndoPass(tester);
 
       expect(guests.deletes, ['token-1']);
+      expect(find.text('게스트 계정을 지웠습니다'), findsOneWidget);
+      expect(find.text('되돌리기'), findsNothing);
       expect(harness.server.revoked, ['rt-guest']);
       expect(await harness.storedTokens(), isNull);
       expect(find.byType(MeetingLoginPanel), findsOneWidget);
     });
 
-    testWidgets('지우지 못하면 게스트 화면으로 돌아오고 알린다', (tester) async {
+    testWidgets('확인을 두 번 눌러도 한 번만 보낸다', (tester) async {
+      await pumpGuest(tester);
+      await openEdit(tester);
+      await tapDelete(tester);
+
+      await tester.tap(confirm);
+      await tester.pump();
+      await tester.tap(confirm, warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(guests.deletes, ['token-1']);
+      expect(find.byType(MeetingLoginPanel), findsOneWidget);
+    });
+
+    testWidgets('지우는 동안에는 시트가 남아 보내는 중이다', (tester) async {
+      await pumpGuest(tester);
+      await openEdit(tester);
+      final gate = guests.deleteGate = Completer<void>();
+      await tapDelete(tester);
+
+      await tester.tap(confirm);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('게스트 계정 지우기'), findsOneWidget);
+      final submit = find.descendant(
+        of: find.byType(AppFormActionBar),
+        matching: find.byType(FilledButton),
+      );
+      expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(guests.deletes, ['token-1']);
+    });
+
+    testWidgets('지운 뒤 방문자 화면의 참여자 수는 나를 뺀 수다', (tester) async {
+      await pumpGuest(tester);
+      await openEdit(tester);
+      final gate = guests.deleteGate = Completer<void>();
+      await tapDelete(tester);
+
+      await tester.tap(confirm);
+      await tester.pump();
+      meetings.availability.removeWhere((e) => e.participant.isGuest);
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('2명 참여 중'), findsOneWidget);
+    });
+
+    testWidgets('지우지 못하면 시트에 까닭을 보이고 게스트로 남는다', (tester) async {
       guests.deleteError = guestError(403, 'GuestVerificationFailedError');
       await pumpGuest(tester);
       await openEdit(tester);
+      await tapDelete(tester);
 
-      await tester.tap(find.widgetWithText(FilledButton, '지우기'));
+      await tester.tap(confirm);
       await tester.pumpAndSettle();
-      await letUndoPass(tester);
 
       expect(guests.deletes, ['token-1']);
-      expect(
-        find.text('게스트 계정을 지우지 못했습니다: 사람인지 확인하지 못했습니다. 다시 시도해 주세요'),
-        findsOneWidget,
-      );
-      expect(find.text('게스트 민수로 진행 중입니다'), findsOneWidget);
+      expect(find.text('게스트 계정 지우기'), findsOneWidget);
+      expect(find.text('사람인지 확인하지 못했습니다. 다시 시도해 주세요'), findsOneWidget);
       expect(container(tester).read(currentGuestProvider), isNotNull);
+      expect(harness.server.revoked, isEmpty);
     });
   });
 }

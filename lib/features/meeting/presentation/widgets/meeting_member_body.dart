@@ -142,7 +142,7 @@ class _Participants extends ConsumerWidget {
       onRename: guest != null
           ? ref.watch(turnstileFactoryProvider) == null
                 ? null
-                : () => showMeetingGuestSheet(context, ref)
+                : () => showMeetingGuestSheet(context)
           : () => showMeetingNameSheet(
               context,
               meetingId: meetingId,
