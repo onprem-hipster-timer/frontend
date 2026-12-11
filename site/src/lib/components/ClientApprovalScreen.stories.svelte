@@ -2,7 +2,7 @@
   import { defineMeta } from '@storybook/addon-svelte-csf';
   import { fn } from 'storybook/test';
   import type { ClientIdMetadata } from '#lib/account/auth.js';
-  import type { Grant } from '#lib/account/steps.js';
+  import type { Grant, OptInGrant } from '#lib/account/steps.js';
   import ClientApprovalScreen from './ClientApprovalScreen.svelte';
 
   // 주소로 된 클라이언트(client_id가 https 주소인 앱. 일정을 다루는 외부 도구 등)의 기본값. 확인되지 않은 앱이다
@@ -23,6 +23,14 @@
   const read: Grant = { kind: 'read', text: '내 일정과 할 일 보기' };
 
   const stay: Grant = { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' };
+
+  // optInGrant가 내는 값
+  const visibility: OptInGrant = {
+    kind: 'visibility',
+    scope: 'mcp:visibility',
+    text: '내 일정, 할 일, 약속의 공개 범위 바꾸기',
+    description: '켜면 이 앱이 일정, 할 일, 약속을 누구에게 보일지 바꿀 수 있어요.'
+  };
 
   // 주소로 된 클라이언트의 이름과 할 일. 이 클라이언트의 토큰에는 계정의 이메일 주소와 이름이 들어가지 않아 profile을 넣지 않는다
   const toolArgs = (metadata: ClientIdMetadata, grants = [read, stay]) => ({
@@ -128,4 +136,60 @@
   name="일정 수정만 요청한 도구"
   exportName="WriteOnlyTool"
   args={toolArgs({ ...tool, read_requested: false }, [stay])}
+/>
+
+<!-- 하나씩 켜는 권한은 수정하는 권한과 같은 모양의 스위치로 둔다 -->
+<Story
+  name="공개 범위 바꾸기를 요청한 도구"
+  exportName="VisibilityTool"
+  args={{
+    ...toolArgs({ ...tool, write_requested: false, opt_in_requested: [visibility.scope] }),
+    optIns: [visibility]
+  }}
+/>
+
+<Story
+  name="수정과 공개 범위 바꾸기를 요청한 도구"
+  exportName="WriteAndVisibilityTool"
+  args={{
+    ...toolArgs({ ...tool, opt_in_requested: [visibility.scope] }),
+    optIns: [visibility]
+  }}
+/>
+
+<!-- 일정 보기를 요청하지 않았으면 하나 이상 켜야 계속할 수 있다 -->
+<Story
+  name="공개 범위 바꾸기만 요청한 도구"
+  exportName="VisibilityOnlyTool"
+  args={{
+    ...toolArgs(
+      {
+        ...tool,
+        read_requested: false,
+        write_requested: false,
+        opt_in_requested: [visibility.scope]
+      },
+      []
+    ),
+    optIns: [visibility]
+  }}
+/>
+
+<Story
+  name="보기 없이 수정과 공개 범위 바꾸기를 요청한 도구"
+  exportName="WriteAndVisibilityWithoutReadTool"
+  args={{
+    ...toolArgs({ ...tool, read_requested: false, opt_in_requested: [visibility.scope] }, [stay]),
+    optIns: [visibility]
+  }}
+/>
+
+<!-- 설명을 정하지 않은 하나씩 켜는 권한은 이름만 보인다 -->
+<Story
+  name="설명 없는 켜는 권한을 요청한 도구"
+  exportName="UnknownOptInTool"
+  args={{
+    ...toolArgs({ ...tool, write_requested: false, opt_in_requested: ['mcp:export'] }),
+    optIns: [{ kind: 'scope', scope: 'mcp:export', text: 'mcp:export', description: '' }]
+  }}
 />

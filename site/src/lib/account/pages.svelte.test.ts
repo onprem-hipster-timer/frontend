@@ -3299,6 +3299,166 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
   });
 });
 
+const visibilitySwitch = { name: '내 일정, 할 일, 약속의 공개 범위 바꾸기' };
+
+const visibilityDescription = '켜면 이 앱이 일정, 할 일, 약속을 누구에게 보일지 바꿀 수 있어요.';
+
+// 계속하기를 누른 뒤 보낸 결정
+async function sentDecision(sent: Sent[]) {
+  await vi.waitFor(() => expect(sent.some((s) => s.method === 'POST')).toBe(true));
+
+  return JSON.parse(sent.find((s) => s.method === 'POST')!.body);
+}
+
+describe('주소로 된 클라이언트가 하나씩 켜는 권한을 요청한 승인 화면', () => {
+  it('요청한 scope마다 꺼진 스위치를 수정하는 권한 다음에 두고, 설명이 없는 scope는 이름만 보인다', async () => {
+    const { screen } = await openUrlClient(
+      urlClient({ opt_in_requested: ['mcp:visibility', 'mcp:export'] })
+    );
+
+    // SAFETY: 스위치는 label이 붙는 button 요소다
+    expect(
+      screen
+        .getByRole('switch')
+        .elements()
+        .map((el) => (el as HTMLButtonElement).labels[0]?.textContent)
+    ).toEqual(['내 일정과 할 일 수정하기', visibilitySwitch.name, 'mcp:export']);
+
+    for (const el of screen.getByRole('switch').elements()) {
+      await expect.element(el).not.toBeChecked();
+    }
+
+    await expect
+      .element(screen.getByRole('switch', visibilitySwitch))
+      .toHaveAccessibleDescription(visibilityDescription);
+    await expect
+      .element(screen.getByRole('switch', { name: 'mcp:export' }))
+      .toHaveAccessibleDescription('');
+    await expect.element(screen.getByText(/켜야 계속할 수 있어요/)).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+  });
+
+  it('아무것도 켜지 않고 계속하기를 누르면 opt_in을 빈 목록으로 보낸다', async () => {
+    const { sent, screen } = await openUrlClient(
+      urlClient({ opt_in_requested: ['mcp:visibility'] }),
+      [{ status: 200, body: { redirect_to: hydraContinue() } }]
+    );
+
+    watchNavigation();
+    await screen.getByRole('button', { name: '계속하기' }).click();
+
+    expect(await sentDecision(sent)).toEqual({
+      consent_challenge: 'cc-1',
+      accept: true,
+      write: false,
+      opt_in: []
+    });
+  });
+
+  it('스위치를 켜고 끄고 계속하기를 누르면 켜 둔 scope만 요청한 차례대로 보낸다', async () => {
+    const { sent, screen } = await openUrlClient(
+      urlClient({ opt_in_requested: ['mcp:visibility', 'mcp:export', 'mcp:share'] }),
+      [{ status: 200, body: { redirect_to: hydraContinue() } }]
+    );
+
+    watchNavigation();
+    await screen.getByRole('switch', { name: 'mcp:share' }).click();
+    await screen.getByRole('switch', { name: 'mcp:export' }).click();
+    await screen.getByRole('switch', visibilitySwitch).click();
+    await screen.getByRole('switch', { name: 'mcp:export' }).click();
+    await screen.getByRole('button', { name: '계속하기' }).click();
+
+    expect(await sentDecision(sent)).toEqual({
+      consent_challenge: 'cc-1',
+      accept: true,
+      write: false,
+      opt_in: ['mcp:visibility', 'mcp:share']
+    });
+  });
+
+  it('opt_in_requested가 빈 목록이면 스위치를 더 두지 않고 opt_in 없이 보낸다', async () => {
+    const { sent, screen } = await openUrlClient(urlClient({ opt_in_requested: [] }), [
+      { status: 200, body: { redirect_to: hydraContinue() } }
+    ]);
+
+    expect(screen.getByRole('switch').elements()).toHaveLength(1);
+
+    watchNavigation();
+    await screen.getByRole('button', { name: '계속하기' }).click();
+
+    expect(await sentDecision(sent)).toEqual({
+      consent_challenge: 'cc-1',
+      accept: true,
+      write: false
+    });
+  });
+
+  it('스위치를 켜고 취소를 누르면 opt_in 없이 거부만 보낸다', async () => {
+    const { sent, screen } = await openUrlClient(
+      urlClient({ opt_in_requested: ['mcp:visibility'] }),
+      [{ status: 200, body: { redirect_to: hydraContinue() } }]
+    );
+
+    watchNavigation();
+    await screen.getByRole('switch', visibilitySwitch).click();
+    await screen.getByRole('button', { name: '취소' }).click();
+
+    expect(await sentDecision(sent)).toEqual({ consent_challenge: 'cc-1', accept: false });
+  });
+
+  it('하나씩 켜는 권한만 요청하면 그 스위치를 켜야 계속할 수 있다고 알리고, 켜면 계속하기를 누를 수 있다', async () => {
+    const { screen } = await openUrlClient(
+      urlClient({
+        read_requested: false,
+        write_requested: false,
+        opt_in_requested: ['mcp:visibility']
+      })
+    );
+
+    expect(screen.getByRole('switch').elements()).toHaveLength(1);
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeDisabled();
+    await expect
+      .element(screen.getByRole('switch', visibilitySwitch))
+      .toHaveAccessibleDescription(`${visibilityDescription} 켜야 계속할 수 있어요.`);
+
+    await screen.getByRole('switch', visibilitySwitch).click();
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+    await expect.element(screen.getByText('켜야 계속할 수 있어요.')).not.toBeInTheDocument();
+
+    await screen.getByRole('switch', visibilitySwitch).click();
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeDisabled();
+  });
+
+  it('읽기 없이 수정하기와 하나씩 켜는 권한을 요청하면 하나 이상 켜야 한다는 안내를 한 번만 두고, 어느 것을 켜도 계속할 수 있다', async () => {
+    const { screen } = await openUrlClient(
+      urlClient({ read_requested: false, opt_in_requested: ['mcp:visibility'] })
+    );
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeDisabled();
+    expect(screen.getByText('하나 이상 켜야 계속할 수 있어요.').elements()).toHaveLength(1);
+    await expect
+      .element(screen.getByRole('switch', writeSwitch))
+      .toHaveAccessibleDescription(`${writeDescription} 하나 이상 켜야 계속할 수 있어요.`);
+    await expect
+      .element(screen.getByRole('switch', visibilitySwitch))
+      .toHaveAccessibleDescription(`${visibilityDescription} 하나 이상 켜야 계속할 수 있어요.`);
+
+    await screen.getByRole('switch', visibilitySwitch).click();
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+    await expect
+      .element(screen.getByText('하나 이상 켜야 계속할 수 있어요.'))
+      .not.toBeInTheDocument();
+
+    await screen.getByRole('switch', visibilitySwitch).click();
+    await screen.getByRole('switch', writeSwitch).click();
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+  });
+});
+
 // auth가 2차 인증을 거치지 않은 계정의 세션에 주는 응답. 인가 요청은 그대로 남는다
 const secondFactorRequired: Reply = {
   status: 403,
