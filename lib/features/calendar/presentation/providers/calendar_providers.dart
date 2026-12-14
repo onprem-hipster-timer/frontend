@@ -204,6 +204,32 @@ Future<List<ScheduleRead>> currentSchedules(Ref ref) async {
   return response;
 }
 
+/// 할 일의 마감 일정으로 연결할 수 있는 내 일정. 오늘부터 1년 안의 일정 중 반복하지 않고
+/// 할 일과 연결되지 않은 것을 시작 순으로 받는다(서버는 반복 일정과 이미 연결된 일정을 거부한다)
+///
+/// 테스트: test/features/calendar/presentation/pages/schedule_picker_page_test.dart
+@riverpod
+Future<List<ScheduleRead>> linkableSchedules(Ref ref) async {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final schedules = await ref
+      .watch(schedulesApiProvider)
+      .readSchedulesV1SchedulesGet(
+        startDate: today.toUtc(),
+        endDate: DateTime(today.year + 1, today.month, today.day).toUtc(),
+        scope: ResourceScope.mine,
+      );
+  return schedules
+      .where(
+        (schedule) =>
+            schedule.recurrenceRule == null &&
+            schedule.parentId == null &&
+            schedule.sourceTodoId == null,
+      )
+      .toList()
+    ..sort((a, b) => a.startTime.compareTo(b.startTime));
+}
+
 /// 필터링된 일정 목록
 ///
 /// 현재 일정에 필터를 적용한 결과를 반환합니다.
