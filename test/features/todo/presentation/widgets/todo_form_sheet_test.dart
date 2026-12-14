@@ -873,12 +873,14 @@ void main() {
     TodoRead existing({
       TodoStatus status = TodoStatus.unscheduled,
       DateTime? deadline,
+      List<ScheduleRead> schedules = const [],
     }) => TodoRead(
       id: 'todo-1',
       title: '보고서',
       todoGroupId: 'group-study',
       status: status,
       deadline: deadline,
+      schedules: schedules,
       createdAt: DateTime.utc(2026, 1, 1),
     );
 
@@ -1009,6 +1011,26 @@ void main() {
       expect(body.linkedSchedulePolicy, LinkedSchedulePolicy.delete);
       expect(body.deadline, isNull);
       expect(explicitNullFields(options), isNot(contains('deadline')));
+    });
+
+    testWidgets('완료한 할 일에 연결된 일정이 있으면 다른 일정을 고르고 수정할 때도 지금 일정 처리를 묻는다', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        todo: existing(
+          status: TodoStatus.done,
+          deadline: DateTime(2026, 11, 20),
+          schedules: [makeSchedule(id: 'schedule-old')],
+        ),
+      );
+      await pickReview(tester);
+      await tapVisible(tester, find.text('수정'));
+      await tapVisible(tester, find.text('일정은 남기기'));
+
+      final (_, body, _) = todos.updated.single;
+      expect(body.scheduleId, 'schedule-review');
+      expect(body.linkedSchedulePolicy, LinkedSchedulePolicy.unlink);
     });
 
     testWidgets('연결된 일정 처리를 묻는 창을 닫으면 보내지 않고 시트를 둔다', (tester) async {

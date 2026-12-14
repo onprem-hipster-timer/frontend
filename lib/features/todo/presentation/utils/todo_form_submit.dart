@@ -31,9 +31,10 @@ Future<bool> updateTodoFromForm(
   final removesDeadline =
       scheduleId == null && todo.deadline != null && values.deadline == null;
   LinkedSchedulePolicy? linkedSchedulePolicy;
-  // SCHEDULED = 연결 일정이 있다는 서버 표시
-  if ((removesDeadline || scheduleId != null) &&
-      todo.status == TodoStatus.scheduled) {
+  // SCHEDULED = 연결 일정이 있다는 서버 표시. 완료·취소한 할 일은 연결 일정 목록으로 안다
+  final hasLinkedSchedule =
+      todo.status == TodoStatus.scheduled || todo.schedules.isNotEmpty;
+  if ((removesDeadline || scheduleId != null) && hasLinkedSchedule) {
     linkedSchedulePolicy = await showLinkedSchedulePolicyDialog(
       context,
       todoTitle: todo.title,
