@@ -1,13 +1,12 @@
 <script lang="ts">
   import IconAlertTriangle from '@tabler/icons-svelte/icons/alert-triangle';
-  import IconPencil from '@tabler/icons-svelte/icons/pencil';
   import AccountFrame from '#lib/components/AccountFrame.svelte';
-  import GrantList from '#lib/components/GrantList.svelte';
+  import GrantList, { grantIcons } from '#lib/components/GrantList.svelte';
   import { Alert, AlertDescription } from '#lib/components/ui/alert/index.js';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Switch } from '#lib/components/ui/switch/index.js';
   import type { ClientIdMetadata } from '#lib/account/auth.js';
-  import type { Grant } from '#lib/account/steps.js';
+  import type { Grant, OptInGrant } from '#lib/account/steps.js';
   import type { Notice } from '#lib/account/outcome.js';
 
   // 클라이언트 승인. 클라이언트가 내 계정으로 토큰을 받아도 되는지 묻는다
@@ -20,6 +19,10 @@
     metadata?: ClientIdMetadata | null;
     // 일정과 할 일을 수정하는 권한을 켰는지
     write?: boolean;
+    // metadata의 opt_in_requested마다 하나(optInGrant)
+    optIns?: OptInGrant[];
+    // optIns 가운데 켠 scope. optIns의 차례를 따른다
+    optIn?: string[];
     notice?: Notice | null;
     disabled?: boolean;
     onaccept: () => void;
@@ -31,18 +34,48 @@
     grants,
     metadata = null,
     write = $bindable(false),
+    optIns = [],
+    optIn = $bindable([]),
     notice = null,
     disabled = false,
     onaccept,
     ondeny
   }: Props = $props();
 
-  // 일정과 할 일을 보는 권한을 요청하지 않았으면 수정하는 권한을 켜야 계속할 수 있다. 줄 권한 없이 계속하면 auth가 거부한다
+  // 일정과 할 일을 보는 권한을 요청하지 않았으면 스위치를 하나 이상 켜야 계속할 수 있다. 줄 권한 없이 계속하면 auth가 거부한다
   const canApprove = $derived(
-    !metadata || metadata.read_requested || (metadata.write_requested && write)
+    !metadata || metadata.read_requested || (metadata.write_requested && write) || optIn.length > 0
   );
 
-  const writeNeeded = $derived(!!metadata && !metadata.read_requested && !write);
+  // 따로 켜는 권한. 수정하는 권한을 먼저, opt_in_requested를 요청한 차례로 둔다
+  const switches = $derived([
+    ...(metadata?.write_requested
+      ? [
+          {
+            id: 'consent-write',
+            kind: 'write' as const,
+            text: '내 일정과 할 일 수정하기',
+            description: '켜면 이 앱이 일정과 할 일을 만들고, 바꾸고, 지울 수 있어요.',
+            get: () => write,
+            set: (on: boolean) => (write = on)
+          }
+        ]
+      : []),
+    ...optIns.map((grant, i) => ({
+      id: `consent-opt-in-${i}`,
+      kind: grant.kind,
+      text: grant.text,
+      description: grant.description,
+      get: () => optIn.includes(grant.scope),
+      set: (on: boolean) =>
+        (optIn = optIns
+          .map((other) => other.scope)
+          .filter((scope) => (scope === grant.scope ? on : optIn.includes(scope))))
+    }))
+  ]);
+
+  // 켜야 계속할 수 있다는 안내는 스위치 아래에 한 번만 둔다
+  const switchNeeded = $derived(!canApprove && switches.length > 0);
 
   const lead = '계속하면 이 앱이 할 수 있는 일이에요.';
 
@@ -103,7 +136,7 @@
       </Alert>
     {/if}
     <!-- 주소로 된 클라이언트는 줄 권한이 하나도 없으면 목록 상자를 두지 않는다 -->
-    {#if !metadata || grants.length || metadata.write_requested}
+    {#if !metadata || grants.length || switches.length}
       {#if metadata}
         <p class="wrap-anywhere break-keep text-muted-foreground">{lead}</p>
       {/if}
@@ -112,30 +145,40 @@
           <GrantList {grants} />
         {/if}
         <!-- 따로 켜는 권한. 할 수 있는 일과 같은 모양의 줄에 스위치를 둔다 -->
-        {#if metadata?.write_requested}
-          <div
-            class={['flex items-center gap-3', grants.length && 'mt-3 border-t border-border pt-3']}
-          >
-            <IconPencil class="mt-0.5 size-5 shrink-0 self-start text-primary" aria-hidden="true" />
-            <div class="flex min-w-0 flex-1 flex-col wrap-anywhere break-keep">
-              <label for="consent-write">내 일정과 할 일 수정하기</label>
-              <span id="consent-write-description" class="text-sm text-muted-foreground">
-                켜면 이 앱이 일정과 할 일을 만들고, 바꾸고, 지울 수 있어요.
+        {#if switches.length}
+          <div class={['flex flex-col gap-3', grants.length && 'mt-3 border-t border-border pt-3']}>
+            {#each switches as item (item.id)}
+              {@const Icon = grantIcons[item.kind]}
+              <div class="flex items-center gap-3">
+                <Icon class="mt-0.5 size-5 shrink-0 self-start text-primary" aria-hidden="true" />
+                <div class="flex min-w-0 flex-1 flex-col wrap-anywhere break-keep">
+                  <label for={item.id}>{item.text}</label>
+                  {#if item.description}
+                    <span id="{item.id}-description" class="text-sm text-muted-foreground">
+                      {item.description}
+                    </span>
+                  {/if}
+                </div>
+                <Switch
+                  id={item.id}
+                  bind:checked={item.get, item.set}
+                  {disabled}
+                  aria-describedby={[
+                    item.description && `${item.id}-description`,
+                    switchNeeded && 'consent-switch-hint'
+                  ]
+                    .filter(Boolean)
+                    .join(' ') || undefined}
+                />
+              </div>
+            {/each}
+            {#if switchNeeded}
+              <span id="consent-switch-hint" class="pl-8 text-sm text-muted-foreground">
+                {switches.length > 1
+                  ? '하나 이상 켜야 계속할 수 있어요.'
+                  : '켜야 계속할 수 있어요.'}
               </span>
-              {#if writeNeeded}
-                <span id="consent-write-hint" class="text-sm text-muted-foreground">
-                  켜야 계속할 수 있어요.
-                </span>
-              {/if}
-            </div>
-            <Switch
-              id="consent-write"
-              bind:checked={write}
-              {disabled}
-              aria-describedby={writeNeeded
-                ? 'consent-write-description consent-write-hint'
-                : 'consent-write-description'}
-            />
+            {/if}
           </div>
         {/if}
       </div>
