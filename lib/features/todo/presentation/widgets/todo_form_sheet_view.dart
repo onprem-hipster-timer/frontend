@@ -14,6 +14,9 @@ import 'package:momeet/shared/domain/terms.dart';
 ///
 /// [todo]가 있으면 그 값으로 채운 수정 폼이다. 칸을 모두 검사한 뒤 고른 값으로 [onSubmit]을 부르고,
 /// [busy]인 동안은 버튼에 진행 표시를 둔다.
+/// 마감일 아래 '기존 일정 연결'은 [onPickSchedule]로 고른 일정을 마감 일정으로 삼고 마감일 칸에 그 시작 날짜를 보인다.
+/// 마감일을 새로 고르거나 지우면 고른 일정을 풀고, 고른 일정을 지우면 마감일 칸을 일정을 고르기 전 값으로 되돌린다.
+/// 이 칸은 수정할 때도 비어 있다.
 /// [onEditVisibility]를 주면 칸 맨 아래에 고른 공유 범위 [visibilityLevel]의 줄을 두고, 누르면 마감일을 골랐는지와 함께 그것을 부른다.
 class TodoFormSheetView extends StatefulWidget {
   const TodoFormSheetView({
@@ -26,6 +29,7 @@ class TodoFormSheetView extends StatefulWidget {
     required this.busy,
     required this.onSubmit,
     required this.onCreateTag,
+    required this.onPickSchedule,
     this.visibilityLevel,
     this.onEditVisibility,
   });
@@ -46,6 +50,9 @@ class TodoFormSheetView extends StatefulWidget {
 
   /// 새 태그를 만든다. 태그 그룹 줄에서 누르면 그 그룹 id, 아니면 null
   final ValueChanged<String?> onCreateTag;
+
+  /// 마감 일정으로 연결할 일정을 고른다. 고르지 않으면 null
+  final Future<ScheduleRead?> Function() onPickSchedule;
 
   final VisibilityLevel? visibilityLevel;
 
@@ -68,6 +75,10 @@ class _TodoFormSheetViewState extends State<TodoFormSheetView> {
   late var _selectedDeadline = widget.todo?.deadline;
   late var _selectedGroupId =
       widget.todo?.todoGroupId ?? widget.defaultTodoGroupId;
+
+  /// 마감 일정으로 연결할 일정과, 그 일정을 고르기 전 마감일
+  ScheduleRead? _linkedSchedule;
+  DateTime? _deadlineBeforeLink;
 
   @override
   void dispose() {
@@ -135,9 +146,11 @@ class _TodoFormSheetViewState extends State<TodoFormSheetView> {
           selected: _selectedStatus,
           onChanged: (status) => setState(() => _selectedStatus = status),
         ),
-        _DeadlineField(
-          deadline: _selectedDeadline,
-          onChanged: (deadline) => setState(() => _selectedDeadline = deadline),
+        _DeadlineField(deadline: _selectedDeadline, onChanged: _setDeadline),
+        _LinkedScheduleField(
+          schedule: _linkedSchedule,
+          onTap: _pickSchedule,
+          onClear: _unlinkSchedule,
         ),
         TodoTagPickerView(
           tagGroups: widget.tagGroups,
@@ -152,6 +165,28 @@ class _TodoFormSheetViewState extends State<TodoFormSheetView> {
           ),
       ],
     );
+  }
+
+  /// 새로 고르거나 지운 마감일은 고른 일정을 푼다
+  void _setDeadline(DateTime? deadline) => setState(() {
+    _selectedDeadline = deadline;
+    _linkedSchedule = null;
+  });
+
+  /// 고른 일정을 풀고 마감일을 일정을 고르기 전 값으로 되돌린다
+  void _unlinkSchedule() => setState(() {
+    _selectedDeadline = _deadlineBeforeLink;
+    _linkedSchedule = null;
+  });
+
+  Future<void> _pickSchedule() async {
+    final schedule = await widget.onPickSchedule();
+    if (schedule == null || !mounted) return;
+    setState(() {
+      if (_linkedSchedule == null) _deadlineBeforeLink = _selectedDeadline;
+      _linkedSchedule = schedule;
+      _selectedDeadline = schedule.startTime.toLocal();
+    });
   }
 
   void _toggleTag(String id, bool selected) {
@@ -175,6 +210,7 @@ class _TodoFormSheetViewState extends State<TodoFormSheetView> {
       status: _selectedStatus,
       tagIds: _selectedTagIds.toList(),
       deadline: _selectedDeadline,
+      scheduleId: _linkedSchedule?.id,
       todoGroupId: _selectedGroupId,
     ));
   }
@@ -202,6 +238,31 @@ class _DeadlineField extends StatelessWidget {
         if (picked != null) onChanged(picked);
       },
       onClear: () => onChanged(null),
+    );
+  }
+}
+
+/// 기존 일정 연결 칸. 고른 [schedule]의 제목을 보이고, 누르면 [onTap], 지우면 [onClear]
+class _LinkedScheduleField extends StatelessWidget {
+  const _LinkedScheduleField({
+    required this.schedule,
+    required this.onTap,
+    required this.onClear,
+  });
+
+  final ScheduleRead? schedule;
+  final VoidCallback onTap;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPickerField(
+      label: '기존 일정 연결',
+      icon: Icons.event,
+      value: schedule?.title,
+      placeholder: '선택 안 함',
+      onTap: onTap,
+      onClear: onClear,
     );
   }
 }

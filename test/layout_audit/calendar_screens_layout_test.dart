@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/pages/calendar_page.dart';
 import 'package:momeet/features/calendar/presentation/pages/schedule_detail_page.dart';
+import 'package:momeet/features/calendar/presentation/pages/schedule_picker_page.dart';
 import 'package:momeet/features/calendar/presentation/providers/calendar_providers.dart';
 import 'package:momeet/features/calendar/presentation/providers/schedule_detail_providers.dart';
 import 'package:momeet/features/calendar/presentation/state/calendar_state.dart';
@@ -191,6 +192,18 @@ void main() {
         ),
       ),
     ),
+  );
+
+  testLayoutAudit(
+    'schedule_picker_page',
+    subject: '일정 제목',
+    build: (text) => wrapWithApp(
+      overrides: [
+        linkableSchedulesProvider.overrideWith(
+          (ref) async => schedules(text.value),
+        ),
+      ],
+    )(const SchedulePickerPage()),
   );
 
   testLayoutAudit(

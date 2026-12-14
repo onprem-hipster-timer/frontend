@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-_No unreleased changes._
+### Added
+
+#### Todo
+- 할 일 입력 시트의 마감일 아래에 '기존 일정 연결'을 둔다. 누르면 '일정 고르기' 화면이 오늘부터 1년 안의 내 일정 중 반복하지 않고 다른 할 일과 연결되지 않은 일정을 시작 순으로 보이고, 제목으로 찾는다. 고른 일정은 새 마감 일정 대신 할 일의 마감 일정이 되고(`schedule_id`), 마감일 칸에는 그 일정의 날짜가 보인다. 마감일을 새로 고르거나 지우면 고른 일정이 풀리고, 고른 일정을 지우면 마감일은 고르기 전 날짜로 돌아간다. 이미 연결된 일정이 있는 할 일이면 수정할 때 그 일정을 남길지 지울지 묻는다
+
+### Changed
+
+#### API
+- 할 일 만들기(`TodoCreate`)와 수정(`TodoUpdate`)에 `schedule_id`를 반영하고 클라이언트를 재생성한다. 새 마감 일정을 만드는 대신 내 기존 일정을 할 일의 마감 일정으로 연결하고, `deadline`과 함께 보낼 수 없다
 
 ---
 

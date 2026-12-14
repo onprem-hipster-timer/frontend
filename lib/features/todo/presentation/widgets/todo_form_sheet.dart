@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:momeet/shared/ui/ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:momeet/features/calendar/presentation/pages/schedule_picker_page.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/features/todo/presentation/providers/todo_provider.dart';
 import 'package:momeet/features/todo/presentation/providers/todo_group_providers.dart';
@@ -76,6 +77,7 @@ class _TodoFormSheetState extends ConsumerState<TodoFormSheet> {
       busy: isLoading,
       onSubmit: _handleSubmit,
       onCreateTag: (groupId) => _createTag(context, ref, groupId: groupId),
+      onPickSchedule: () => showSchedulePicker(context),
       visibilityLevel: _visibility.level,
       onEditVisibility: _isEditMode ? null : _editVisibility,
     );
