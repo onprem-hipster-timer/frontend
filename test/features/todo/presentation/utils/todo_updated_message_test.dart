@@ -23,6 +23,7 @@ void main() {
     status: TodoStatus.unscheduled,
     tagIds: const <String>[],
     deadline: null,
+    scheduleId: null,
     todoGroupId: groupId,
   );
 

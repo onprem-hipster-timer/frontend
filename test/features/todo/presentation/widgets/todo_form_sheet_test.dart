@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart' show RequestOptions;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/features/todo/presentation/providers/todo_provider.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_group_field_view.dart';
@@ -10,6 +11,7 @@ import 'package:momeet/features/todo/presentation/widgets/todo_form_sheet.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 import 'package:momeet/shared/providers/friend_providers.dart';
+import 'package:momeet/shared/ui/ui.dart';
 
 import '../../../../helpers/fake_rest_clients.dart';
 import '../../../../helpers/schedule_fixtures.dart';
@@ -21,13 +23,26 @@ void main() {
   late FakeTodosClient todos;
   late FakeTagsClient tags;
   late FakeResourceVisibilityClient visibility;
+  late FakeSchedulesClient schedules;
 
   final focus = makeTag(id: 'tag-focus', name: '집중', groupId: 'group-work');
   final study = makeTag(id: 'tag-study', name: '공부', groupId: 'group-study');
   final study2 = makeTag(id: 'tag-read', name: '독서', groupId: 'group-study');
 
+  setUpAll(() async {
+    await initializeDateFormatting('ko');
+  });
+
   setUp(() {
     visibility = FakeResourceVisibilityClient();
+    schedules = FakeSchedulesClient([
+      makeSchedule(
+        id: 'schedule-review',
+        title: '분기 리뷰',
+        startTime: DateTime(2026, 12, 24, 14),
+        endTime: DateTime(2026, 12, 24, 15),
+      ),
+    ]);
     todos = FakeTodosClient(const [], [
       makeTodoGroup(id: 'group-work', name: '업무'),
       makeTodoGroup(id: 'group-study', name: '학습'),
@@ -49,6 +64,7 @@ void main() {
       todosApiProvider.overrideWithValue(todos),
       tagsApiProvider.overrideWithValue(tags),
       visibilityApiProvider.overrideWithValue(visibility),
+      schedulesApiProvider.overrideWithValue(schedules),
       friendsProvider.overrideWith(
         (ref) async => [
           makeFriend('friend-1', displayName: '영희'),
@@ -837,6 +853,180 @@ void main() {
 
       expect(find.text('할 일 수정'), findsOneWidget);
       expect(find.textContaining('할 일 수정에 실패했습니다'), findsOneWidget);
+    });
+  });
+
+  group('기존 일정 연결', () {
+    Finder linkField() => find.widgetWithText(AppPickerField, '기존 일정 연결');
+    Finder deadlineField() => find.widgetWithText(AppPickerField, '마감일');
+
+    /// [field] 칸에 보이는 글자
+    Finder shownIn(Finder field, String text) =>
+        find.descendant(of: field, matching: find.text(text));
+
+    Future<void> pickReview(WidgetTester tester) async {
+      await tapVisible(tester, linkField());
+      expect(find.text('일정 고르기'), findsOneWidget);
+      await tapVisible(tester, find.widgetWithText(ListTile, '분기 리뷰'));
+    }
+
+    TodoRead existing({
+      TodoStatus status = TodoStatus.unscheduled,
+      DateTime? deadline,
+    }) => TodoRead(
+      id: 'todo-1',
+      title: '보고서',
+      todoGroupId: 'group-study',
+      status: status,
+      deadline: deadline,
+      createdAt: DateTime.utc(2026, 1, 1),
+    );
+
+    testWidgets('일정을 고르면 칸에 그 일정 제목이 보이고 마감일은 그 일정의 날짜가 된다', (tester) async {
+      await open(tester);
+      expect(shownIn(linkField(), '선택 안 함'), findsOneWidget);
+      await pickReview(tester);
+
+      expect(find.text('일정 고르기'), findsNothing);
+      expect(shownIn(linkField(), '분기 리뷰'), findsOneWidget);
+      expect(shownIn(deadlineField(), '2026년 12월 24일'), findsOneWidget);
+    });
+
+    testWidgets('일정 고르기를 닫으면 두 칸 모두 그대로다', (tester) async {
+      await open(tester);
+      await tapVisible(tester, linkField());
+      await tapVisible(tester, find.byType(CloseButton));
+
+      expect(shownIn(linkField(), '선택 안 함'), findsOneWidget);
+      expect(shownIn(deadlineField(), '선택 안 함'), findsOneWidget);
+    });
+
+    testWidgets('일정을 고른 뒤 마감일을 다시 고르면 고른 일정이 풀리고 마감일로 만든다', (tester) async {
+      await open(tester);
+      await pickReview(tester);
+      await tapVisible(tester, deadlineField());
+      await tapVisible(tester, find.text('확인'));
+
+      expect(shownIn(linkField(), '선택 안 함'), findsOneWidget);
+      expect(shownIn(deadlineField(), '2026년 12월 24일'), findsOneWidget);
+      await tester.enterText(field('할 일 제목'), '발표 준비');
+      await tapVisible(tester, find.text('생성'));
+
+      final body = todos.created.single;
+      expect(body.scheduleId, isNull);
+      expect(body.deadline, isNotNull);
+    });
+
+    testWidgets('일정을 고른 뒤 마감일을 지우면 고른 일정도 풀린다', (tester) async {
+      await open(tester);
+      await pickReview(tester);
+      await tapVisible(tester, find.byTooltip('마감일 지우기'));
+
+      expect(shownIn(linkField(), '선택 안 함'), findsOneWidget);
+      expect(shownIn(deadlineField(), '선택 안 함'), findsOneWidget);
+    });
+
+    testWidgets('고른 일정을 지우면 마감일은 일정을 고르기 전 날짜로 돌아간다', (tester) async {
+      await open(tester, todo: existing(deadline: DateTime(2026, 11, 20)));
+      await pickReview(tester);
+      expect(shownIn(deadlineField(), '2026년 12월 24일'), findsOneWidget);
+      await tapVisible(tester, find.byTooltip('기존 일정 연결 지우기'));
+
+      expect(shownIn(linkField(), '선택 안 함'), findsOneWidget);
+      expect(shownIn(deadlineField(), '2026년 11월 20일'), findsOneWidget);
+    });
+
+    testWidgets('마감일 없이 일정을 골랐다가 지우면 마감일도 다시 비어 있다', (tester) async {
+      await open(tester);
+      await pickReview(tester);
+      await tapVisible(tester, find.byTooltip('기존 일정 연결 지우기'));
+
+      expect(shownIn(deadlineField(), '선택 안 함'), findsOneWidget);
+      await tester.enterText(field('할 일 제목'), '발표 준비');
+      await tapVisible(tester, find.text('생성'));
+      expect(todos.created.single.deadline, isNull);
+      expect(todos.created.single.scheduleId, isNull);
+    });
+
+    testWidgets('일정을 골라 만들면 마감일 없이 그 일정을 보낸다', (tester) async {
+      await open(tester);
+      await pickReview(tester);
+      await tester.enterText(field('할 일 제목'), '발표 준비');
+      await tapVisible(tester, find.text('생성'));
+
+      final body = todos.created.single;
+      expect(body.scheduleId, 'schedule-review');
+      expect(body.deadline, isNull);
+      expect(body.toJson().containsKey('deadline'), isFalse);
+      expect(find.text('할 일이 생성되었습니다'), findsOneWidget);
+    });
+
+    testWidgets('마감일이 있는 할 일을 고칠 때도 이 칸은 비어 있다', (tester) async {
+      await open(
+        tester,
+        todo: existing(
+          status: TodoStatus.scheduled,
+          deadline: DateTime(2026, 11, 20),
+        ),
+      );
+
+      expect(shownIn(linkField(), '선택 안 함'), findsOneWidget);
+      expect(shownIn(deadlineField(), '2026년 11월 20일'), findsOneWidget);
+    });
+
+    testWidgets('연결된 일정이 없는 할 일에 일정을 고르고 수정하면 묻지 않고 그 일정만 보낸다', (tester) async {
+      await open(tester, todo: existing(deadline: DateTime(2026, 11, 20)));
+      await pickReview(tester);
+      await tapVisible(tester, find.text('수정'));
+
+      expect(find.text('연결된 일정 처리'), findsNothing);
+      final (_, body, options) = todos.updated.single;
+      expect(body.scheduleId, 'schedule-review');
+      expect(body.deadline, isNull);
+      expect(body.linkedSchedulePolicy, isNull);
+      expect(explicitNullFields(options), isNot(contains('deadline')));
+      expect(find.text('할 일이 수정되었습니다'), findsOneWidget);
+    });
+
+    testWidgets('연결된 일정이 있는 할 일에 다른 일정을 고르고 수정하면 지금 일정 처리를 묻고 고른 대로 보낸다', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        todo: existing(
+          status: TodoStatus.scheduled,
+          deadline: DateTime(2026, 11, 20),
+        ),
+      );
+      await pickReview(tester);
+      await tapVisible(tester, find.text('수정'));
+
+      expect(find.text('연결된 일정 처리'), findsOneWidget);
+      await tapVisible(tester, find.text('일정도 삭제'));
+
+      final (_, body, options) = todos.updated.single;
+      expect(body.scheduleId, 'schedule-review');
+      expect(body.linkedSchedulePolicy, LinkedSchedulePolicy.delete);
+      expect(body.deadline, isNull);
+      expect(explicitNullFields(options), isNot(contains('deadline')));
+    });
+
+    testWidgets('연결된 일정 처리를 묻는 창을 닫으면 보내지 않고 시트를 둔다', (tester) async {
+      await open(
+        tester,
+        todo: existing(
+          status: TodoStatus.scheduled,
+          deadline: DateTime(2026, 11, 20),
+        ),
+      );
+      await pickReview(tester);
+      await tapVisible(tester, find.text('수정'));
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      expect(todos.updated, isEmpty);
+      expect(find.text('할 일 수정'), findsOneWidget);
+      expect(shownIn(linkField(), '분기 리뷰'), findsOneWidget);
     });
   });
 }
