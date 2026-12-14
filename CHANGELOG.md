@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-_No unreleased changes._
+### Changed
+
+#### API
+- 할 일 만들기(`TodoCreate`)와 수정(`TodoUpdate`)에 `schedule_id`를 반영하고 클라이언트를 재생성한다. 새 마감 일정을 만드는 대신 내 기존 일정을 할 일의 마감 일정으로 연결하고, `deadline`과 함께 보낼 수 없다
 
 ---
 
