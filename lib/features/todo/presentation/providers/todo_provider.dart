@@ -3,6 +3,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod/experimental/mutation.dart';
 import 'package:momeet/core/network/explicit_null_interceptor.dart';
+import 'package:momeet/features/calendar/presentation/providers/calendar_providers.dart';
+import 'package:momeet/features/calendar/presentation/providers/schedule_detail_providers.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 
@@ -83,7 +85,14 @@ class TodoMutationsNotifier extends Notifier<void> {
     final api = ref.read(todosApiProvider);
     final response = await api.createTodoV1TodosPost(body: data);
     ref.invalidate(todosProvider);
+    if (data.scheduleId != null) _invalidateSchedules();
     return response;
+  }
+
+  /// 기존 일정을 연결하면 그 일정(수정이면 전에 연결된 일정도)의 연결이 바뀌므로 일정을 다시 받는다
+  void _invalidateSchedules() {
+    ref.invalidate(currentSchedulesProvider);
+    ref.invalidate(scheduleDetailProvider);
   }
 
   /// Todo 수정
@@ -99,6 +108,7 @@ class TodoMutationsNotifier extends Notifier<void> {
       options: options,
     );
     ref.invalidate(todosProvider);
+    if (data.scheduleId != null) _invalidateSchedules();
     return response;
   }
 
