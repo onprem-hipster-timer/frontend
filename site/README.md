@@ -211,3 +211,49 @@ tool/build_web.sh --release
 ## 컴포넌트와 스토리
 
 `src/lib/components` 아래의 컴포넌트는 스토리와 짝을 이룬다. `pnpm lint`가 짝 없는 컴포넌트를 잡는다.
+
+## 알려진 경고
+
+아래 경고는 의존성이 새 판을 내야 사라진다.
+
+### runed의 @sveltejs/kit peer
+
+`pnpm install`과 `pnpm peers check`가 아래를 알린다.
+
+```
+✕ unmet peer @sveltejs/kit
+  Installed: 3.4.1
+  Wanted:
+    ^2.21.0:
+      runed@0.35.1
+```
+
+shadcn 컴포넌트(`label`, `separator`, `switch`)가 쓰는 `bits-ui`와, `bits-ui`가 쓰는 `svelte-toolbelt`가 `runed` 0.35를 쓴다. 이 판은 SvelteKit 2만 peer로 받고, SvelteKit 3을 받는 `runed`는 0.38부터다.
+
+`svelte-toolbelt`가 `runed` 0.38로 올린 판을 내고([huntabyte/svelte-toolbelt#84](https://github.com/huntabyte/svelte-toolbelt/pull/84)) `bits-ui`가 둘을 올리면([huntabyte/bits-ui#2243](https://github.com/huntabyte/bits-ui/issues/2243)) 사라진다. 그때 `pnpm update bits-ui`로 올린다.
+
+### Storybook 테스트의 React 사전 번들
+
+Storybook 캐시(`node_modules/.cache/storybook`)가 비어 있으면(CI 등) `pnpm test`가 아래를 알린다.
+
+```
+Failed to resolve dependency: react-dom/client, present in client 'optimizeDeps.include'
+Failed to resolve dependency: react/jsx-runtime, present in client 'optimizeDeps.include'
+Failed to resolve dependency: react, present in client 'optimizeDeps.include'
+```
+
+`@storybook/addon-docs`가 React를 Vite의 사전 번들 목록에 넣는다. 테스트에서는 `@storybook/addon-vitest`가 문서 기능을 끄면서 React를 찾게 하는 별칭도 함께 빼고, pnpm은 React를 이 디렉터리에 두지 않아 Vite가 찾지 못한다.
+
+Storybook이 문서 기능을 끈 테스트에서 이 항목을 빼면 사라진다. 같은 처리가 Preact에만 들어가 있다([storybookjs/storybook#38303](https://github.com/storybookjs/storybook/pull/38303)).
+
+### Storybook 빌드의 큰 청크
+
+`pnpm build-storybook`이 아래를 알린다.
+
+```
+(!) Some chunks are larger than 500 kB after minification.
+```
+
+500 kB를 넘는 청크는 Storybook의 미리보기 런타임(`iframe-*.js`), `@storybook/addon-docs`의 문서 화면(`DocsRenderer-*.js`), `@storybook/addon-a11y`의 axe-core(`axe-*.js`)다. 스토리는 파일마다 따로 나뉜다.
+
+Storybook의 Vite 빌더가 자기 런타임을 나누거나 경고 기준을 정하면 사라진다([storybookjs/storybook#24865](https://github.com/storybookjs/storybook/issues/24865), [storybookjs/storybook#37495](https://github.com/storybookjs/storybook/issues/37495)).
