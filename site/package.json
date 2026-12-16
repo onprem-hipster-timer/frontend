@@ -71,7 +71,6 @@
     "vitest-browser-svelte": "^3.1.0"
   },
   "imports": {
-    "#lib": "./src/lib/index.js",
     "#lib/*": "./src/lib/*"
   }
 }

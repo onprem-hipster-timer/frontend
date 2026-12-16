@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `site/vite.config.ts`가 설정 파일의 폴더를 `__dirname` 대신 `import.meta.dirname`으로 읽는다
 - `site/`의 Storybook을 10.6.10에서 SvelteKit 3을 지원하는 11.0.6으로 올린다. 스토리는 `defineMeta`를 `@storybook/addon-svelte-csf` 대신 `@storybook/sveltekit`에서 가져오고(`pnpm ui:add`가 만드는 스토리도 같다), `@storybook/addon-svelte-csf`와 `site/pnpm-workspace.yaml`의 10.6.10 `minimumReleaseAgeExclude` 항목을 뺀다
 - `site/`의 Storybook은 `src/`의 `*.stories.*`만 스토리로 읽는다. 없는 `*.mdx` 패턴을 뺀다
+- `site/`에서 아무것도 내보내지 않는 `src/lib/index.ts`와 이를 가리키는 `package.json`의 `#lib` 진입점을 뺀다. 가져오기와 `pnpm ui:add`는 그대로 `#lib/*`를 쓴다
 
 ---
 
