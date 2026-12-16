@@ -18,17 +18,17 @@
   };
 
   // consentGrants, urlClientGrants가 내는 값. steps.ts는 SvelteKit 환경 값을 읽어 Storybook에서 가져올 수 없다
-  const profile: Grant = { kind: 'profile', text: '내 이메일 주소와 이름 보기' };
+  const profile: Grant = { kind: 'profile', text: '내 이메일 주소와 이름 확인하기' };
 
-  const read: Grant = { kind: 'read', text: '내 일정, 할 일, 약속 보기' };
+  const read: Grant = { kind: 'read', text: '내 일정, 할 일, 약속을 보고 알려 주기' };
 
-  const stay: Grant = { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' };
+  const stay: Grant = { kind: 'stay', text: '다시 로그인하지 않아도 계속 도와주기' };
 
   // optInGrant가 내는 값
   const visibility: OptInGrant = {
     kind: 'visibility',
     scope: 'mcp:visibility',
-    text: '공개 범위 바꾸기',
+    text: '공개 범위를 대신 바꿔 주기',
     description: '켜면 이 앱이 일정, 할 일, 약속을 누구에게 보일지 바꿀 수 있어요.'
   };
 

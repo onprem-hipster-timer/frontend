@@ -9,8 +9,8 @@
     tags: ['autodocs'],
     args: {
       grants: [
-        { kind: 'profile', text: '내 이메일 주소와 이름 보기' },
-        { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' }
+        { kind: 'profile', text: '내 이메일 주소와 이름 확인하기' },
+        { kind: 'stay', text: '다시 로그인하지 않아도 계속 도와주기' }
       ]
     }
   });
@@ -24,9 +24,9 @@
   exportName="UrlClient"
   args={{
     grants: [
-      { kind: 'read', text: '내 일정, 할 일, 약속 보기' },
-      { kind: 'write', text: '내 일정, 할 일, 약속 수정하기' },
-      { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' }
+      { kind: 'read', text: '내 일정, 할 일, 약속을 보고 알려 주기' },
+      { kind: 'write', text: '내 일정, 할 일, 약속을 대신 적고 고쳐 주기' },
+      { kind: 'stay', text: '다시 로그인하지 않아도 계속 도와주기' }
     ]
   }}
 />
@@ -37,7 +37,7 @@
   exportName="UnknownScope"
   args={{
     grants: [
-      { kind: 'profile', text: '내 이메일 주소와 이름 보기' },
+      { kind: 'profile', text: '내 이메일 주소와 이름 확인하기' },
       { kind: 'scope', text: 'https://www.googleapis.com/auth/calendar.events.readonly' }
     ]
   }}

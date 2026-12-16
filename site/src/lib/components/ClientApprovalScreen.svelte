@@ -54,7 +54,7 @@
           {
             id: 'consent-write',
             kind: 'write' as const,
-            text: '내 일정, 할 일, 약속 수정하기',
+            text: '내 일정, 할 일, 약속을 대신 적고 고쳐 주기',
             description: '켜면 이 앱이 일정, 할 일, 약속을 만들고, 바꾸고, 지울 수 있어요.',
             get: () => write,
             set: (on: boolean) => (write = on)
