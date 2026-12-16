@@ -117,6 +117,24 @@ void main() {
       expect(schedules.created, isEmpty);
     });
 
+    testWidgets('열면 글 칸에 커서가 없고, 시간·공유 설정·설명·제목 순으로 놓인다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is EditableText && w.focusNode.hasFocus,
+        ),
+        findsNothing,
+      );
+      final tops = [
+        find.text('시작'),
+        find.widgetWithText(ListTile, '공유 설정'),
+        field('설명 (선택사항)'),
+        field('제목'),
+      ].map((f) => tester.getTopLeft(f).dy).toList();
+      expect(tops, [...tops]..sort());
+    });
+
     testWidgets('받은 시각을 보이고, 제목·설명을 다듬어 UTC 시각과 함께 보낸 뒤 닫는다', (tester) async {
       await openCreate(tester, initialStartTime: start, initialEndTime: end);
 
