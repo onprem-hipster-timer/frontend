@@ -133,8 +133,9 @@ jobs:
             printf 'naver-site-verification: %s.html\n' "${NAVER_SITE_VERIFICATION}" > "${NAVER_SITE_VERIFICATION}.html"
           fi
 
+      # Dependabot이 올리지 않는 버전이다. 올릴 때 이 줄을 바꾼다
       - name: Install Vercel CLI
-        run: npm install -g vercel@latest
+        run: npm install -g vercel@69.2.0
 
       - name: Pull Vercel Environment
         run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
