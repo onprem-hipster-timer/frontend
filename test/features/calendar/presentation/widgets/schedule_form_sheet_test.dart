@@ -807,6 +807,22 @@ void main() {
       expect(find.text('일정 수정'), findsNothing);
     });
 
+    testWidgets('다음 날 00:00에 끝나는 종일 일정을 그대로 수정하면 보내지 않는다', (tester) async {
+      final day = DateTime(now.year, now.month, 10);
+      await openEdit(
+        tester,
+        makeSchedule(
+          id: 'schedule-2',
+          title: '휴가',
+          startTime: day.toUtc(),
+          endTime: day.add(const Duration(days: 1)).toUtc(),
+        ),
+      );
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.updated, isEmpty);
+    });
+
     testWidgets('시작을 옮기면 시작과 끝을 함께 보낸다', (tester) async {
       await openEdit(tester, existing());
       await tapVisible(tester, find.textContaining('09:00'));
