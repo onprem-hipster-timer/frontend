@@ -21,6 +21,7 @@
 - 스타일은 `src/lib/landing/style.css`, `src/lib/landing/meet.css`, `src/lib/legal/legal.css`다. `/meet`, `/timer`, `/mcp`의 `body`에는 `src/hooks.server.ts`가 `meet-page` 클래스를 붙인다.
 - Tailwind(`src/routes/layout.css`)는 Storybook, shadcn 컴포넌트, 계정 화면에만 쓴다. 랜딩·약관 페이지에는 싣지 않는다.
 - 랜딩·모임 소개의 미리보기 그림(`/landing/previews/`)은 배포 때 찍는다(`../docs/deployment.md`).
+- 랜딩과 체험하기가 링크하는 `/manifest.json`은 앱의 `../web/manifest.json`을 그대로 내보낸다(`src/routes/manifest.json/+server.ts`).
 
 ## 페이지 섹션
 
