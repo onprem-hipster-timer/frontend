@@ -11,6 +11,7 @@
   } from '#lib/account/auth.js';
   import { FlowScreen } from '#lib/account/flow-screen.svelte.js';
   import { afterSettings } from '#lib/account/steps.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   // 설정 변경 화면(KRATOS_SETTINGS_UI_URL). 계정 복구 화면이 보낸 설정 플로우(?flow=)로 비밀번호를 바꾼다
   let challenge = $state<string | null>(null);
@@ -62,7 +63,7 @@
 </script>
 
 <svelte:head>
-  <title>비밀번호 변경 | 모모밋</title>
+  <title>{m.page_title_settings()}</title>
 </svelte:head>
 
 <NewPasswordScreen

@@ -1,9 +1,20 @@
 <script lang="ts">
   import pretendard from '../../../../assets/fonts/Pretendard-Regular.subset.woff2?url';
+  import { onMount } from 'svelte';
   import '../layout.css';
+  import { baseLocale, getLocale } from '#lib/paraglide/runtime.js';
   import type { LayoutProps } from './$types';
 
   let { children }: LayoutProps = $props();
+
+  // 빌드한 HTML은 기본 언어(ko)다. 브라우저에서 고른 언어로 바꾸고, 계정 화면을 떠나면 되돌린다
+  onMount(() => {
+    document.documentElement.lang = getLocale();
+
+    return () => {
+      document.documentElement.lang = baseLocale;
+    };
+  });
 </script>
 
 <svelte:head>

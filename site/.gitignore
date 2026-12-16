@@ -26,3 +26,6 @@ storybook-static
 
 # Generated from ../lib/openapi/openapi.json (pnpm api:gen)
 /src/lib/api/schema.ts
+# Paraglide
+src/lib/paraglide
+project.inlang/cache/

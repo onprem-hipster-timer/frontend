@@ -1,6 +1,7 @@
 // auth 응답을 화면이 할 일로 바꾸고, Kratos 메시지와 오류를 한국어 문구로 바꾼다.
 // 문구는 앱(lib/features/auth/domain/auth_error_type.dart)과 같은 것을 쓴다
 import type { AuthResponse, Flow, UiText } from './auth';
+import { m } from '#lib/paraglide/messages.js';
 
 export type Notice = { text: string; tone: 'info' | 'error' };
 
@@ -16,10 +17,9 @@ export type Outcome =
   | { kind: 'expired' }
   | { kind: 'failed'; notice: Notice };
 
-export const expiredNotice: Notice = {
-  text: '요청 시간이 지났습니다.\n처음부터 다시 시도해주세요',
-  tone: 'error'
-};
+export function expiredNotice(): Notice {
+  return { text: m.error_request_expired(), tone: 'error' };
+}
 
 // 어느 화면의 응답에서나 같은 것을 처리한다
 export function settle(res: AuthResponse): Outcome {
@@ -43,33 +43,33 @@ export function settle(res: AuthResponse): Outcome {
 }
 
 // Kratos 메시지 id별 문구. 목록에 없는 id는 오류면 일반 오류 문구로 바꾸고, 안내는 보이지 않는다
-const messages = new Map<number, string>([
-  [1010003, '계속하려면 다시 로그인해주세요'],
-  [1060001, '본인 확인을 마쳤습니다. 새 비밀번호를 입력해주세요.'],
-  [1060003, '메일로 받은 6자리 코드를 입력해주세요.'],
-  [1080002, '이메일이 인증되었습니다. 로그인해주세요.'],
-  [1080003, '메일로 받은 6자리 코드를 입력해주세요.'],
-  [4000002, '필수 항목을 입력해주세요'],
-  [4000005, '사용할 수 없는 비밀번호입니다.\n다른 비밀번호를 입력해주세요'],
-  [4000006, '이메일 또는 비밀번호가 올바르지 않습니다'],
-  [4000007, '이미 가입된 이메일입니다'],
-  [4000008, '코드가 올바르지 않습니다'],
-  [4000012, '이미 사용한 복구 코드입니다'],
-  [4000016, '복구 코드가 올바르지 않습니다'],
-  [4000027, '이미 가입된 이메일입니다.\n처음 가입한 방법으로 로그인해주세요'],
-  [4000028, '이미 가입된 이메일입니다.\n처음 가입한 방법으로 로그인해주세요'],
-  [4000031, '이메일과 비슷한 비밀번호는 쓸 수 없습니다'],
-  [4000032, '비밀번호는 8자 이상이어야 합니다'],
-  [4000033, '비밀번호는 72자 이하여야 합니다'],
-  [4000034, '유출된 적이 있는 비밀번호입니다.\n다른 비밀번호를 사용해주세요'],
-  [4000039, '이전과 다른 비밀번호를 입력해주세요'],
-  [4000040, '올바른 이메일 주소를 입력해주세요'],
-  [4060006, '코드가 올바르지 않거나 이미 사용되었습니다'],
-  [4070006, '코드가 올바르지 않거나 이미 사용되었습니다']
+const messages = new Map<number, () => string>([
+  [1010003, m.message_sign_in_again],
+  [1060001, m.message_recovery_confirmed],
+  [1060003, m.message_enter_emailed_code],
+  [1080002, m.message_email_verified],
+  [1080003, m.message_enter_emailed_code],
+  [4000002, m.error_required_field],
+  [4000005, m.error_password_not_allowed],
+  [4000006, m.error_wrong_credentials],
+  [4000007, m.error_email_taken],
+  [4000008, m.error_code_invalid],
+  [4000012, m.error_recovery_code_used],
+  [4000016, m.error_recovery_code_invalid],
+  [4000027, m.error_email_taken_other_method],
+  [4000028, m.error_email_taken_other_method],
+  [4000031, m.error_password_similar_to_email],
+  [4000032, m.error_password_too_short],
+  [4000033, m.error_password_too_long],
+  [4000034, m.error_password_breached],
+  [4000039, m.error_password_same_as_before],
+  [4000040, m.error_email_invalid],
+  [4060006, m.error_code_invalid_or_used],
+  [4070006, m.error_code_invalid_or_used]
 ]);
 
 export function messageText(message: UiText): string | null {
-  return messages.get(message.id) ?? (message.type === 'error' ? unknownError : null);
+  return messages.get(message.id)?.() ?? (message.type === 'error' ? m.error_unknown() : null);
 }
 
 // 보일 문구만 남기고 같은 문구는 한 번만 둔다
@@ -116,30 +116,29 @@ export function flowMessages(flow: Flow, fields: string[]): FlowMessages {
 }
 
 // auth의 오류 id별 문구
-const errors = new Map<string, string>([
-  ['invalid_identifier', '이메일은 영문, 숫자, 기호로만 입력해주세요'],
-  ['address_not_accepted', '이 주소로는 메일을 보낼 수 없습니다. 다른 주소를 입력해주세요'],
-  ['settings_require_email_recovery', '비밀번호를 바꾸려면 메일로 받은 코드로 본인을 확인해주세요'],
-  ['session_already_available', '이미 로그인되어 있습니다'],
-  ['session_inactive', '비밀번호를 바꾸려면 메일로 받은 코드로 본인을 확인해주세요'],
-  ['session_refresh_required', '보안을 위해 다시 로그인한 뒤 시도해주세요'],
-  ['session_aal1_required', '요청 시간이 지났습니다.\n처음부터 다시 시도해주세요'],
-  ['verification_failed', '사람인지 확인하지 못했습니다. 다시 시도해주세요'],
-  ['verification_unavailable', '지금은 확인할 수 없습니다. 잠시 후 다시 시도해주세요'],
-  ['security_csrf_violation', '화면을 새로 고친 뒤 다시 시도해주세요'],
-  ['consent_forbidden', '다른 계정으로 로그인되어 있습니다.\n처음부터 다시 시도해주세요'],
-  ['invalid_consent_challenge', '요청 시간이 지났습니다.\n처음부터 다시 시도해주세요']
+const errors = new Map<string, () => string>([
+  ['invalid_identifier', m.error_email_characters],
+  ['address_not_accepted', m.error_email_address_not_accepted],
+  ['settings_require_email_recovery', m.error_settings_need_recovery],
+  ['session_already_available', m.error_already_signed_in],
+  ['session_inactive', m.error_settings_need_recovery],
+  ['session_refresh_required', m.error_session_refresh_required],
+  ['session_aal1_required', m.error_request_expired],
+  ['verification_failed', m.error_verification_failed],
+  ['verification_unavailable', m.error_verification_unavailable],
+  ['security_csrf_violation', m.error_csrf],
+  ['consent_forbidden', m.error_consent_forbidden],
+  ['invalid_consent_challenge', m.error_request_expired]
 ]);
 
-const unknownError = '오류가 발생했습니다. 잠시 후 다시 시도해주세요';
-
-export const unknownNotice: Notice = { text: unknownError, tone: 'error' };
+export function unknownNotice(): Notice {
+  return { text: m.error_unknown(), tone: 'error' };
+}
 
 // Turnstile이 토큰을 주지 못해 2차 인증 제출을 보내지 못했다
-export const verificationUnavailableNotice: Notice = {
-  text: errors.get('verification_unavailable') ?? unknownError,
-  tone: 'error'
-};
+export function verificationUnavailableNotice(): Notice {
+  return { text: m.error_verification_unavailable(), tone: 'error' };
+}
 
 // 플로우 본문이 아닌 응답(요청 제한, 거부, 연결 실패)의 알림
 export function errorNotice(res: AuthResponse): Notice {
@@ -148,22 +147,20 @@ export function errorNotice(res: AuthResponse): Notice {
 
     return {
       text:
-        seconds > 0
-          ? `요청이 너무 많습니다.\n${seconds}초 뒤에 다시 시도해주세요`
-          : '요청이 너무 많습니다.\n잠시 후 다시 시도해주세요',
+        seconds > 0 ? m.error_too_many_requests_seconds({ seconds }) : m.error_too_many_requests(),
       tone: 'error'
     };
   }
 
-  if (res.status === 0) return { text: '네트워크 연결을 확인해주세요', tone: 'error' };
+  if (res.status === 0) return { text: m.error_network(), tone: 'error' };
 
   // 503 verification_unavailable처럼 문구를 정한 오류는 서버 오류여도 그 문구로 알린다
-  return { text: errors.get(res.body.error?.id ?? '') ?? unknownError, tone: 'error' };
+  return { text: errors.get(res.body.error?.id ?? '')?.() ?? m.error_unknown(), tone: 'error' };
 }
 
 // 새 비밀번호 확인 칸의 오류. 문구는 앱(lib/features/auth/presentation/widgets/auth_new_password_fields.dart)과 같다
 export function confirmPasswordErrors(password: string, confirm: string): string[] {
-  if (!confirm) return ['비밀번호를 다시 입력해주세요'];
+  if (!confirm) return [m.error_confirm_password_empty()];
 
-  return confirm === password ? [] : ['비밀번호가 일치하지 않습니다'];
+  return confirm === password ? [] : [m.error_confirm_password_mismatch()];
 }

@@ -4,6 +4,7 @@
   import AccountFrame from '#lib/components/AccountFrame.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import type { Notice } from '#lib/account/outcome.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   // 게스트로 참여하는 화면: 닉네임, 비밀번호, 사람 확인 상자, 거절 안내, 들어가기. 앱의 게스트 폼과 같고, 약관 동의는 들어간 뒤 앱에서 받는다
   type Props = {
@@ -42,7 +43,7 @@
   }: Props = $props();
 </script>
 
-<AccountFrame title="게스트로 참여" lead="게스트는 로그인보다 보안이 약해요" {notice} trust>
+<AccountFrame title={m.login_join_as_guest()} lead={m.guest_lead()} {notice} trust>
   <form
     class="flex flex-col gap-4"
     novalidate
@@ -53,25 +54,21 @@
   >
     <AccountField
       id="guest-name"
-      label="닉네임"
+      label={m.guest_name_label()}
       type="text"
       autocomplete="username"
-      placeholder="이 모임에서 보일 닉네임"
-      hint={kind === 'known'
-        ? '이미 참여한 닉네임입니다. 본인이면 비밀번호를 입력하세요'
-        : undefined}
+      placeholder={m.guest_name_placeholder()}
+      hint={kind === 'known' ? m.guest_name_known_hint() : undefined}
       bind:value={name}
       errors={nameErrors}
       onblur={onnameblur}
     />
     <AccountField
       id="guest-password"
-      label="비밀번호"
+      label={m.field_password()}
       type="password"
       autocomplete={kind === 'new' ? 'new-password' : 'current-password'}
-      hint={kind === 'new'
-        ? '게스트는 비밀번호를 바꾸거나 찾을 수 없습니다. 잊으면 이 닉네임으로 다시 들어올 수 없습니다. 분실이 우려되면 로그인을 이용해 주세요!'
-        : undefined}
+      hint={kind === 'new' ? m.guest_password_new_hint() : undefined}
       bind:value={password}
       errors={passwordErrors}
     />
@@ -80,19 +77,19 @@
       <p role="alert" class="text-sm break-keep text-destructive">{message}</p>
     {/if}
     <Button type="submit" class="h-12 text-base font-bold" {disabled}>
-      {kind === 'new' ? '참여하기' : '들어가기'}
+      {kind === 'new' ? m.guest_submit_new() : m.guest_submit_known()}
     </Button>
   </form>
 
   {#snippet footer()}
     <p class="text-muted-foreground">
-      이미 계정이 있으신가요?
+      {m.have_account_question()}
       <button
         type="button"
         class="ml-1 font-medium text-primary underline-offset-4 hover:underline"
         onclick={onlogin}
       >
-        로그인
+        {m.action_sign_in()}
       </button>
     </p>
   {/snippet}

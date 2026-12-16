@@ -12,6 +12,7 @@
   import { errorNotice, type Notice } from '#lib/account/outcome.js';
   import { connectedApp, type ConnectedApp } from '#lib/account/steps.js';
   import { reauthUrl } from '#lib/account/two-factor.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   // 연결된 앱 화면. 로그인 화면에서 만든 Kratos 세션 쿠키로 승인한 클라이언트를 읽고, 사용자가 고른 클라이언트의 승인을 철회한다.
   // 주소에 받는 값: return_to(돌아갈 주소. 이 사이트와 같은 출처의 주소만 쓴다)
@@ -90,7 +91,7 @@
 
       apps = apps?.filter((item) => item.clientId !== clientId) ?? null;
       notice = {
-        text: `${app?.name ?? clientId} 연결을 끊었어요.\n몇 분 동안은 끊기 전처럼 동작할 수 있어요.`,
+        text: m.connected_apps_disconnected({ name: app?.name ?? clientId }),
         tone: 'info'
       };
 
@@ -111,7 +112,7 @@
 </script>
 
 <svelte:head>
-  <title>연결된 앱 | 모모밋</title>
+  <title>{m.page_title_connected_apps()}</title>
 </svelte:head>
 
 {#if apps !== null || notice}
@@ -127,7 +128,7 @@
   <main class="flex min-h-dvh items-center justify-center bg-background text-muted-foreground">
     <p role="status">
       <IconLoader2 size={32} stroke={2} class="animate-spin" aria-hidden="true" />
-      <span class="sr-only">잠시만 기다려 주세요</span>
+      <span class="sr-only">{m.loading_wait()}</span>
     </p>
   </main>
 {/if}

@@ -88,7 +88,7 @@ export class FlowScreen {
       await this.#restart();
 
       // 새 플로우도 만들지 못했으면 그 오류를 둔다
-      if (this.notice?.tone !== 'error') this.notice = expiredNotice;
+      if (this.notice?.tone !== 'error') this.notice = expiredNotice();
     } else {
       this.notice = outcome.notice;
       this.fieldErrors = {};

@@ -3,6 +3,7 @@
   import AccountFrame from '#lib/components/AccountFrame.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { confirmPasswordErrors, type FieldErrors, type Notice } from '#lib/account/outcome.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   // 계정 복구로 본인을 확인한 뒤 새 비밀번호를 받는 화면(설정 플로우)
   type Props = {
@@ -52,41 +53,45 @@
 
 <!-- 본인 확인을 마쳤다는 안내(1060001)는 lead가 하므로 알림에는 오류만 보인다 -->
 <AccountFrame
-  title="비밀번호 변경"
-  lead={done
-    ? '비밀번호를 바꿨습니다. 다른 기기의 로그인은 끊겼습니다.'
-    : '새 비밀번호를 입력해주세요.'}
+  title={m.new_password_title()}
+  lead={done ? m.new_password_done_lead() : m.new_password_lead()}
   notice={done || notice?.tone !== 'error' ? null : notice}
 >
   {#if done && appSignedIn}
     <Button href="/#/" data-sveltekit-reload class="h-12 text-base font-bold">
-      모모밋으로 돌아가기
+      {m.new_password_back_to_app()}
     </Button>
   {:else if done}
-    <Button href={loginHref} data-sveltekit-reload class="h-12 text-base font-bold">로그인</Button>
+    <Button href={loginHref} data-sveltekit-reload class="h-12 text-base font-bold">
+      {m.action_sign_in()}
+    </Button>
   {:else if needsRecovery}
-    <Button href={recoveryHref} class="h-12 text-base font-bold">비밀번호 재설정</Button>
+    <Button href={recoveryHref} class="h-12 text-base font-bold">
+      {m.password_reset_action()}
+    </Button>
   {:else}
     <form class="flex flex-col gap-4" novalidate onsubmit={submit}>
       <input type="email" name="email" autocomplete="username" value={account} readonly hidden />
       <AccountField
         id="password"
-        label="새 비밀번호"
+        label={m.field_new_password()}
         type="password"
         autocomplete="new-password"
-        hint="8자 이상"
+        hint={m.password_hint_min_length()}
         bind:value={password}
         errors={fieldErrors.password}
       />
       <AccountField
         id="password-confirm"
-        label="새 비밀번호 확인"
+        label={m.field_new_password_confirm()}
         type="password"
         autocomplete="new-password"
         bind:value={confirm}
         errors={confirmErrors}
       />
-      <Button type="submit" class="mt-2 h-12 text-base font-bold" {disabled}>비밀번호 변경</Button>
+      <Button type="submit" class="mt-2 h-12 text-base font-bold" {disabled}>
+        {m.new_password_submit()}
+      </Button>
     </form>
   {/if}
 
@@ -97,11 +102,11 @@
         data-sveltekit-reload
         class="font-medium text-primary underline-offset-4 hover:underline"
       >
-        로그인 화면으로
+        {m.action_back_to_login()}
       </a>
       {#if !needsRecovery}
         <a href={recoveryHref} class="text-muted-foreground underline-offset-4 hover:underline">
-          비밀번호 재설정
+          {m.password_reset_action()}
         </a>
       {/if}
     {/if}

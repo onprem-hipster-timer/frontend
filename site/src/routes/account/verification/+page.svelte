@@ -11,6 +11,7 @@
   import { FlowScreen, focusFirstField } from '#lib/account/flow-screen.svelte.js';
   import { settle } from '#lib/account/outcome.js';
   import { submitVerification } from '#lib/account/steps.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   // 이메일 인증 화면(KRATOS_VERIFICATION_UI_URL). 가입 직후와 인증 전 계정의 로그인 뒤에는 Kratos가 코드를 보낸
   // 플로우(?flow=)로 오고, 주소를 직접 열면 이메일부터 받는다
@@ -89,7 +90,7 @@
 </script>
 
 <svelte:head>
-  <title>이메일 인증 | 모모밋</title>
+  <title>{m.page_title_verification()}</title>
 </svelte:head>
 
 <CodeScreen

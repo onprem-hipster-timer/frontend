@@ -5,6 +5,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import type { Notice } from '#lib/account/outcome.js';
   import type { ConnectedApp } from '#lib/account/steps.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   // 연결된 앱(/account/connected-apps). 내 계정으로 로그인한 앱마다 이름, 할 수 있는 일, 연결한 날을 보이고 연결을 끊는다
   type Props = {
@@ -34,16 +35,23 @@
     apps === null
       ? undefined
       : apps.length
-        ? '내 모모밋 계정에 연결한 앱이에요.'
-        : '연결한 앱이 없어요.\n다른 앱에서 모모밋 계정으로 로그인하면 여기에 보여요.'
+        ? m.connected_apps_lead()
+        : m.connected_apps_empty_lead()
   );
 </script>
 
-<AccountFrame title="연결된 앱" {lead} {notice} footer={returnHref ? back : undefined}>
+<AccountFrame
+  title={m.connected_apps_title()}
+  {lead}
+  {notice}
+  footer={returnHref ? back : undefined}
+>
   {#if apps === null}
-    <Button class="h-12 text-base font-bold" {disabled} onclick={onretry}>다시 시도</Button>
+    <Button class="h-12 text-base font-bold" {disabled} onclick={onretry}>
+      {m.action_retry()}
+    </Button>
   {:else if apps.length}
-    <ul class="flex flex-col gap-3" aria-label="연결된 앱">
+    <ul class="flex flex-col gap-3" aria-label={m.connected_apps_title()}>
       {#each apps as app (app.clientId)}
         <li class="flex flex-col gap-3 rounded-lg border p-4">
           <h2 class="text-base font-bold wrap-anywhere">{app.name}</h2>
@@ -55,27 +63,31 @@
                 aria-hidden="true"
               />
               <span>
-                <strong class="font-bold">누가 만든 앱인지 알 수 없어요.</strong>
-                {app.declaredName
-                  ? `앱이 적은 이름 ‘${app.declaredName}’도 지어낸 것일 수 있어요.`
-                  : ''}
+                <strong class="font-bold">{m.app_unknown_maker()}</strong>
+                {app.declaredName ? m.app_declared_name({ name: app.declaredName }) : ''}
               </span>
             </p>
           {/if}
           {#if app.grants.length}
             <div class="text-sm">
-              <GrantList grants={app.grants} label="할 수 있는 일" />
+              <GrantList grants={app.grants} label={m.connected_apps_grants_label()} />
             </div>
           {/if}
-          <p class="text-sm text-muted-foreground">연결한 날 {app.date}</p>
+          <p class="text-sm text-muted-foreground">
+            {m.connected_apps_connected_on({ date: app.date })}
+          </p>
           {#if confirming === app.clientId}
-            <div class="flex flex-col gap-2" role="group" aria-label="{app.name} 연결 끊기">
+            <div
+              class="flex flex-col gap-2"
+              role="group"
+              aria-label={m.connected_apps_disconnect_group({ name: app.name })}
+            >
               <p class="text-sm break-keep text-destructive">
-                끊으면 이 앱은 다시 로그인하기 전까지 내 계정을 쓸 수 없어요.
+                {m.connected_apps_disconnect_warning()}
               </p>
               <div class="grid grid-cols-2 gap-2">
                 <Button variant="ghost" class="h-10" {disabled} onclick={() => (confirming = null)}>
-                  취소
+                  {m.action_cancel()}
                 </Button>
                 <Button
                   variant="destructive"
@@ -86,7 +98,7 @@
                     ondisconnect(app.clientId);
                   }}
                 >
-                  끊기
+                  {m.connected_apps_disconnect_confirm()}
                 </Button>
               </div>
             </div>
@@ -97,7 +109,7 @@
               {disabled}
               onclick={() => (confirming = app.clientId)}
             >
-              연결 끊기
+              {m.connected_apps_disconnect()}
             </Button>
           {/if}
         </li>
@@ -108,6 +120,6 @@
 
 {#snippet back()}
   <a href={returnHref} class="font-medium text-primary underline-offset-4 hover:underline">
-    돌아가기
+    {m.action_go_back()}
   </a>
 {/snippet}

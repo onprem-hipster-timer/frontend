@@ -19,6 +19,7 @@
     type OptInGrant
   } from '#lib/account/steps.js';
   import { approvalSecondFactorUrl, secondFactorMark } from '#lib/account/two-factor.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   // 클라이언트 승인 화면(CONSENT_UI_URL). 클라이언트 승인 서비스가 consent_challenge를 붙여 보낸다.
   // 로그인 화면에서 만든 Kratos 세션 쿠키로 요청하며, 사용자가 버튼을 누르기 전에는 결정을 보내지 않는다
@@ -104,16 +105,16 @@
 </script>
 
 <svelte:head>
-  <title>로그인 | 모모밋</title>
+  <title>{m.page_title_login()}</title>
 </svelte:head>
 
 {#if secondFactorFailed}
   <AccountFrame
-    title="로그인"
-    notice={{ text: '2차 인증을 확인하지 못했어요. 다시 시도해 주세요.', tone: 'error' }}
+    title={m.login_title()}
+    notice={{ text: m.consent_two_factor_failed(), tone: 'error' }}
   >
     <Button class="h-12 text-base font-bold" disabled={busy} onclick={goSecondFactor}>
-      다시 시도
+      {m.action_retry()}
     </Button>
   </AccountFrame>
 {:else}

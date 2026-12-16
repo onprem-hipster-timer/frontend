@@ -8,6 +8,7 @@
   import { FieldSeparator } from '#lib/components/ui/field/index.js';
   import { Button } from '#lib/components/ui/button/index.js';
   import type { FieldErrors, Notice } from '#lib/account/outcome.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   type Props = {
     email: string;
@@ -68,33 +69,35 @@
 </script>
 
 <AccountFrame
-  title={signedIn ? '모두모두 모여라!' : choosing ? '모임 참여' : '로그인'}
-  lead={signedIn || steps
-    ? undefined
-    : expired
-      ? '요청 시간이 지났습니다.\n처음부터 다시 시도해주세요'
-      : '일상을 계획하고 기록하세요'}
+  title={signedIn
+    ? m.login_signed_in_title()
+    : choosing
+      ? m.login_join_meeting_title()
+      : m.login_title()}
+  lead={signedIn || steps ? undefined : expired ? m.error_request_expired() : m.login_lead()}
   notice={signedIn || expired ? null : notice}
   trust={!signedIn && !expired}
 >
   {#if signedIn}
     <Button href="/#/login" data-sveltekit-reload class="h-12 text-base font-bold">
-      모모밋 이용하러 가기 →
+      {m.login_go_to_app()}
     </Button>
   {:else if expired}
     <Button href="/#/login" data-sveltekit-reload class="h-12 text-base font-bold">
-      다시 로그인
+      {m.login_sign_in_again()}
     </Button>
   {:else if choosing}
     <div class="flex flex-col gap-2">
-      <Button class="h-12 text-base font-bold" {disabled} onclick={onguest}>게스트로 참여</Button>
+      <Button class="h-12 text-base font-bold" {disabled} onclick={onguest}>
+        {m.login_join_as_guest()}
+      </Button>
       <p class="text-center text-sm break-keep text-muted-foreground">
-        가입 없이 닉네임과 비밀번호만 있으면 돼요
+        {m.login_guest_hint()}
       </p>
     </div>
     <div class="flex flex-col gap-4">
       <FieldSeparator class="md:*:data-[slot=field-separator-content]:bg-card">
-        계정이 있다면
+        {m.login_have_account_separator()}
       </FieldSeparator>
       {#if google}
         <GoogleSignInButton state={google} {disabled} onclick={ongoogle} />
@@ -106,7 +109,7 @@
         {disabled}
         onclick={openEmail}
       >
-        이메일로 로그인
+        {m.login_with_email()}
       </Button>
     </div>
   {:else}
@@ -122,13 +125,13 @@
         <Alert>
           <IconLink class="size-5" aria-hidden="true" />
           <AlertDescription class="wrap-anywhere break-keep whitespace-pre-line">
-            {`${linkEmail}(으)로 이미 가입된 계정이 있습니다.\n이 계정의 비밀번호로 로그인하면 Google 계정이 연결되고, 다음부터 Google로 로그인할 수 있습니다.`}
+            {m.login_link_google_notice({ email: linkEmail })}
           </AlertDescription>
         </Alert>
       {:else}
         <AccountField
           id="email"
-          label="이메일"
+          label={m.field_email()}
           type="email"
           inputmode="email"
           autocomplete="username"
@@ -139,7 +142,7 @@
       {/if}
       <AccountField
         id="password"
-        label="비밀번호"
+        label={m.field_password()}
         type="password"
         autocomplete="current-password"
         bind:value={password}
@@ -149,16 +152,16 @@
         href={recoveryHref}
         class="self-end text-sm text-primary underline-offset-4 hover:underline"
       >
-        비밀번호를 잊으셨나요?
+        {m.login_forgot_password()}
       </a>
       <Button type="submit" class="h-12 text-base font-bold" {disabled}>
-        {linkEmail ? '로그인하고 Google 연결' : '로그인'}
+        {linkEmail ? m.login_submit_and_link_google() : m.action_sign_in()}
       </Button>
     </form>
     {#if !linkEmail && !onguest && google}
       <div class="flex flex-col gap-4">
         <FieldSeparator class="md:*:data-[slot=field-separator-content]:bg-card">
-          또는
+          {m.separator_or()}
         </FieldSeparator>
         <GoogleSignInButton state={google} {disabled} onclick={ongoogle} />
       </div>
@@ -168,23 +171,23 @@
   {#snippet footer()}
     {#if steps && emailOpen}
       <p class="text-muted-foreground">
-        다른 방법으로 참여하시나요?
+        {m.login_other_method_question()}
         <button
           type="button"
           class="ml-1 font-medium text-primary underline-offset-4 hover:underline"
           onclick={() => (emailOpen = false)}
         >
-          돌아가기
+          {m.action_go_back()}
         </button>
       </p>
     {:else if !signedIn && !expired}
       <p class="text-muted-foreground">
-        계정이 없으신가요?
+        {m.login_no_account_question()}
         <a
           href={registrationHref}
           class="ml-1 font-medium text-primary underline-offset-4 hover:underline"
         >
-          회원가입
+          {m.login_registration_link()}
         </a>
       </p>
     {/if}
