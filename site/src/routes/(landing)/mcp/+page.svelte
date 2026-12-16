@@ -13,33 +13,40 @@
 
   const faq: FaqItem[] = [
     {
-      question: '어떤 앱에서 쓸 수 있나요?',
+      question: '모모밋 계정이 있어야 하나요?',
       answer:
-        'Claude에서 씁니다. ChatGPT, VS Code처럼 MCP 커넥터를 지원하는 다른 앱도 같은 주소로 연결합니다.'
+        '네. 모모밋 회원 계정으로 로그인해 연결합니다. 가입은 무료입니다. 게스트 계정으로는 연결할 수 없습니다.'
     },
     {
-      question: 'Claude가 내 일정을 마음대로 바꾸나요?',
+      question: 'Claude가 내 일정을 마음대로 바꾸지 않나요?',
       answer:
-        '아니요. 연결할 때 보기만 허락하는 것이 기본입니다. 일정과 할 일을 만들고 고치게 하려면 승인 화면에서 직접 켭니다.'
+        '수정하기를 켜지 않으면 Claude는 보기만 합니다. 수정하기와 공개 범위 바꾸기는 연결할 때 따로 켜는 스위치이고, 둘 다 꺼진 채로 시작합니다.'
     },
     {
-      question: '2차 인증은 왜 필요한가요?',
+      question: '왜 2차 인증이 필요한가요?',
       answer:
-        '연결한 앱은 내 계정의 일정과 할 일을 읽습니다. 그래서 연결은 2차 인증을 켠 계정에서만 됩니다. 아직 켜지 않았다면 처음 연결할 때 바로 설정합니다.'
+        '내 일정과 할 일을 다른 앱에 맡기는 일이라, 연결할 때 인증 앱으로 본인인지 한 번 더 확인합니다. 아직 설정하지 않았다면 연결하는 도중에 설정합니다.'
     },
     {
-      question: '친구가 공유한 일정도 바꿀 수 있나요?',
-      answer: '아니요. 공유받은 일정과 할 일은 보기만 합니다.'
+      question: '쓸 때마다 로그인해야 하나요?',
+      answer: '아니요. 한 번 연결하면 다시 로그인하지 않고 이어서 씁니다.'
     },
     {
-      question: '연결을 끊으려면 어떻게 하나요?',
+      question: 'Claude에 전달된 내용은 어떻게 되나요?',
       answer:
-        '모모밋 설정의 연결된 앱에서 끊습니다. 끊으면 늦어도 10분 안에 그 앱이 내 정보에 닿지 못합니다.'
+        'Claude가 받은 내용은 Claude의 정책에 따라 보관되고, 해외에서 처리될 수 있습니다. 연결할 때 승인 화면에서 한 번 더 안내합니다.'
+    },
+    {
+      question: '연결은 어떻게 끊나요?',
+      answer:
+        '모모밋 설정의 연결된 앱에서 언제든 끊습니다. 끊고 나면 늦어도 10분 안에 Claude가 내 일정과 할 일을 볼 수 없게 됩니다.'
     }
   ];
 
+  const pageTitle = 'Claude에게 맡기는 일정과 할 일 | 모모밋';
+
   const description =
-    'Claude에 모모밋을 연결하면 대화로 일정과 할 일을 확인하고 정리합니다. 주소 하나만 넣으면 됩니다.';
+    '모모밋을 Claude에 연결하면 일정, 할 일, 약속 잡기를 대화로 확인하고 정리합니다. 주소 하나만 붙여 넣으면 연결됩니다.';
 
   const jsonLd = `
   {
@@ -47,9 +54,9 @@
     "@graph": [
       {
         "@type": "WebPage",
-        "name": "Claude에서 쓰는 모모밋 | 모모밋",
+        "name": ${JSON.stringify(pageTitle)},
         "url": "https://mo.momeet.date/mcp",
-        "description": "${description}",
+        "description": ${JSON.stringify(description)},
         "isPartOf": {
           "@type": "WebSite",
           "@id": "https://mo.momeet.date/#website",
@@ -69,14 +76,14 @@
 
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://mo.momeet.date/mcp" />
-  <meta property="og:title" content="Claude에서 쓰는 모모밋 | 모모밋" />
+  <meta property="og:title" content={pageTitle} />
   <meta property="og:description" content={description} />
   <meta property="og:image" content="https://mo.momeet.date/preview.webp" />
 
   <meta name="twitter:card" content="summary_large_image" />
   <meta property="twitter:domain" content="mo.momeet.date" />
   <meta property="twitter:url" content="https://mo.momeet.date/mcp" />
-  <meta name="twitter:title" content="Claude에서 쓰는 모모밋 | 모모밋" />
+  <meta name="twitter:title" content={pageTitle} />
   <meta name="twitter:description" content={description} />
   <meta name="twitter:image" content="https://mo.momeet.date/preview.webp" />
 
@@ -88,7 +95,7 @@
   <link rel="apple-touch-icon" href="/gwiyeowo.webp" />
   <link rel="icon" type="image/webp" href="/gwiyeowo.webp" />
 
-  <title>Claude에서 쓰는 모모밋 | 모모밋</title>
+  <title>{pageTitle}</title>
 
   <script src="/landing/analytics.js"></script>
 
@@ -104,7 +111,7 @@
 
 <main>
   <PageHero badge="Claude 커넥터" {description}>
-    {#snippet title()}일정과 할 일을<br /><span>Claude에게 물어보세요</span>{/snippet}
+    {#snippet title()}일정과 할 일,<br /><span>Claude에게 말로</span> 맡기세요{/snippet}
     {#snippet actions()}
       <a href="#connect" class="btn-primary">연결 방법 보기</a>
       <a href="/#/landing" class="btn-ghost">모모밋 둘러보기 →</a>
@@ -113,46 +120,58 @@
 
   <div id="connect">
     <HowItWorks
-      title="주소를 넣고, 로그인하고, 허락하세요"
+      title="붙여 넣고, 로그인하고, 고르세요"
       steps={[
         {
-          title: 'Claude에 주소를 넣으세요',
-          text: 'Claude 설정의 커넥터에서 커스텀 커넥터를 추가하고, 주소에 https://mcp.momeet.date 를 넣습니다.'
+          title: 'Claude에 모모밋 주소를 붙여 넣으세요',
+          text: 'Claude 설정의 커넥터에서 커스텀 커넥터를 추가하고 이 주소를 넣습니다. https://mcp.momeet.date'
         },
         {
-          title: '모모밋 계정으로 로그인하세요',
-          text: '연결을 누르면 모모밋 로그인 화면이 열립니다. 2차 인증을 켜지 않았다면 이때 설정합니다.'
+          title: '모모밋에 로그인하세요',
+          text: '모모밋 로그인 화면이 열립니다. 인증 앱으로 2차 인증을 하고, 아직 없다면 그 자리에서 설정합니다.'
         },
         {
-          title: '줄 권한을 고르세요',
-          text: '승인 화면에서 보기만 허락할지, 만들고 고치는 것까지 허락할지 고릅니다. 고르면 바로 대화에서 씁니다.'
+          title: '맡길 범위를 고르세요',
+          text: '보기는 기본입니다. 수정하기와 공개 범위 바꾸기는 꺼진 채로 시작하니 맡기고 싶을 때만 켜세요.'
         }
       ]}
     />
   </div>
 
-  <CardSection label="Examples">
-    {#snippet title()}이렇게 물어보세요{/snippet}
+  <CardSection label="With Claude">
+    {#snippet title()}이렇게 말하면 됩니다{/snippet}
     <div class="bento-row">
       <FeatureCard
-        title="“이번 주 일정 정리해 줘”"
-        text="달력을 열지 않아도 남은 일정을 날짜순으로 받아 봅니다."
+        title="“오늘 뭐부터 하면 돼?”"
+        text="일정과 할 일이 한곳에 있어, Claude가 둘을 같이 보고 하루 순서를 잡아 줍니다."
       />
       <FeatureCard
-        title="“금요일 오후 3시에 치과 넣어 줘”"
-        text="말한 그대로 일정이 달력에 들어갑니다. 만들기를 허락한 경우에만 합니다."
+        title="“이번 주 일정 알려 줘”"
+        text="달력을 열지 않아도 반복 일정까지 한 주가 대화에 정리됩니다."
       />
       <FeatureCard
-        title="“오늘 끝낼 할 일 골라 줘”"
-        text="할 일 목록을 보고 마감이 가까운 것부터 추려 줍니다."
+        title="“금요일까지 보고서 초안, 할 일에 넣어 줘”"
+        text="떠오른 순간 말하면 마감과 함께 할 일이 됩니다. 옮겨 적다 잊을 일이 없습니다."
+      />
+      <FeatureCard
+        title="“내일 오후 비는 시간에 운동 넣어 줘”"
+        text="비는 시간을 찾는 일도, 일정으로 넣는 일도 한마디에 끝납니다."
+      />
+      <FeatureCard
+        title="“밀린 할 일은 내일로 미뤄 줘”"
+        text="하나씩 열어 고치던 마감을 한 번에 옮깁니다."
+      />
+      <FeatureCard
+        title="“다음 주 저녁 모임, 되는 시간 받아 줘”"
+        text="약속 잡기를 만들고, 내가 되는 시간을 넣고, 모인 결과까지 대화에서 확인합니다."
       />
     </div>
   </CardSection>
 
   <FaqSection items={faq} />
 
-  <CtaBand title="아직 모모밋 계정이 없다면" mascot>
-    {#snippet text()}가입하지 않아도 체험하기에서 먼저 써 봅니다.{/snippet}
+  <CtaBand title="모모밋이 처음이라면" mascot>
+    {#snippet text()}가입 없이 먼저 써 보세요.<br />마음에 들면 그때 Claude에 연결하면 됩니다.{/snippet}
     {#snippet action()}<a href="/demo" class="btn-primary">체험하기</a>{/snippet}
   </CtaBand>
 </main>
