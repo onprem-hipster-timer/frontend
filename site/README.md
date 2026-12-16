@@ -217,7 +217,7 @@ tool/build_web.sh --release
 
 ## 알려진 경고
 
-아래 경고는 의존성이 새 판을 내야 사라진다.
+아래 경고는 빌드와 테스트를 실패시키지 않는다. 사라지는 조건은 항목마다 적는다.
 
 ### runed의 @sveltejs/kit peer
 
@@ -234,6 +234,25 @@ tool/build_web.sh --release
 shadcn 컴포넌트(`label`, `separator`, `switch`)가 쓰는 `bits-ui`와, `bits-ui`가 쓰는 `svelte-toolbelt`가 `runed` 0.35를 쓴다. 이 판은 SvelteKit 2만 peer로 받고, SvelteKit 3을 받는 `runed`는 0.38부터다.
 
 `svelte-toolbelt`가 `runed` 0.38로 올린 판을 내고([huntabyte/svelte-toolbelt#84](https://github.com/huntabyte/svelte-toolbelt/pull/84)) `bits-ui`가 둘을 올리면([huntabyte/bits-ui#2243](https://github.com/huntabyte/bits-ui/issues/2243)) 사라진다. 그때 `pnpm update bits-ui`로 올린다.
+
+### 빌드의 미리보기 그림 404
+
+`pnpm build`가 아래를 알린다.
+
+```
+404 GET /landing/previews/calendar-narrow.webp
+404 GET /landing/previews/calendar.webp
+404 GET /landing/previews/todo-narrow.webp
+404 GET /landing/previews/todo.webp
+404 GET /landing/previews/timer-narrow.webp
+404 GET /landing/previews/timer.webp
+404 GET /landing/previews/meeting-narrow.webp
+404 GET /landing/previews/meeting.webp
+```
+
+랜딩과 모임 소개의 미리보기 그림은 이 빌드가 끝난 뒤 배포에서 찍는다(`../docs/deployment.md`의 랜딩 미리보기 그림). SvelteKit의 프리렌더는 페이지의 `<img>`와 `<source>`가 가리키는 주소도 받아 보고, 400 이상으로 답한 주소를 `handleHttpError`를 부르기 전에 모두 출력한다. 이 주소는 `vite.config.ts`의 `handleHttpError`가 넘기므로 빌드는 계속된다.
+
+SvelteKit이 `handleHttpError`가 넘긴 응답을 출력하지 않거나, 사이트 빌드 결과에 미리보기 그림이 들어 있으면 사라진다.
 
 ### Storybook 테스트의 React 사전 번들
 
