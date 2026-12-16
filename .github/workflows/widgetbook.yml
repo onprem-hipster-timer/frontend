@@ -10,6 +10,7 @@ on:
       - 'pubspec.lock'
       - '.fvmrc'
       - 'widgetbook/**'
+      - '.github/pages/**'
       - 'site/**'
       - '.github/workflows/widgetbook.yml'
   workflow_dispatch:
@@ -54,10 +55,10 @@ jobs:
           directory: widgetbook/
           cache-key: codegen-widgetbook
 
-      # 이 저장소의 Pages 주소는 https://<owner>.github.io/frontend/ 다
+      # 이 저장소의 Pages 주소는 https://<owner>.github.io/frontend/ 다. 카탈로그는 widgetbook/ 아래에 둔다
       - name: Build Widgetbook
         working-directory: widgetbook
-        run: flutter build web --no-pub --wasm --base-href /frontend/
+        run: flutter build web --no-pub --wasm --base-href /frontend/widgetbook/
 
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -73,14 +74,19 @@ jobs:
         working-directory: site
         run: pnpm install --frozen-lockfile
 
-      # Storybook은 같은 Pages 사이트의 /frontend/storybook/ 에 둔다
       - name: Build Storybook
         working-directory: site
-        run: pnpm build-storybook --output-dir ../widgetbook/build/web/storybook
+        run: pnpm build-storybook --output-dir ../_site/storybook
+
+      # 첫 화면(.github/pages/)이 두 카탈로그로 안내한다
+      - name: Assemble Pages site
+        run: |
+          cp -r widgetbook/build/web _site/widgetbook
+          cp .github/pages/index.html _site/
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: widgetbook/build/web
+          path: _site
 
   deploy:
     name: Deploy to GitHub Pages

@@ -178,7 +178,7 @@ cd packages/momeet_lints && fvm dart test
 
 ### 위젯 카탈로그 (Widgetbook)
 
-`widgetbook/`은 앱 위젯을 앱 테마·화면 크기·글자 배율·언어를 바꿔 가며 보는 카탈로그다. main에 push하면 `.github/workflows/widgetbook.yml`이 https://onprem-hipster-timer.github.io/frontend/ 에 배포한다. 같은 워크플로가 `site/`의 Storybook을 https://onprem-hipster-timer.github.io/frontend/storybook/ 에 함께 배포한다.
+`widgetbook/`은 앱 위젯을 앱 테마·화면 크기·글자 배율·언어를 바꿔 가며 보는 카탈로그다. main에 push하면 `.github/workflows/widgetbook.yml`이 https://onprem-hipster-timer.github.io/frontend/widgetbook/ 에 배포한다. 같은 워크플로가 `site/`의 Storybook을 https://onprem-hipster-timer.github.io/frontend/storybook/ 에, 두 카탈로그로 안내하는 첫 화면(`.github/pages/index.html`)을 https://onprem-hipster-timer.github.io/frontend/ 에 함께 배포한다.
 
 ```bash
 # 카탈로그가 앱 코드를 가져오므로 앱의 코드 생성을 먼저 한다

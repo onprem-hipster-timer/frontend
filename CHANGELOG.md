@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Tooling
 - GitHub Pages 배포 워크플로(`.github/workflows/widgetbook.yml`)가 `site/`의 Storybook도 빌드해 `/frontend/storybook/`에 함께 올린다. `site/`가 바뀐 push에서도 돈다
+- Widgetbook 주소를 `/frontend/`에서 `/frontend/widgetbook/`으로 옮기고, `/frontend/`에는 두 카탈로그로 안내하는 첫 화면(`.github/pages/index.html`)을 둔다
 
 ---
 
