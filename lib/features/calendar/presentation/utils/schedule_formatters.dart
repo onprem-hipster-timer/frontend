@@ -73,9 +73,9 @@ String formatScheduleTime(ScheduleRead schedule) {
 // ============================================================
 
 String getScheduleStatusText(ScheduleState state) => switch (state) {
-  ScheduleState.planned => '계획됨',
-  ScheduleState.confirmed => '확정됨',
-  ScheduleState.cancelled => '취소됨',
+  ScheduleState.planned => '예정',
+  ScheduleState.confirmed => '확정',
+  ScheduleState.cancelled => '취소',
   ScheduleState.$unknown => '알 수 없음',
 };
 

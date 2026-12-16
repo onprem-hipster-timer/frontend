@@ -17,7 +17,7 @@ DateTime _at(DateTime day, int hour) =>
     DateTime(day.year, day.month, day.day, hour);
 
 /// [now]에 시작하는 체험: 일주일 뒤 오전의 시험과 같은 달 저녁의 약속이 든 달력([trialDays]). 앱이 새 일정에
-/// 주는 상태처럼 둘 다 계획됨이다
+/// 주는 상태처럼 둘 다 예정이다
 TrialFlow trialStart(DateTime now) {
   final days = trialDays(DateTime(now.year, now.month, now.day));
   final exam = days.exam;

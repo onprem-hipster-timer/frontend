@@ -101,7 +101,7 @@ void main() {
       await tester.pumpWidget(buildPage());
       await tester.pumpAndSettle();
 
-      expect(find.text('확정됨'), findsOneWidget); // 상태 배지
+      expect(find.text('확정'), findsOneWidget); // 상태 배지
     });
 
     testWidgets('태그가 표시된다', (tester) async {
@@ -229,7 +229,7 @@ void main() {
   // 일정 상태별 표시
   // ============================================================
   group('일정 상태별 표시', () {
-    testWidgets('계획됨 상태가 올바르게 표시된다', (tester) async {
+    testWidgets('예정 상태가 올바르게 표시된다', (tester) async {
       final planned = makeSchedule(
         id: testScheduleId,
         title: '계획된 일정',
@@ -238,10 +238,10 @@ void main() {
       await tester.pumpWidget(buildPage(schedule: planned));
       await tester.pumpAndSettle();
 
-      expect(find.text('계획됨'), findsOneWidget); // 상태 배지
+      expect(find.text('예정'), findsOneWidget); // 상태 배지
     });
 
-    testWidgets('취소됨 상태가 올바르게 표시된다', (tester) async {
+    testWidgets('취소 상태가 올바르게 표시된다', (tester) async {
       final cancelled = makeSchedule(
         id: testScheduleId,
         title: '취소된 일정',
@@ -250,7 +250,7 @@ void main() {
       await tester.pumpWidget(buildPage(schedule: cancelled));
       await tester.pumpAndSettle();
 
-      expect(find.text('취소됨'), findsOneWidget); // 상태 배지
+      expect(find.text('취소'), findsOneWidget); // 상태 배지
     });
   });
 
