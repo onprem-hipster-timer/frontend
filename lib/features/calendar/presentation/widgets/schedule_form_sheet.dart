@@ -9,6 +9,7 @@ import 'package:momeet/features/calendar/presentation/providers/schedule_detail_
 import 'package:momeet/features/calendar/presentation/utils/schedule_detail_route.dart';
 import 'package:momeet/features/calendar/presentation/utils/schedule_edit_runner.dart';
 import 'package:momeet/features/calendar/presentation/utils/schedule_form_submit.dart';
+import 'package:momeet/features/calendar/presentation/utils/source_todo_policy_dialog.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_form_sheet_view.dart';
 import 'package:momeet/features/visibility/data/pending_resource_visibility.dart';
 import 'package:momeet/features/visibility/presentation/widgets/visibility_button.dart';
@@ -102,11 +103,27 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
   }
 
   /// 바뀐 칸만 보낸다. 일부만 저장하지 못하면 무엇을 저장하지 못했는지 알리고 시트를 둔다
+  ///
+  /// 할 일과 연결된 일정을 반복 일정으로 바꾸면 할 일의 마감일 처리를 먼저 묻고, 닫으면 보내지 않는다.
   Future<void> _update(ScheduleRead existing, ScheduleFormValues values) async {
+    SourceTodoPolicy? sourceTodoPolicy;
+    if (convertsLinkedToRecurring(existing, values)) {
+      sourceTodoPolicy = await showSourceTodoPolicyDialog(
+        context,
+        scheduleTitle: existing.title,
+        reason: SourceTodoPolicyReason.recurring,
+      );
+      if (sourceTodoPolicy == null) return;
+    }
+    if (!mounted) return;
     final navigator = Navigator.of(context);
     final scaffoldMessenger = ScaffoldMessenger.of(context);
     final container = ProviderScope.containerOf(context, listen: false);
-    final patches = planScheduleEdit(existing, values);
+    final patches = planScheduleEdit(
+      existing,
+      values,
+      sourceTodoPolicy: sourceTodoPolicy,
+    );
 
     setState(() => _submitting = true);
     final List<(SchedulePatch, Object)> failed;

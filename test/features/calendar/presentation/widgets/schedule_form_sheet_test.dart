@@ -1048,4 +1048,74 @@ void main() {
       });
     });
   });
+
+  group('할 일과 연결된 일정', () {
+    Finder picker(String label) => find.widgetWithText(AppPickerField, label);
+    const question = '반복 일정은 할 일 마감일과 연결할 수 없어요. 할 일의 마감일을 어떻게 할까요?';
+
+    ScheduleRead linked() => makeSchedule(
+      id: 'schedule-1',
+      title: '보고서 마감',
+      startTime: start.toUtc(),
+      endTime: end.toUtc(),
+      sourceTodoId: 'todo-1',
+    );
+
+    Future<void> makeDaily(WidgetTester tester) async {
+      await tapVisible(tester, picker('반복'));
+      await tapVisible(tester, find.text('매일').last);
+      await tapVisible(tester, find.text('수정'));
+    }
+
+    testWidgets('반복으로 바꿔 수정을 누르면 할 일 마감일 처리를 묻고, 고른 처리를 함께 보낸다', (
+      tester,
+    ) async {
+      await openEdit(tester, linked());
+      await makeDaily(tester);
+
+      expect(find.text(question), findsOneWidget);
+      expect(schedules.updated, isEmpty);
+      await tapVisible(tester, find.text('마감일 유지'));
+
+      final (_, body, _) = schedules.updated.single;
+      expect(body.recurrenceRule, 'FREQ=DAILY');
+      expect(body.sourceTodoPolicy, SourceTodoPolicy.keepDeadline);
+      expect(find.text('일정 수정'), findsNothing);
+    });
+
+    testWidgets('마감일 처리 질문을 닫으면 보내지 않고 입력 시트로 돌아간다', (tester) async {
+      await openEdit(tester, linked());
+      await makeDaily(tester);
+      await tapVisible(tester, find.widgetWithText(TextButton, '취소'));
+
+      expect(schedules.updated, isEmpty);
+      expect(find.text('일정 수정'), findsOneWidget);
+      expect(
+        find.descendant(of: picker('반복'), matching: find.text('매일')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('반복을 건드리지 않고 시간만 옮기면 묻지 않고 마감일 처리도 보내지 않는다', (tester) async {
+      await openEdit(tester, linked());
+      await tapVisible(tester, picker('시작'));
+      await tapVisible(tester, find.text('20'));
+      await tapVisible(tester, find.text('확인'));
+      await tapVisible(tester, find.text('확인'));
+      await tapVisible(tester, find.text('수정'));
+
+      expect(find.text(question), findsNothing);
+      final (_, body, _) = schedules.updated.single;
+      expect(body.sourceTodoPolicy, isNull);
+      expect(body.toJson().containsKey('source_todo_policy'), isFalse);
+    });
+
+    testWidgets('이미 반복인 일정의 반복을 바꿀 때는 묻지 않는다', (tester) async {
+      await openEdit(tester, linked().copyWith(recurrenceRule: 'FREQ=WEEKLY'));
+      await makeDaily(tester);
+
+      expect(find.text(question), findsNothing);
+      expect(schedules.updated.single.$2.sourceTodoPolicy, isNull);
+    });
+  });
 }
