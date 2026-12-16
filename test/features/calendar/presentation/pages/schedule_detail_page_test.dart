@@ -278,7 +278,7 @@ void main() {
       expect(find.text('태그'), findsNothing);
     });
 
-    testWidgets('반복 규칙이 사람이 읽을 수 있는 텍스트로 표시된다', (tester) async {
+    testWidgets('요일 없는 매주 반복은 시작 요일을 붙여 보인다', (tester) async {
       final recurring = makeSchedule(
         id: testScheduleId,
         title: '주간 회의',
@@ -287,11 +287,12 @@ void main() {
       await tester.pumpWidget(buildPage(schedule: recurring));
       await tester.pumpAndSettle();
 
-      expect(find.text('매주'), findsOneWidget);
+      // 시작(2026년 4월 7일)은 화요일이다
+      expect(find.text('매주 화요일'), findsOneWidget);
       expect(find.text('반복'), findsOneWidget); // label
     });
 
-    testWidgets('BYDAY가 포함된 반복 규칙이 요일과 함께 표시된다', (tester) async {
+    testWidgets('요일을 고른 반복은 그 요일들을 보인다', (tester) async {
       final recurring = makeSchedule(
         id: testScheduleId,
         title: '요일 반복',
@@ -300,7 +301,7 @@ void main() {
       await tester.pumpWidget(buildPage(schedule: recurring));
       await tester.pumpAndSettle();
 
-      expect(find.text('매주 (월, 수, 금)'), findsOneWidget);
+      expect(find.text('매주 월·수·금'), findsOneWidget);
     });
   });
 

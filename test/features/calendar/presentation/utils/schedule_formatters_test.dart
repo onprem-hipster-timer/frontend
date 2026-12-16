@@ -78,4 +78,40 @@ void main() {
       expect(isAllDay(day, DateTime(2026, 11, 9, 23, 59)), isFalse);
     });
   });
+
+  group('parseRecurrenceRule', () {
+    test('단위와 간격, 요일을 풀어 쓴다', () {
+      expect(parseRecurrenceRule('FREQ=DAILY'), '매일');
+      expect(
+        parseRecurrenceRule('FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE'),
+        '2주마다 (월, 수)',
+      );
+    });
+
+    test('횟수는 회수로, 끝 날짜는 그날까지로 덧붙인다', () {
+      final until = DateTime.utc(2026, 3, 31, 14, 59, 59).toLocal();
+
+      expect(parseRecurrenceRule('FREQ=WEEKLY;COUNT=5'), '매주, 5회');
+      expect(
+        parseRecurrenceRule('FREQ=DAILY;UNTIL=20260331T145959Z'),
+        '매일, ${until.year}년 ${until.month}월 ${until.day}일까지',
+      );
+    });
+
+    test('매월·매년의 날짜와 달을 쓴다', () {
+      expect(parseRecurrenceRule('FREQ=MONTHLY;BYMONTHDAY=15'), '매월 15일');
+      expect(
+        parseRecurrenceRule('FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1,15'),
+        '3개월마다 1, 15일',
+      );
+      expect(
+        parseRecurrenceRule('FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=1'),
+        '매년 3월 1일',
+      );
+    });
+
+    test('모르는 단위는 규칙을 그대로 돌려준다', () {
+      expect(parseRecurrenceRule('FREQ=HOURLY'), 'FREQ=HOURLY');
+    });
+  });
 }
