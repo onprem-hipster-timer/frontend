@@ -134,7 +134,11 @@ class _SelectedTags extends StatelessWidget {
           children: [
             for (final tag in tags)
               Chip(
-                label: Text(tag.name),
+                label: Text(
+                  tag.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 backgroundColor: HexColor.fromHex(
                   tag.color,
                 ).withValues(alpha: 0.2),
