@@ -19,7 +19,7 @@ runs:
   using: composite
   steps:
     - name: Restore codegen cache
-      uses: actions/cache/restore@v6
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       id: codegen-cache
       with:
         path: |
@@ -50,7 +50,7 @@ runs:
     # 코드 생성이 끝까지 성공했을 때만 저장한다 (취소·실패한 실행의 빈 결과를 저장하지 않는다)
     - name: Save codegen cache
       if: steps.codegen.outcome == 'success'
-      uses: actions/cache/save@v6
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ${{ inputs.directory }}.dart_tool/build
