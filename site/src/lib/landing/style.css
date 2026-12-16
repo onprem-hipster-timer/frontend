@@ -590,6 +590,11 @@ body.landing-active {
   color: var(--ink-light);
 }
 
+/* 답 끝에 붙는 링크(FaqItem.link). 템플릿이 앞의 띄어쓰기를 지우므로 간격을 여기서 준다 */
+.faq-item dd a {
+  margin-left: 0.25em;
+}
+
 /* ===== CTA ===== */
 .cta {
   padding: 6rem 2rem;
