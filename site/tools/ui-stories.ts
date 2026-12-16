@@ -72,7 +72,7 @@ function render(tag: string, label: string, withChildren: boolean): string {
 }
 
 function scaffold(unit: Unit): string | null {
-  const head = `<script module lang="ts">\n  import { defineMeta } from '@storybook/addon-svelte-csf';\n`;
+  const head = `<script module lang="ts">\n  import { defineMeta } from '@storybook/sveltekit';\n`;
 
   if (unit.file !== null) {
     const ident = pascal(unit.name);

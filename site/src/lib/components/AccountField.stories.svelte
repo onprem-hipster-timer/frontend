@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import AccountField from './AccountField.svelte';
 
   // 계정 화면의 입력 칸. 비밀번호 칸은 오른쪽 버튼으로 입력한 글자를 보이거나 숨긴다

@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';
   import type { ConnectedApp, Grant } from '#lib/account/steps.js';
   import ConnectedAppsScreen from './ConnectedAppsScreen.svelte';

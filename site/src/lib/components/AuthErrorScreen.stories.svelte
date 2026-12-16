@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import AuthErrorScreen from './AuthErrorScreen.svelte';
 
   // 오류 화면(/account/error). 메일의 링크가 만료되었을 때처럼 Kratos가 진행할 수 없을 때 온다
