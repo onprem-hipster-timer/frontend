@@ -133,7 +133,7 @@
   />
 </svelte:head>
 
-<SiteNav current={null} actionHref="/#/login" actionLabel="로그인" />
+<SiteNav current="mcp" actionHref="/#/login" actionLabel="로그인" />
 
 <main>
   <PageHero badge="AI 에이전트 연결" {description}>
@@ -171,7 +171,15 @@
         </p>
         <ul class="provider-list">
           {#each providers as provider (provider.helpHref)}
-            <li>
+            <li class="bento-card provider">
+              <a
+                href={provider.helpHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="{provider.help} (새 창)"
+              >
+                {provider.help}
+              </a>
               <span
                 class="store-badge"
                 role="img"
@@ -183,14 +191,6 @@
                 </span>
                 <span class="store-badge-chip" aria-hidden="true">{provider.chip}</span>
               </span>
-              <a
-                href={provider.helpHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="{provider.help} (새 창)"
-              >
-                {provider.help}
-              </a>
             </li>
           {/each}
         </ul>
@@ -237,57 +237,67 @@
 <svelte:element this={'script'} src="/landing/consent-banner.js"></svelte:element>
 
 <style>
-  /* 단계 띠(.how)에 이어 붙여 한 덩어리로 보이게 한다 */
+  /* 단계 띠(.how)와 같은 배경·같은 글 칸에 이어 붙여 한 덩어리로 보이게 한다 */
   #connect :global(.how) {
-    padding-bottom: 2.5rem;
+    display: flow-root;
+    padding-bottom: 0;
   }
 
   .providers {
-    padding: 0 2rem 6rem;
+    padding: 1rem 2rem 6rem;
     background: var(--surface-alt);
   }
 
   .providers h3 {
     font-size: 1.1rem;
     font-weight: 700;
-    margin-bottom: 0.25rem;
+    margin: 0 0 0.25rem;
   }
 
   .providers-lead {
     font-size: 0.9rem;
     color: var(--ink-light);
-    margin-bottom: 1.25rem;
+    margin: 0 0 1.25rem;
     word-break: keep-all;
   }
 
   .provider-list {
     list-style: none;
+    margin: 0;
+    padding: 0;
     display: grid;
     gap: 1rem;
   }
 
-  .provider-list li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1.25rem;
+  @media (min-width: 641px) {
+    .provider-list {
+      grid-template-columns: 1fr 1fr;
+    }
   }
 
-  .provider-list a {
-    font-size: 0.9rem;
-    color: var(--accent);
+  /* 지금 쓸 수 있는 도움말 링크가 주인공이고, 아래 배지는 곧 생길 것을 알리는 보조다 */
+  .provider {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.25rem;
+  }
+
+  .provider a {
+    font-size: 1rem;
+    font-weight: 600;
     word-break: keep-all;
   }
 
-  /* 앱 장터 내려받기 배지 모양. 아직 누를 수 없어 흐리게 둔다 */
+  /* 앱 장터 내려받기 배지 모양. 아직 누를 수 없어 작고 흐리게 둔다 */
   .store-badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.45rem 0.875rem;
-    border-radius: var(--radius-md);
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+    gap: 0.625rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--radius-sm);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
     color: var(--ink-muted);
     cursor: default;
   }
@@ -298,18 +308,18 @@
   }
 
   .store-badge-text small {
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
   }
 
   .store-badge-text strong {
-    font-size: 1rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
 
   .store-badge-chip {
     flex: none;
-    font-size: 0.7rem;
-    font-weight: 600;
-    padding: 0.15rem 0.5rem;
+    font-size: 0.6875rem;
+    padding: 0.1rem 0.45rem;
     border-radius: 50px;
     background: var(--surface-alt);
     color: var(--ink-light);
@@ -317,7 +327,7 @@
 
   @media (max-width: 640px) {
     .providers {
-      padding: 0 1.5rem 4rem;
+      padding: 1rem 1.5rem 4rem;
     }
   }
 </style>
