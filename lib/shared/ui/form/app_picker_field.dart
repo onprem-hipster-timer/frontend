@@ -5,6 +5,7 @@ import 'package:momeet/shared/ui/theme/app_radius.dart';
 ///
 /// 입력 칸과 같은 테두리·이름표로 [value]를 보이고, 비었으면 [placeholder]를 보인다.
 /// [onClear]를 주면 값이 있을 때 지우기 버튼을, 아니면 펼침 화살표를 둔다.
+/// [helperText]는 칸 아래에 늘 보이는 짧은 안내다.
 class AppPickerField extends StatelessWidget {
   const AppPickerField({
     super.key,
@@ -15,6 +16,7 @@ class AppPickerField extends StatelessWidget {
     this.placeholder,
     this.onClear,
     this.errorText,
+    this.helperText,
   });
 
   final String label;
@@ -26,6 +28,7 @@ class AppPickerField extends StatelessWidget {
   final String? placeholder;
   final VoidCallback? onClear;
   final String? errorText;
+  final String? helperText;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +43,8 @@ class AppPickerField extends StatelessWidget {
           labelText: label,
           enabled: onTap != null,
           errorText: errorText,
+          helperText: helperText,
+          helperMaxLines: 2,
           prefixIcon: icon == null ? null : Icon(icon),
           suffixIcon: value != null && onClear != null
               ? IconButton(

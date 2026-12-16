@@ -17,6 +17,7 @@ import 'package:momeet/router.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 import 'package:momeet/shared/providers/friend_providers.dart';
+import 'package:momeet/shared/ui/ui.dart';
 
 import '../../../../helpers/fake_rest_clients.dart';
 import '../../../../helpers/schedule_fixtures.dart';
@@ -808,6 +809,243 @@ void main() {
 
       expect(find.text('일정 수정'), findsOneWidget);
       expect(find.textContaining('일정 수정에 실패했습니다'), findsOneWidget);
+    });
+  });
+
+  group('반복', () {
+    const dayNames = ['월', '화', '수', '목', '금', '토', '일'];
+    String weekly(DateTime day) => '매주 ${dayNames[day.weekday - 1]}요일';
+    Finder picker(String label) => find.widgetWithText(AppPickerField, label);
+
+    Future<void> choose(WidgetTester tester, String row, String option) async {
+      await tapVisible(tester, picker(row));
+      await tapVisible(tester, find.text(option).last);
+    }
+
+    Future<void> moveStartTo(WidgetTester tester, int day) async {
+      await tapVisible(tester, picker('시작'));
+      await tapVisible(tester, find.text('$day'));
+      await tapVisible(tester, find.text('확인'));
+      await tapVisible(tester, find.text('확인'));
+    }
+
+    Future<void> save(WidgetTester tester, String label) async {
+      await tester.enterText(field('제목'), '회의');
+      await tapVisible(tester, find.widgetWithText(FilledButton, label));
+    }
+
+    testWidgets('처음에는 반복 안 함이고 종료 칸이 없으며, 그대로 만들면 반복을 보내지 않는다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+
+      expect(
+        find.descendant(of: picker('반복'), matching: find.text('반복 안 함')),
+        findsOneWidget,
+      );
+      expect(picker('반복 종료'), findsNothing);
+      await save(tester, '저장');
+
+      final json = schedules.created.single.toJson();
+      expect(json.containsKey('recurrence_rule'), isFalse);
+      expect(json.containsKey('recurrence_end'), isFalse);
+    });
+
+    testWidgets('매주를 고르면 시작 요일로 보이고, 계속 반복하는 규칙을 보낸다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '반복', weekly(start));
+
+      expect(
+        find.descendant(of: picker('반복'), matching: find.text(weekly(start))),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: picker('반복 종료'), matching: find.text('계속 반복')),
+        findsOneWidget,
+      );
+      await save(tester, '저장');
+
+      expect(schedules.created.single.recurrenceRule, 'FREQ=WEEKLY');
+      expect(schedules.created.single.recurrenceEnd, isNull);
+    });
+
+    testWidgets('매주를 고른 뒤 시작을 다른 요일로 옮기면 반복 칸이 새 요일을 보인다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '반복', weekly(start));
+      await moveStartTo(tester, 20);
+
+      final moved = DateTime(now.year, now.month, 20);
+      expect(
+        find.descendant(of: picker('반복'), matching: find.text(weekly(moved))),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('종료에서 횟수를 하나 늘려 확인하면 COUNT만 넣고 종료일은 보내지 않는다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '반복', '매일');
+      await choose(tester, '반복 종료', '횟수 지정');
+      await tapVisible(tester, find.byTooltip('횟수 늘리기'));
+      await tapVisible(tester, find.widgetWithText(FilledButton, '확인'));
+
+      expect(
+        find.descendant(of: picker('반복 종료'), matching: find.text('11회')),
+        findsOneWidget,
+      );
+      await save(tester, '저장');
+
+      expect(schedules.created.single.recurrenceRule, 'FREQ=DAILY;COUNT=11');
+      expect(
+        schedules.created.single.toJson().containsKey('recurrence_end'),
+        isFalse,
+      );
+    });
+
+    testWidgets('종료 날짜는 시작 날짜부터 고를 수 있고, 고른 날 마지막 순간까지로 보낸다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '반복', '매일');
+      await choose(tester, '반복 종료', '날짜 지정');
+
+      final picker = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      expect(picker.firstDate, DateTime(now.year, now.month, 10));
+      await tapVisible(tester, find.text('확인'));
+
+      final until = DateTime(now.year, now.month + 1, 10);
+      expect(
+        find.text('${until.year}년 ${until.month}월 ${until.day}일까지'),
+        findsOneWidget,
+      );
+      await save(tester, '저장');
+      expect(schedules.created.single.recurrenceRule, 'FREQ=DAILY');
+      expect(
+        schedules.created.single.recurrenceEnd,
+        DateTime(until.year, until.month, until.day, 23, 59, 59).toUtc(),
+      );
+    });
+
+    testWidgets('직접 설정에서 2주마다 월·수를 고르면 간격과 요일을 보낸다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '반복', '직접 설정');
+      await tapVisible(tester, find.byTooltip('간격 늘리기'));
+      final startDay = dayNames[start.weekday - 1];
+      for (final day in ['월', '수']) {
+        if (day != startDay) {
+          await tapVisible(tester, find.widgetWithText(FilterChip, day));
+        }
+      }
+      if (!['월', '수'].contains(startDay)) {
+        await tapVisible(tester, find.widgetWithText(FilterChip, startDay));
+      }
+      expect(find.text('2주마다 월·수'), findsOneWidget);
+      await tapVisible(tester, find.widgetWithText(FilledButton, '확인'));
+
+      expect(
+        find.descendant(of: picker('반복'), matching: find.text('2주마다 월·수')),
+        findsOneWidget,
+      );
+      await save(tester, '저장');
+      expect(
+        schedules.created.single.recurrenceRule,
+        'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE',
+      );
+    });
+
+    testWidgets('직접 설정에서 마지막 남은 요일은 빼지 않는다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '반복', '직접 설정');
+      final startDay = dayNames[start.weekday - 1];
+      await tapVisible(tester, find.widgetWithText(FilterChip, startDay));
+
+      expect(
+        tester
+            .widget<FilterChip>(find.widgetWithText(FilterChip, startDay))
+            .selected,
+        isTrue,
+      );
+    });
+
+    testWidgets('직접 설정 시트를 닫으면 반복을 바꾸지 않는다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '반복', '매일');
+      await choose(tester, '반복', '직접 설정');
+      await tapVisible(tester, find.widgetWithText(OutlinedButton, '취소').last);
+
+      expect(
+        find.descendant(of: picker('반복'), matching: find.text('매일')),
+        findsOneWidget,
+      );
+    });
+
+    group('일정 수정', () {
+      ScheduleRead recurring({String? rule = 'FREQ=WEEKLY', DateTime? until}) =>
+          makeSchedule(
+            id: 'schedule-1',
+            title: '회의',
+            startTime: start.toUtc(),
+            endTime: end.toUtc(),
+            recurrenceRule: rule,
+          ).copyWith(recurrenceEnd: until);
+
+      testWidgets('반복 일정을 열면 지금 반복과 종료를 보인다', (tester) async {
+        await openEdit(
+          tester,
+          recurring(
+            until: DateTime(now.year, now.month, 28, 23, 59, 59).toUtc(),
+          ),
+        );
+
+        expect(
+          find.descendant(of: picker('반복'), matching: find.text(weekly(start))),
+          findsOneWidget,
+        );
+        expect(find.text('${now.year}년 ${now.month}월 28일까지'), findsOneWidget);
+      });
+
+      testWidgets('반복 안 함으로 바꾸면 두 칸을 null로 보낸다', (tester) async {
+        await openEdit(tester, recurring());
+        await choose(tester, '반복', '반복 안 함');
+        await tapVisible(tester, find.text('수정'));
+
+        final (_, body, options) = schedules.updated.single;
+        expect(body.recurrenceRule, isNull);
+        expect(explicitNullFields(options), [
+          'recurrence_rule',
+          'recurrence_end',
+        ]);
+      });
+
+      testWidgets('시작을 종료 날짜 뒤로 옮기면 종료 날짜를 시작 날짜로 밀어 함께 보낸다', (tester) async {
+        await openEdit(
+          tester,
+          recurring(
+            until: DateTime(now.year, now.month, 12, 23, 59, 59).toUtc(),
+          ),
+        );
+        await moveStartTo(tester, 20);
+
+        expect(find.text('${now.year}년 ${now.month}월 20일까지'), findsOneWidget);
+        await tapVisible(tester, find.text('수정'));
+
+        final (_, body, _) = schedules.updated.single;
+        expect(
+          body.recurrenceEnd,
+          DateTime(now.year, now.month, 20, 23, 59, 59).toUtc(),
+        );
+        expect(body.recurrenceRule, 'FREQ=WEEKLY');
+      });
+
+      testWidgets('폼으로 고를 수 없는 규칙은 풀어 쓰고, 제목만 고치면 반복을 보내지 않는다', (tester) async {
+        await openEdit(tester, recurring(rule: 'FREQ=MONTHLY;BYDAY=2TU'));
+
+        expect(find.text('매월 둘째 화요일'), findsOneWidget);
+        expect(picker('반복 종료'), findsNothing);
+        await tester.enterText(field('제목'), '회의 2');
+        await tapVisible(tester, find.text('수정'));
+
+        final (_, body, options) = schedules.updated.single;
+        expect(body, const ScheduleUpdate(title: '회의 2'));
+        expect(explicitNullFields(options), isEmpty);
+      });
     });
   });
 }

@@ -58,7 +58,7 @@ void main() {
       const raw = RawRecurrence('FREQ=MONTHLY;BYDAY=2TU', null);
 
       expect(presetOf(raw, monday), RecurrencePreset.custom);
-      expect(recurrenceLabel(raw, monday), '매월');
+      expect(recurrenceLabel(raw, monday), '매월 둘째 화요일');
     });
   });
 
@@ -84,5 +84,68 @@ void main() {
       recurrenceSummary(const RepeatRule(RecurrenceFreq.daily), monday),
       '매일',
     );
+  });
+
+  group('시작을 옮긴 뒤의 반복', () {
+    test('시작 요일을 따르는 반복은 칸의 글이 새 요일로 바뀐다', () {
+      final next = recurrenceForNewStart(
+        const RepeatRule(RecurrenceFreq.weekly),
+        monday,
+        friday,
+      );
+
+      expect(next.value, const RepeatRule(RecurrenceFreq.weekly));
+      expect(next.labelChanged, isTrue);
+      expect(recurrenceLabel(next.value, friday), '매주 금요일');
+    });
+
+    test('같은 요일의 다른 주로 옮기면 칸의 글은 그대로다', () {
+      final next = recurrenceForNewStart(
+        const RepeatRule(RecurrenceFreq.weekly),
+        monday,
+        monday.add(const Duration(days: 7)),
+      );
+
+      expect(next.labelChanged, isFalse);
+    });
+
+    test('끝 날짜보다 뒤로 옮기면 끝 날짜를 새 시작 날짜로 민다', () {
+      final next = recurrenceForNewStart(
+        RepeatRule(
+          RecurrenceFreq.daily,
+          end: RecurrenceUntil(DateTime(2026, 3, 5)),
+        ),
+        monday,
+        friday,
+      );
+
+      expect(next.endPushed, isTrue);
+      expect(
+        next.value,
+        RepeatRule(
+          RecurrenceFreq.daily,
+          end: RecurrenceUntil(DateTime(2026, 3, 13)),
+        ),
+      );
+    });
+
+    test('끝 날짜와 같은 날로 옮기면 밀지 않는다', () {
+      final until = RepeatRule(
+        RecurrenceFreq.daily,
+        end: RecurrenceUntil(DateTime(2026, 3, 13)),
+      );
+
+      expect(recurrenceForNewStart(until, monday, friday).endPushed, isFalse);
+    });
+
+    test('반복이 없으면 아무것도 바꾸지 않는다', () {
+      final next = recurrenceForNewStart(const NoRecurrence(), monday, friday);
+
+      expect(next, (
+        value: const NoRecurrence(),
+        labelChanged: false,
+        endPushed: false,
+      ));
+    });
   });
 }

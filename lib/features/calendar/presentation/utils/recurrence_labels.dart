@@ -113,3 +113,26 @@ String _ruleSummary(RepeatRule rule, DateTime at) {
 
 bool _sameSet(Set<int> a, Set<int> b) =>
     a.length == b.length && a.containsAll(b);
+
+/// 시작을 [from]에서 [to]로 옮긴 뒤의 반복
+///
+/// 끝 날짜가 새 시작 날짜보다 이르면 시작 날짜로 민다([endPushed]). 시작에서 요일·날짜를 가져오는
+/// 반복은 그대로 새 시작을 따르고, 그래서 반복 칸의 글이 바뀌면 [labelChanged]다.
+({ScheduleRecurrence value, bool labelChanged, bool endPushed})
+recurrenceForNewStart(ScheduleRecurrence value, DateTime from, DateTime to) {
+  final labelChanged =
+      value is! NoRecurrence &&
+      recurrenceLabel(value, from) != recurrenceLabel(value, to);
+  final local = to.toLocal();
+  final startDay = DateTime(local.year, local.month, local.day);
+  if (value case RepeatRule(
+    end: RecurrenceUntil(:final date),
+  ) when date.isBefore(startDay)) {
+    return (
+      value: value.copyWith(end: RecurrenceUntil(startDay)),
+      labelChanged: labelChanged,
+      endPushed: true,
+    );
+  }
+  return (value: value, labelChanged: labelChanged, endPushed: false);
+}

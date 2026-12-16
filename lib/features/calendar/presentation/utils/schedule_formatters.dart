@@ -145,7 +145,9 @@ String parseRecurrenceRule(String rule) {
   final byDay = RegExp(r'BYDAY=([A-Z0-9,+-]+)').firstMatch(upper)?.group(1);
   final monthDay = RegExp(r'BYMONTHDAY=([0-9,-]+)').firstMatch(upper)?.group(1);
   final month = RegExp(r'BYMONTH=([0-9,]+)').firstMatch(upper)?.group(1);
-  final dayText = monthDay == null ? '' : ' ${monthDay.split(',').join(', ')}일';
+  final dayText = monthDay == null
+      ? (byDay == null ? '' : ' ${_translateDays(byDay)}요일')
+      : ' ${monthDay.split(',').join(', ')}일';
   final monthText = month == null ? '' : ' ${month.split(',').join(', ')}월';
 
   final String base;
@@ -195,5 +197,22 @@ String _translateDays(String byDay) {
     'SA': '토',
     'SU': '일',
   };
-  return byDay.split(',').map((d) => dayMap[d.trim()] ?? d).join(', ');
+  const ordinals = {
+    '1': '첫째 ',
+    '2': '둘째 ',
+    '3': '셋째 ',
+    '4': '넷째 ',
+    '-1': '마지막 ',
+  };
+  return byDay
+      .split(',')
+      .map((d) {
+        final match = RegExp(r'^([+-]?\d*)([A-Z]{2})$').firstMatch(d.trim());
+        if (match == null) return d;
+        final ordinal = match.group(1)!.replaceFirst('+', '');
+        final day = dayMap[match.group(2)] ?? match.group(2)!;
+        if (ordinal.isEmpty) return day;
+        return '${ordinals[ordinal] ?? '$ordinal번째 '}$day';
+      })
+      .join(', ');
 }

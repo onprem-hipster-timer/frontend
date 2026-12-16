@@ -110,6 +110,11 @@ void main() {
       );
     });
 
+    test('매월의 몇째 요일을 쓴다', () {
+      expect(parseRecurrenceRule('FREQ=MONTHLY;BYDAY=2TU'), '매월 둘째 화요일');
+      expect(parseRecurrenceRule('FREQ=MONTHLY;BYDAY=-1FR'), '매월 마지막 금요일');
+    });
+
     test('모르는 단위는 규칙을 그대로 돌려준다', () {
       expect(parseRecurrenceRule('FREQ=HOURLY'), 'FREQ=HOURLY');
     });
