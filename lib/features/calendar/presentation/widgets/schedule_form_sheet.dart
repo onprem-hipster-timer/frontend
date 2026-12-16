@@ -11,11 +11,13 @@ import 'package:momeet/features/calendar/presentation/utils/schedule_edit_runner
 import 'package:momeet/features/calendar/presentation/utils/schedule_form_submit.dart';
 import 'package:momeet/features/calendar/presentation/utils/source_todo_policy_dialog.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_form_sheet_view.dart';
+import 'package:momeet/features/tag/presentation/utils/create_tag_from_picker.dart';
 import 'package:momeet/features/visibility/data/pending_resource_visibility.dart';
 import 'package:momeet/features/visibility/presentation/widgets/visibility_button.dart';
 import 'package:momeet/features/visibility/presentation/widgets/visibility_sheet.dart';
 import 'package:momeet/shared/domain/terms.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
+import 'package:momeet/shared/providers/tag_providers.dart';
 
 /// 일정 생성/수정을 위한 Modal Bottom Sheet 위젯. 칸은 [ScheduleFormSheetView]
 ///
@@ -72,6 +74,9 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
       initialEndTime: widget.initialEndTime,
       initialTitle: widget.initialTitle,
       existingSchedule: widget.existingSchedule,
+      tagGroups: ref.watch(tagTreeProvider),
+      onCreateTag: (groupId) =>
+          createTagFromPicker(context, ref, groupId: groupId),
       busy: isLoading,
       onSubmit: _handleSubmit,
       visibilityLevel: _visibility.level,

@@ -31,6 +31,7 @@ void main() {
 
   late FakeSchedulesClient schedules;
   late FakeResourceVisibilityClient visibility;
+  late FakeTagsClient tags;
   late GoRouter router;
 
   /// 달력 일정 목록을 읽은 횟수
@@ -44,12 +45,23 @@ void main() {
   setUp(() {
     schedules = FakeSchedulesClient();
     visibility = FakeResourceVisibilityClient();
+    tags = FakeTagsClient([
+      makeTagGroup(
+        id: 'group-work',
+        name: '업무',
+        tags: [
+          makeTag(id: 'tag-team', name: '팀', groupId: 'group-work'),
+          makeTag(id: 'tag-report', name: '보고', groupId: 'group-work'),
+        ],
+      ),
+    ]);
     listReads = 0;
   });
 
   List<Override> overrides() => [
     schedulesApiProvider.overrideWithValue(schedules),
     visibilityApiProvider.overrideWithValue(visibility),
+    tagsApiProvider.overrideWithValue(tags),
     friendsProvider.overrideWith(
       (ref) async => [
         makeFriend('friend-1', displayName: '영희'),
@@ -1116,6 +1128,63 @@ void main() {
 
       expect(find.text(question), findsNothing);
       expect(schedules.updated.single.$2.sourceTodoPolicy, isNull);
+    });
+  });
+
+  group('태그', () {
+    Finder chip(String name) => find.widgetWithText(FilterChip, name);
+
+    testWidgets('태그 칩을 누르면 고른 태그를 보낸다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await tapVisible(tester, chip('보고'));
+      await tester.enterText(field('제목'), '주간 보고');
+      await tapVisible(tester, find.widgetWithText(FilledButton, '저장'));
+
+      expect(schedules.created.single.tagIds, ['tag-report']);
+    });
+
+    testWidgets('붙은 태그를 모두 빼고 고치면 빈 목록을 보낸다', (tester) async {
+      await openEdit(
+        tester,
+        makeSchedule(
+          id: 'schedule-1',
+          title: '주간 보고',
+          startTime: start.toUtc(),
+          endTime: end.toUtc(),
+          tags: [makeTag(id: 'tag-report', name: '보고', groupId: 'group-work')],
+        ),
+      );
+
+      expect(tester.widget<FilterChip>(chip('보고')).selected, isTrue);
+      await tapVisible(tester, chip('보고'));
+      await tapVisible(tester, find.text('수정'));
+
+      final (_, body, _) = schedules.updated.single;
+      expect(body.tagIds, isEmpty);
+      expect(body.toJson()['tag_ids'], <String>[]);
+    });
+
+    testWidgets('할 일과 연결된 일정에는 태그 칸이 없고 태그를 보내지 않는다', (tester) async {
+      await openEdit(
+        tester,
+        makeSchedule(
+          id: 'schedule-1',
+          title: '보고서 마감',
+          startTime: start.toUtc(),
+          endTime: end.toUtc(),
+          sourceTodoId: 'todo-1',
+          tags: [makeTag(id: 'tag-report', name: '보고', groupId: 'group-work')],
+        ),
+      );
+
+      expect(find.text('태그'), findsNothing);
+      expect(chip('보고'), findsNothing);
+      await tester.enterText(field('제목'), '보고서 마감 2');
+      await tapVisible(tester, find.text('수정'));
+      expect(
+        schedules.updated.single.$2.toJson().containsKey('tag_ids'),
+        isFalse,
+      );
     });
   });
 }

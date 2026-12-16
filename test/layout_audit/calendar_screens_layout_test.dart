@@ -170,10 +170,26 @@ void main() {
     )(ScheduleDetailPage(address: ScheduleAddress('schedule-0'))),
   );
 
+  // 일정 입력 시트가 고르는 태그. 그룹 이름과 첫 태그 이름에 [text]를 넣는다
+  List<Override> formOverrides(String text) => [
+    tagsApiProvider.overrideWithValue(
+      FakeTagsClient([
+        makeTagGroup(
+          id: 'group-1',
+          name: text,
+          tags: [
+            makeTag(id: 'tag-0', name: text),
+            makeTag(id: 'tag-short', name: '짧은 태그'),
+          ],
+        ),
+      ]),
+    ),
+  ];
+
   testLayoutAudit(
     'schedule_form_sheet',
-    subject: '일정 제목·설명',
-    build: (text) => wrapWithApp()(
+    subject: '일정 제목·설명·태그',
+    build: (text) => wrapWithApp(overrides: formOverrides(text.value))(
       SingleChildScrollView(
         child: ScheduleFormSheet(existingSchedule: schedules(text.value).first),
       ),
@@ -182,8 +198,8 @@ void main() {
 
   testLayoutAudit(
     'schedule_form_sheet_new',
-    subject: '일정 제목',
-    build: (text) => wrapWithApp()(
+    subject: '일정 제목·태그',
+    build: (text) => wrapWithApp(overrides: formOverrides(text.value))(
       SingleChildScrollView(
         child: ScheduleFormSheet(
           initialStartTime: DateTime(2026, 3, 2, 10),

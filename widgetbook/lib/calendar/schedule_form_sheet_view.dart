@@ -1,8 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncData;
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_form_sheet_view.dart';
 import 'package:momeet/features/visibility/presentation/widgets/visibility_button.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
+
+import 'package:momeet_widgetbook/todo/samples_todo.dart';
 
 import '../shared/samples_shared.dart';
 import 'samples_plan.dart';
@@ -50,6 +53,8 @@ Widget scheduleFormSheetView(BuildContext context) {
       initialStartTime: start,
       initialEndTime: end,
       existingSchedule: schedule,
+      tagGroups: AsyncData(sampleTagGroups),
+      onCreateTag: (_) {},
       busy: busy,
       onSubmit: (_) => Navigator.of(context).pop(),
       visibilityLevel: level,

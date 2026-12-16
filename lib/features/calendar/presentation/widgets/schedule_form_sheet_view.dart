@@ -1,4 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncValue;
 import 'package:material_ui/material_ui.dart';
+import 'package:momeet/features/tag/presentation/widgets/tag_picker_view.dart';
+import 'package:momeet/shared/domain/tag_group_with_tags.dart';
 import 'package:momeet/shared/ui/ui.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/features/calendar/domain/recurrence.dart';
@@ -13,8 +16,9 @@ import 'package:momeet/features/visibility/presentation/widgets/visibility_tile.
 /// 일정 생성/수정을 위한 Modal Bottom Sheet 위젯
 ///
 /// FloatingActionButton을 눌렀을 때 올라오는 Bottom Sheet 내부에서 사용됩니다.
-/// 일시(시작/종료)와 종일, 반복, 공유 범위, 설명, 제목 순으로 입력받아 새로운 일정을 생성하거나 기존 일정을 수정합니다.
+/// 일시(시작/종료)와 종일, 반복, 태그, 공유 범위, 설명, 제목 순으로 입력받아 새로운 일정을 생성하거나 기존 일정을 수정합니다.
 /// 고르기 쉬운 칸을 위에, 글을 쓰는 칸을 아래에 둔다. 칸과 시간을 검사한 뒤 다듬은 제목·설명과 고른 시간으로 [onSubmit]을 부르고, [busy]인 동안은 버튼에 진행 표시를 둔다.
+/// 태그는 [tagGroups]에서 고르고, 할 일과 연결된 일정은 할 일의 태그를 따르므로 태그 칸이 없다.
 /// [onEditVisibility]를 주면 칸 맨 아래에 고른 공유 범위 [visibilityLevel]의 줄을 두고, 누르면 그것을 부른다.
 class ScheduleFormSheetView extends StatefulWidget {
   /// 초기 시작 시간 (선택사항)
@@ -29,6 +33,11 @@ class ScheduleFormSheetView extends StatefulWidget {
   /// 수정할 기존 일정 (수정 모드인 경우)
   final ScheduleRead? existingSchedule;
 
+  final AsyncValue<List<TagGroupWithTags>> tagGroups;
+
+  /// 새 태그를 만든다. 태그 그룹 줄에서 누르면 그 그룹 id, 아니면 null
+  final ValueChanged<String?> onCreateTag;
+
   final bool busy;
   final ValueChanged<ScheduleFormValues> onSubmit;
 
@@ -41,6 +50,8 @@ class ScheduleFormSheetView extends StatefulWidget {
     this.initialEndTime,
     this.initialTitle,
     this.existingSchedule,
+    required this.tagGroups,
+    required this.onCreateTag,
     required this.busy,
     required this.onSubmit,
     this.visibilityLevel,
@@ -65,6 +76,12 @@ class _ScheduleFormSheetViewState extends State<ScheduleFormSheetView> {
   /// 앱이 반복·종료 칸을 고친 횟수. 바뀌면 그 칸을 잠깐 밝힌다
   var _ruleFlash = 0;
   var _endFlash = 0;
+
+  /// 고른 태그. 할 일과 연결된 일정이면 태그 칸이 없다(null)
+  late final Set<String>? _tagIds =
+      widget.existingSchedule?.sourceTodoId != null
+      ? null
+      : {...?widget.existingSchedule?.tags.map((tag) => tag.id)};
 
   @override
   void initState() {
@@ -137,6 +154,14 @@ class _ScheduleFormSheetViewState extends State<ScheduleFormSheetView> {
             ruleFlash: _ruleFlash,
             endFlash: _endFlash,
           ),
+        if (_tagIds case final tagIds?)
+          TagPickerView(
+            tagGroups: widget.tagGroups,
+            selectedTagIds: tagIds,
+            onToggle: (id, selected) =>
+                setState(() => selected ? tagIds.add(id) : tagIds.remove(id)),
+            onCreateTag: widget.onCreateTag,
+          ),
         if (widget.onEditVisibility case final onTap?)
           VisibilityTile(level: widget.visibilityLevel, onTap: onTap),
         TextFormField(
@@ -205,7 +230,7 @@ class _ScheduleFormSheetViewState extends State<ScheduleFormSheetView> {
       description: _descriptionController.text.trim(),
       range: _range,
       recurrence: _recurrence,
-      tagIds: null,
+      tagIds: _tagIds,
       state: null,
       createTodo: false,
       todoGroupId: null,
