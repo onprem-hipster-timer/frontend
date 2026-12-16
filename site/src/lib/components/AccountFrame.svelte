@@ -8,7 +8,7 @@
 
   type Props = {
     title: string;
-    // 제목 앞에 다른 글과 구분해 보이는 이름(클라이언트 이름처럼 auth가 준 값)
+    // 제목 앞에 칩으로 구분해 보이는 이름(클라이언트 이름처럼 auth가 준 값). 바뀌는 값임이 보이게 감싼다
     name?: string;
     lead?: string;
     notice?: Notice | null;
@@ -46,7 +46,11 @@
 
     <header class="flex flex-col gap-2 text-center">
       <h1 class="text-2xl font-bold wrap-anywhere break-keep">
-        {#if name}<span class="text-primary">{name}</span>{/if}{title}
+        {#if name}<span
+            class="rounded-md bg-primary/10 box-decoration-clone px-2 py-0.5 text-primary"
+          >
+            {name}
+          </span>{/if}{title}
       </h1>
       {#if lead}
         <p class="wrap-anywhere break-keep whitespace-pre-line text-muted-foreground">{lead}</p>
