@@ -33,6 +33,7 @@
 
   // 글 길이와 상관없이 정한 시간 안에 받아 적고 친다. 낱말·글자마다 차례(--i)와 개수(--n)를 넘긴다
   const voiceWords = $derived(voice.split(/(?<=\s)/));
+
   const typedChars = $derived([...typed]);
 </script>
 
