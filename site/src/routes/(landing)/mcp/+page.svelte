@@ -1,5 +1,6 @@
 <script lang="ts">
   import { faqPage, jsonLdScript, type FaqItem } from '#lib/landing/json-ld.js';
+  import AssistantChatFigure from '#lib/components/AssistantChatFigure.svelte';
   import CardSection from '#lib/components/CardSection.svelte';
   import ConsentBanner from '#lib/components/ConsentBanner.svelte';
   import CtaBand from '#lib/components/CtaBand.svelte';
@@ -15,38 +16,63 @@
     {
       question: '어떤 AI 비서에서 되나요?',
       answer:
-        'MCP를 지원하는 AI 비서면 됩니다. 주소만 추가하면 연결되고, 따로 등록하거나 발급받을 것은 없습니다.'
+        'MCP를 지원하는 AI 비서면 됩니다. 주소만 추가하면 되고, 따로 등록하거나 발급받을 것은 없습니다.'
     },
     {
-      question: 'AI가 내 일정을 멋대로 지우면 어떡하죠?',
+      question: 'AI가 내 일정을 고칠 수도 있나요?',
       answer:
-        '처음에는 볼 수만 있습니다. 만들기, 고치기, 지우기는 연결할 때 수정하기를 켜야 가능하고, 공개 범위는 그와 별개의 스위치입니다.'
+        '처음에는 보기만 합니다. 고치고 지우는 일은 연결할 때 스위치를 켜야 맡길 수 있습니다. 맡긴 뒤의 일은 이용약관에서 확인하세요.'
     },
     {
       question: '2차 인증이 없는데 연결되나요?',
       answer:
-        '연결하는 도중에 설정 화면이 나옵니다. 인증 앱 2차 인증을 켠 회원 계정만 연결되고, 게스트 계정은 안 됩니다. 가입은 무료입니다.'
+        '연결하는 도중에 설정합니다. 인증 앱 2차 인증을 켠 회원 계정만 연결되고, 게스트 계정은 안 됩니다.'
     },
     {
-      question: '쓸 때마다 로그인해야 하나요?',
-      answer: '한 번 연결하면 다시 로그인하지 않습니다.'
-    },
-    {
-      question: 'AI 비서에 넘어간 내 일정은 어디에 남나요?',
-      answer:
-        '연결한 AI 서비스가 자체 정책에 따라 보관하고, 해외에서 처리할 수 있습니다. 승인 화면에도 적혀 있습니다.'
+      question: 'AI 비서에 넘어간 내 일정은 어떻게 되나요?',
+      answer: '개인정보처리방침과 이용약관에 적어 두었습니다. 연결하기 전에 읽어 보세요.'
     },
     {
       question: '그만 쓰고 싶으면요?',
-      answer:
-        '모모밋 설정의 연결된 앱에서 끊으세요. 길어도 10분 뒤에는 AI 비서가 내 일정과 할 일을 볼 수 없습니다.'
+      answer: '모모밋 설정의 연결된 앱에서 끊으세요.'
+    }
+  ];
+
+  const chatScene = {
+    label:
+      'AI 비서에게 말로 저녁 약속을, 글로 식당 예약을 부탁하자 모모밋에 일정과 할 일이 생기는 대화 화면',
+    assistant: 'AI 비서',
+    placeholder: '부탁할 일을 적어 보세요',
+    voice: '금요일 7시에 길동이랑 저녁 약속 넣어 줘',
+    reply: '금요일 저녁 7시로 넣어 뒀어요.',
+    schedule: { title: '길동이랑 저녁', when: '12월 18일(금) 오후 7:00' },
+    typed: '식당 예약은 목요일까지 할 일로 넣어 줘',
+    followUp: '목요일까지 할 일에 올려 뒀어요.',
+    todo: { title: '식당 예약하기', when: '12월 17일(목)까지' }
+  };
+
+  // 아직 목록에 오르지 않아 배지는 누를 수 없고, 도움말 링크만 연다
+  const providers = [
+    {
+      top: 'Claude 커넥터에서',
+      big: '모모밋 추가하기',
+      chip: '심사 예정',
+      help: 'Claude 도움말에서 추가 방법 보기',
+      helpHref: 'https://support.claude.com/ko/articles/11175166'
+    },
+    {
+      top: 'ChatGPT 앱에서',
+      big: '모모밋 추가하기',
+      chip: '심사 예정',
+      help: 'ChatGPT 도움말에서 추가 방법 보기',
+      helpHref:
+        'https://help.openai.com/ko-kr/articles/12584461-connecting-custom-mcp-servers-in-chatgpt'
     }
   ];
 
   const pageTitle = 'AI 비서에게 맡기는 일정과 할 일 | 모모밋';
 
-  const description =
-    'AI 비서에게 말하면 모모밋 일정과 할 일을 대신 찾아보고 적어 둡니다. 연결은 주소 하나를 붙여 넣으면 끝납니다.';
+  const description = 'AI 비서에게 말하면 모모밋 일정과 할 일을 대신 찾아보고 적어 둡니다.';
 
   const jsonLd = `
   {
@@ -116,6 +142,7 @@
       <a href="#connect" class="btn-primary">연결 방법 보기</a>
       <a href="/#/landing" class="btn-ghost">모모밋 둘러보기 →</a>
     {/snippet}
+    {#snippet figure()}<AssistantChatFigure {...chatScene} />{/snippet}
   </PageHero>
 
   <div id="connect">
@@ -132,10 +159,43 @@
         },
         {
           title: '어디까지 맡길지 고르세요',
-          text: '처음에는 보기만 합니다. 일정을 만들고 고치게 하려면 수정하기를, 공개 범위까지 맡기려면 공개 범위 바꾸기를 켜세요.'
+          text: '처음에는 보기만 합니다. 고치는 일과 공개 범위를 바꾸는 일은 스위치를 켜서 맡기세요.'
         }
       ]}
     />
+    <div class="providers">
+      <div class="how-inner">
+        <h3>AI 비서별 안내</h3>
+        <p class="providers-lead">
+          주소를 넣는 곳은 AI 비서마다 다릅니다. 각 도움말을 따라 하세요.
+        </p>
+        <ul class="provider-list">
+          {#each providers as provider (provider.helpHref)}
+            <li>
+              <span
+                class="store-badge"
+                role="img"
+                aria-label="{provider.top} {provider.big}, {provider.chip}"
+              >
+                <span class="store-badge-text" aria-hidden="true">
+                  <small>{provider.top}</small>
+                  <strong>{provider.big}</strong>
+                </span>
+                <span class="store-badge-chip" aria-hidden="true">{provider.chip}</span>
+              </span>
+              <a
+                href={provider.helpHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="{provider.help} (새 창)"
+              >
+                {provider.help}
+              </a>
+            </li>
+          {/each}
+        </ul>
+      </div>
+    </div>
   </div>
 
   <CardSection label="With AI">
@@ -175,3 +235,89 @@
 <ConsentBanner />
 
 <svelte:element this={'script'} src="/landing/consent-banner.js"></svelte:element>
+
+<style>
+  /* 단계 띠(.how)에 이어 붙여 한 덩어리로 보이게 한다 */
+  #connect :global(.how) {
+    padding-bottom: 2.5rem;
+  }
+
+  .providers {
+    padding: 0 2rem 6rem;
+    background: var(--surface-alt);
+  }
+
+  .providers h3 {
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+  }
+
+  .providers-lead {
+    font-size: 0.9rem;
+    color: var(--ink-light);
+    margin-bottom: 1.25rem;
+    word-break: keep-all;
+  }
+
+  .provider-list {
+    list-style: none;
+    display: grid;
+    gap: 1rem;
+  }
+
+  .provider-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+  }
+
+  .provider-list a {
+    font-size: 0.9rem;
+    color: var(--accent);
+    word-break: keep-all;
+  }
+
+  /* 앱 장터 내려받기 배지 모양. 아직 누를 수 없어 흐리게 둔다 */
+  .store-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.45rem 0.875rem;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+    color: var(--ink-muted);
+    cursor: default;
+  }
+
+  .store-badge-text {
+    display: grid;
+    line-height: 1.3;
+  }
+
+  .store-badge-text small {
+    font-size: 0.7rem;
+  }
+
+  .store-badge-text strong {
+    font-size: 1rem;
+  }
+
+  .store-badge-chip {
+    flex: none;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.15rem 0.5rem;
+    border-radius: 50px;
+    background: var(--surface-alt);
+    color: var(--ink-light);
+  }
+
+  @media (max-width: 640px) {
+    .providers {
+      padding: 0 1.5rem 4rem;
+    }
+  }
+</style>
