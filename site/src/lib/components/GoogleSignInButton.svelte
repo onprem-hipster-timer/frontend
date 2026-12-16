@@ -2,6 +2,7 @@
   import IconLoader2 from '@tabler/icons-svelte/icons/loader-2';
   import logo from '../../../../assets/google_g_logo.webp?no-inline';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   // "Google 계정으로 계속하기" 버튼. 앱의 버튼(lib/features/auth/presentation/widgets/google_sign_in_button_view.dart)과 같다.
   // 모양·색·로고·글꼴은 Google 브랜딩 가이드라인을 따르므로 사이트 테마로 바꾸지 않는다.
@@ -32,7 +33,7 @@
 >
   {#if state === 'starting'}
     <IconLoader2 size={20} stroke={2} class="animate-spin" aria-hidden="true" />
-    <span class="sr-only">Google로 넘어가는 중</span>
+    <span class="sr-only">{m.google_redirecting()}</span>
   {:else}
     <img
       src={logo}
@@ -42,7 +43,7 @@
       class={['size-5', state === 'waiting' && 'opacity-38']}
     />
     <span class="min-w-0 truncate">
-      {state === 'waiting' ? '잠시만 기다려 주세요' : 'Google 계정으로 계속하기'}
+      {state === 'waiting' ? m.loading_wait() : m.google_continue()}
     </span>
   {/if}
 </Button>

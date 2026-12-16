@@ -15,6 +15,7 @@
   import { FlowScreen, focusFirstField } from '#lib/account/flow-screen.svelte.js';
   import { settle } from '#lib/account/outcome.js';
   import { afterRecovery, recoverSignedIn } from '#lib/account/steps.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   // 계정 복구 화면(KRATOS_RECOVERY_UI_URL). 메일로 받은 코드를 확인하면 비밀번호를 바꿀 설정 변경 화면으로 간다
   let challenge = $state<string | null>(null);
@@ -88,7 +89,7 @@
 </script>
 
 <svelte:head>
-  <title>비밀번호 재설정 | 모모밋</title>
+  <title>{m.page_title_recovery()}</title>
 </svelte:head>
 
 <CodeScreen

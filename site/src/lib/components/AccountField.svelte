@@ -9,6 +9,7 @@
     FieldLabel
   } from '#lib/components/ui/field/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   type Props = {
     id: string;
@@ -81,7 +82,7 @@
       <button
         type="button"
         class="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-lg text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-        aria-label={shown ? '비밀번호 숨기기' : '비밀번호 보기'}
+        aria-label={shown ? m.account_field_hide_password() : m.account_field_show_password()}
         aria-controls={id}
         onclick={() => (shown = !shown)}
       >

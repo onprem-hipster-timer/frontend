@@ -16,6 +16,7 @@
   } from '#lib/account/auth.js';
   import { FlowScreen } from '#lib/account/flow-screen.svelte.js';
   import { settle, verificationUnavailableNotice } from '#lib/account/outcome.js';
+  import { m } from '#lib/paraglide/messages.js';
   import { Turnstile } from '#lib/account/turnstile.svelte.js';
   import {
     approvalReturn,
@@ -101,7 +102,7 @@
     const res = await sendVerified(turnstile, (token) => submitFlow(fetch, flow, values, token));
 
     if (!res) {
-      screen.notice = verificationUnavailableNotice;
+      screen.notice = verificationUnavailableNotice();
 
       return false;
     }
@@ -143,7 +144,7 @@
           codesFor = 'enrol';
           await send({ method: 'lookup_secret', lookup_secret_regenerate: true });
         } else {
-          await finish(reason === 'replace' ? '새 기기를 등록했습니다' : '2차 인증을 켰습니다');
+          await finish(reason === 'replace' ? m.two_factor_replaced() : m.two_factor_enabled());
         }
       } finally {
         enrolling = false;
@@ -154,7 +155,7 @@
   function confirmCodes() {
     screen.run(async () => {
       if (await send({ method: 'lookup_secret', lookup_secret_confirm: true })) {
-        await finish(codesFor === 'enrol' ? '2차 인증을 켰습니다' : '새 복구 코드를 저장했습니다');
+        await finish(codesFor === 'enrol' ? m.two_factor_enabled() : m.two_factor_codes_saved());
       }
     });
   }
@@ -183,7 +184,7 @@
         if (!(await send({ method: 'lookup_secret', lookup_secret_disable: true }))) return;
       }
 
-      screen.notice = { text: '2차 인증을 껐습니다', tone: 'info' };
+      screen.notice = { text: m.two_factor_disabled(), tone: 'info' };
     });
   }
 
@@ -197,7 +198,7 @@
 </script>
 
 <svelte:head>
-  <title>2차 인증 | 모모밋</title>
+  <title>{m.page_title_two_factor()}</title>
 </svelte:head>
 
 {#if view}
@@ -220,20 +221,20 @@
   />
 {:else if screen.notice}
   <!-- 설정 플로우를 받지 못했다 -->
-  <AccountFrame title="2차 인증" notice={screen.notice}>
+  <AccountFrame title={m.two_factor_title()} notice={screen.notice}>
     <Button
       class="h-12 text-base font-bold"
       disabled={screen.busy}
       onclick={() => screen.run(() => start(null))}
     >
-      다시 시도
+      {m.action_retry()}
     </Button>
   </AccountFrame>
 {:else}
   <main class="flex min-h-dvh items-center justify-center bg-background text-muted-foreground">
     <p role="status">
       <IconLoader2 size={32} stroke={2} class="animate-spin" aria-hidden="true" />
-      <span class="sr-only">잠시만 기다려 주세요</span>
+      <span class="sr-only">{m.loading_wait()}</span>
     </p>
   </main>
 {/if}

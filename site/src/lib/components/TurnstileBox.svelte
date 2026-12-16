@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { m } from '#lib/paraglide/messages.js';
   import { minFlexibleWidth, type Turnstile } from '#lib/account/turnstile.svelte.js';
 
   // Cloudflare Turnstile 확인 상자와 그 아래 안내. 앱(lib/core/turnstile/turnstile_field.dart)과 같다.
@@ -59,14 +60,16 @@
   ></div>
   {#if turnstile.status === 'interactive'}
     <p bind:this={message} class="text-center text-sm text-primary" aria-live="polite">
-      확인 상자를 눌러 주세요
+      {m.turnstile_prompt()}
     </p>
   {:else if turnstile.status === 'unavailable'}
     <div class="flex flex-col items-start gap-2 text-sm" role="alert">
       <p class="break-keep text-destructive">
-        확인 상자를 불러오지 못했습니다. 네트워크와 브라우저를 확인해 주세요.
+        {m.turnstile_load_failed()}
       </p>
-      <Button variant="outline" size="sm" onclick={() => turnstile.reset()}>다시 불러오기</Button>
+      <Button variant="outline" size="sm" onclick={() => turnstile.reset()}>
+        {m.turnstile_reload()}
+      </Button>
     </div>
   {/if}
 </div>
