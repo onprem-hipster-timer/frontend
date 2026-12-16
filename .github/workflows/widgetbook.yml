@@ -1,4 +1,4 @@
-name: Widgetbook
+name: Widgetbook & Storybook
 
 on:
   push:
@@ -10,6 +10,7 @@ on:
       - 'pubspec.lock'
       - '.fvmrc'
       - 'widgetbook/**'
+      - 'site/**'
       - '.github/workflows/widgetbook.yml'
   workflow_dispatch:
 
@@ -20,9 +21,9 @@ concurrency:
 
 jobs:
   build:
-    name: Build Widgetbook
+    name: Build Widgetbook & Storybook
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
 
@@ -57,6 +58,25 @@ jobs:
       - name: Build Widgetbook
         working-directory: widgetbook
         run: flutter build web --no-pub --wasm --base-href /frontend/
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Install site dependencies
+        working-directory: site
+        run: pnpm install --frozen-lockfile
+
+      # Storybook은 같은 Pages 사이트의 /frontend/storybook/ 에 둔다
+      - name: Build Storybook
+        working-directory: site
+        run: pnpm build-storybook --output-dir ../widgetbook/build/web/storybook
 
       - uses: actions/upload-pages-artifact@v5
         with:
