@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `site/`에서 쓰지 않는 백엔드 API 타입 생성(`pnpm api:gen`, `openapi-typescript`)과 `openapi-fetch`를 뺀다. `pnpm check`는 API 타입을 만들지 않는다
 - `site/vite.config.ts`가 설정 파일의 폴더를 `__dirname` 대신 `import.meta.dirname`으로 읽는다
 - `site/`의 Storybook을 10.6.10에서 SvelteKit 3을 지원하는 11.0.6으로 올린다. 스토리는 `defineMeta`를 `@storybook/addon-svelte-csf` 대신 `@storybook/sveltekit`에서 가져오고(`pnpm ui:add`가 만드는 스토리도 같다), `@storybook/addon-svelte-csf`와 `site/pnpm-workspace.yaml`의 10.6.10 `minimumReleaseAgeExclude` 항목을 뺀다
+- `site/`의 Storybook은 `src/`의 `*.stories.*`만 스토리로 읽는다. 없는 `*.mdx` 패턴을 뺀다
 
 ---
 
