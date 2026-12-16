@@ -1,4 +1,5 @@
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
+import { paraglideOptions } from './src/lib/paraglide-options.ts';
 import { mdsvex } from 'mdsvex';
 import { searchForWorkspaceRoot, type Plugin } from 'vite';
 import { readFile } from 'node:fs/promises';
@@ -83,13 +84,7 @@ export default defineConfig({
     svelteSitemap({ domain: 'https://mo.momeet.date', ignore: ['account/**'] }),
     // 계정 화면의 글(messages/)을 브라우저의 언어로 고른다. 빌드한 HTML은 기본 언어(ko)이고, 브라우저에서 다시 그린다.
     // 목록에 한국어·영어가 없으면 영어(custom-english, src/hooks.client.ts)다. 언어 선택에서 고른 언어는 쿠키에 두어 먼저 쓴다
-    paraglideVitePlugin({
-      project: './project.inlang',
-      outdir: './src/lib/paraglide',
-      strategy: ['cookie', 'preferredLanguage', 'custom-english', 'baseLocale'],
-      cookieSameSite: 'lax',
-      emitTsDeclarations: true
-    })
+    paraglideVitePlugin(paraglideOptions)
   ],
   // Google 로그인 버튼의 글꼴은 작아도 파일로 낸다. 계정 화면의 Content-Security-Policy가 data: 글꼴을 받지 않는다
   build: {
