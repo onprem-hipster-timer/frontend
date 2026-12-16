@@ -152,7 +152,13 @@
       steps={[
         {
           title: '모모밋 주소를 AI 비서에 넣으세요',
-          text: 'AI 비서 설정에서 MCP를 추가할 때 이 주소를 넣습니다. https://mcp.momeet.date'
+          text: 'AI 비서 설정에서 MCP를 추가할 때 아래 주소를 넣으세요.',
+          copy: {
+            value: 'https://mcp.momeet.date',
+            label: '모모밋 MCP 주소 복사, https://mcp.momeet.date',
+            done: '복사했어요',
+            failed: '복사하지 못했어요. 주소를 직접 선택해 복사하세요.'
+          }
         },
         {
           title: '모모밋에 로그인하세요',
@@ -237,6 +243,8 @@
 <ConsentBanner />
 
 <svelte:element this={'script'} src="/landing/consent-banner.js"></svelte:element>
+
+<svelte:element this={'script'} src="/landing/copy.js"></svelte:element>
 
 <style>
   /* 단계 띠(.how)와 같은 배경·같은 글 칸에 이어 붙여 한 덩어리로 보이게 한다 */
