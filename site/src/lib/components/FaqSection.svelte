@@ -17,7 +17,9 @@
       <div class="faq-item">
         <dt>{item.question}</dt>
         <dd>
-          {item.answer}{#if item.link}<a href={item.link.href}>{item.link.text}</a>{/if}
+          {item.link ? `${item.answer} ` : item.answer}{#if item.link}<a href={item.link.href}>
+              {item.link.text}
+            </a>{/if}
         </dd>
       </div>
     {/each}
