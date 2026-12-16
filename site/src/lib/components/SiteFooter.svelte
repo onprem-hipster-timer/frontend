@@ -6,4 +6,11 @@
       보호 조치 안내
     </a>
   </span>
+  <div class="landing-footer-contact" data-nosnippet>
+    <span>문의 <a href="mailto:jjh4450git@gmail.com">jjh4450git@gmail.com</a></span><span
+      class="landing-footer-notice"
+    >
+      이메일 주소 무단 수집을 거부합니다
+    </span>
+  </div>
 </footer>

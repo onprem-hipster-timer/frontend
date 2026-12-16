@@ -959,6 +959,21 @@ body.landing-active #flutter-host {
   font-weight: normal;
 }
 
+/* 문의 주소와 무단 수집 거부 문구. 넓으면 한 줄, 좁으면 문구가 아래 줄로 내려간다 */
+.landing-footer-contact {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.landing-footer-notice::before {
+  content: '·';
+  display: inline-block;
+  margin: 0 0.4em;
+}
+
 /* ===== Responsive ===== */
 @media (max-width: 640px) {
   .landing-nav {
@@ -975,6 +990,14 @@ body.landing-active #flutter-host {
   }
 
   .landing-footer-links::before {
+    content: none;
+  }
+
+  .landing-footer-contact {
+    flex-direction: column;
+  }
+
+  .landing-footer-notice::before {
     content: none;
   }
 
