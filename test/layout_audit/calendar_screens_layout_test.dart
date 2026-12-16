@@ -170,8 +170,11 @@ void main() {
     )(ScheduleDetailPage(address: ScheduleAddress('schedule-0'))),
   );
 
-  // 일정 입력 시트가 고르는 태그. 그룹 이름과 첫 태그 이름에 [text]를 넣는다
+  // 일정 입력 시트가 고르는 태그와 할 일 목록. 그룹·목록 이름과 첫 태그 이름에 [text]를 넣는다
   List<Override> formOverrides(String text) => [
+    todosApiProvider.overrideWithValue(
+      FakeTodosClient(const [], [makeTodoGroup(id: 'group-1', name: text)]),
+    ),
     tagsApiProvider.overrideWithValue(
       FakeTagsClient([
         makeTagGroup(
@@ -192,6 +195,22 @@ void main() {
     build: (text) => wrapWithApp(overrides: formOverrides(text.value))(
       SingleChildScrollView(
         child: ScheduleFormSheet(existingSchedule: schedules(text.value).first),
+      ),
+    ),
+  );
+
+  testLayoutAudit(
+    'schedule_form_sheet_recurring',
+    subject: '반복 일정 제목·설명·태그',
+    build: (text) => wrapWithApp(overrides: formOverrides(text.value))(
+      SingleChildScrollView(
+        child: ScheduleFormSheet(
+          existingSchedule: schedules(text.value).first.copyWith(
+            recurrenceRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR',
+            recurrenceEnd: DateTime.utc(2026, 12, 31, 14, 59, 59),
+            state: ScheduleState.confirmed,
+          ),
+        ),
       ),
     ),
   );

@@ -62,6 +62,9 @@ void main() {
     schedulesApiProvider.overrideWithValue(schedules),
     visibilityApiProvider.overrideWithValue(visibility),
     tagsApiProvider.overrideWithValue(tags),
+    todosApiProvider.overrideWithValue(
+      FakeTodosClient(const [], [makeTodoGroup(id: 'group-study', name: '공부')]),
+    ),
     friendsProvider.overrideWith(
       (ref) async => [
         makeFriend('friend-1', displayName: '영희'),
@@ -228,7 +231,9 @@ void main() {
       );
 
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        tester
+            .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, '종일'))
+            .value,
         isTrue,
       );
       expect(find.textContaining(':'), findsNothing);
@@ -760,7 +765,9 @@ void main() {
       );
 
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        tester
+            .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, '종일'))
+            .value,
         isTrue,
       );
     });
@@ -778,7 +785,9 @@ void main() {
       );
 
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        tester
+            .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, '종일'))
+            .value,
         isTrue,
       );
     });
@@ -1232,6 +1241,104 @@ void main() {
       await tapVisible(tester, find.text('수정'));
 
       expect(schedules.updated, isEmpty);
+    });
+  });
+
+  group('할 일도 만들기', () {
+    Finder toggle() => find.widgetWithText(SwitchListTile, '할 일도 만들기');
+    Finder picker(String label) => find.widgetWithText(AppPickerField, label);
+    const blockedNote = '반복 일정에는 할 일을 함께 만들 수 없어요';
+
+    Future<void> save(WidgetTester tester) async {
+      await tester.enterText(field('제목'), '보고서 쓰기');
+      await tapVisible(tester, find.widgetWithText(FilledButton, '저장'));
+    }
+
+    testWidgets('처음에는 꺼져 있고 목록 칸이 없으며, 그대로 만들면 할 일 옵션을 보내지 않는다', (
+      tester,
+    ) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+
+      expect(tester.widget<SwitchListTile>(toggle()).value, isFalse);
+      expect(picker('할 일 목록'), findsNothing);
+      await save(tester);
+
+      expect(schedules.created.single.createTodoOptions, isNull);
+    });
+
+    testWidgets('켜고 목록을 고르지 않으면 기본 목록으로 만들라고 보낸다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await tapVisible(tester, toggle());
+
+      expect(
+        find.descendant(of: picker('할 일 목록'), matching: find.text('기본')),
+        findsOneWidget,
+      );
+      await save(tester);
+
+      expect(
+        schedules.created.single.createTodoOptions,
+        const CreateTodoOptions(),
+      );
+    });
+
+    testWidgets('켜고 목록을 고르면 그 목록을 보낸다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await tapVisible(tester, toggle());
+      await tapVisible(tester, picker('할 일 목록'));
+      await tapVisible(tester, find.text('공부'));
+      await save(tester);
+
+      expect(
+        schedules.created.single.createTodoOptions,
+        const CreateTodoOptions(todoGroupId: 'group-study'),
+      );
+    });
+
+    testWidgets('켠 뒤 반복을 고르면 꺼지고 누를 수 없으며 까닭을 보이고, 할 일 옵션 없이 반복만 보낸다', (
+      tester,
+    ) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await tapVisible(tester, toggle());
+      await tapVisible(tester, picker('반복'));
+      await tapVisible(tester, find.text('매일').last);
+
+      final tile = tester.widget<SwitchListTile>(toggle());
+      expect(tile.value, isFalse);
+      expect(tile.onChanged, isNull);
+      expect(find.text(blockedNote), findsOneWidget);
+      expect(picker('할 일 목록'), findsNothing);
+      await save(tester);
+
+      expect(schedules.created.single.recurrenceRule, 'FREQ=DAILY');
+      expect(schedules.created.single.createTodoOptions, isNull);
+    });
+
+    testWidgets('반복을 반복 안 함으로 되돌리면 다시 켤 수 있고, 저절로 켜지지는 않는다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await tapVisible(tester, toggle());
+      await tapVisible(tester, picker('반복'));
+      await tapVisible(tester, find.text('매일').last);
+      await tapVisible(tester, picker('반복'));
+      await tapVisible(tester, find.text('반복 안 함').last);
+
+      final tile = tester.widget<SwitchListTile>(toggle());
+      expect(tile.value, isFalse);
+      expect(tile.onChanged, isNotNull);
+      expect(find.text(blockedNote), findsNothing);
+    });
+
+    testWidgets('수정 시트에는 할 일도 만들기가 없다', (tester) async {
+      await openEdit(
+        tester,
+        makeSchedule(
+          id: 'schedule-1',
+          startTime: start.toUtc(),
+          endTime: end.toUtc(),
+        ),
+      );
+
+      expect(toggle(), findsNothing);
     });
   });
 }

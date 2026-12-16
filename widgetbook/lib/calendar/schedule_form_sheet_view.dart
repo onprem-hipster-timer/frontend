@@ -55,6 +55,7 @@ Widget scheduleFormSheetView(BuildContext context) {
       existingSchedule: schedule,
       tagGroups: AsyncData(sampleTagGroups),
       onCreateTag: (_) {},
+      todoGroups: edit ? null : AsyncData(sampleTodoGroups),
       busy: busy,
       onSubmit: (_) => Navigator.of(context).pop(),
       visibilityLevel: level,
