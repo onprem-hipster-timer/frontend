@@ -177,9 +177,9 @@
                   href={provider.helpHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="{provider.name} 도움말에서 추가 방법 보기 (새 창)"
+                  aria-label="{provider.name} 도움말에서 체험판 추가 방법 보기 (새 창)"
                 >
-                  추가 방법 보기 <span aria-hidden="true">↗</span>
+                  체험판 추가 방법 보기 <span aria-hidden="true">↗</span>
                 </a>
               </div>
               <span
