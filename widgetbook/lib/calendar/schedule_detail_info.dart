@@ -7,9 +7,9 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 import 'samples_plan.dart';
 
 const _states = {
-  '계획됨': ScheduleState.planned,
-  '확정됨': ScheduleState.confirmed,
-  '취소됨': ScheduleState.cancelled,
+  '예정': ScheduleState.planned,
+  '확정': ScheduleState.confirmed,
+  '취소': ScheduleState.cancelled,
 };
 
 const _repeats = {
@@ -30,7 +30,7 @@ Widget scheduleDetailInfo(BuildContext context) {
   final state = knobs.object.dropdown(
     label: '상태',
     options: _states.keys.toList(),
-    initialOption: '확정됨',
+    initialOption: '확정',
   );
   final description = knobs.object.dropdown(
     label: '설명',

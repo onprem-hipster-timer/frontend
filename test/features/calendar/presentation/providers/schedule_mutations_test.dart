@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:momeet/features/calendar/domain/schedule_address.dart';
+import 'package:momeet/features/calendar/presentation/providers/schedule_detail_providers.dart';
 import 'package:momeet/features/calendar/presentation/providers/schedule_mutations.dart';
+import 'package:momeet/features/todo/presentation/providers/todo_provider.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 
@@ -26,10 +28,33 @@ void main() {
     api = MockSchedulesClient();
   });
 
+  /// 다시 받은 횟수: 다른 일정의 상세와 할 일 목록
+  late int detailReads;
+  late int todoReads;
+
   ProviderContainer makeContainer() {
+    detailReads = 0;
+    todoReads = 0;
     final container = ProviderContainer(
-      overrides: [schedulesApiProvider.overrideWithValue(api)],
+      overrides: [
+        schedulesApiProvider.overrideWithValue(api),
+        scheduleDetailProvider(ScheduleAddress('other')).overrideWith((
+          ref,
+        ) async {
+          detailReads++;
+          return makeSchedule();
+        }),
+        todosProvider(null).overrideWith((ref) async {
+          todoReads++;
+          return const [];
+        }),
+      ],
     );
+    container.listen(
+      scheduleDetailProvider(ScheduleAddress('other')),
+      (_, _) {},
+    );
+    container.listen(todosProvider(null), (_, _) {});
     addTearDown(container.dispose);
     return container;
   }
@@ -221,6 +246,68 @@ void main() {
           options: any(named: 'options'),
         ),
       ).called(1);
+    });
+  });
+
+  group('고친 뒤 다시 받는 것', () {
+    void answerUpdate() => when(
+      () => api.updateScheduleV1SchedulesScheduleIdPatch(
+        scheduleId: any(named: 'scheduleId'),
+        body: any(named: 'body'),
+        options: any(named: 'options'),
+      ),
+    ).thenAnswer((_) async => makeSchedule());
+
+    Future<void> settle(ProviderContainer c) async {
+      await c.read(scheduleDetailProvider(ScheduleAddress('other')).future);
+      await c.read(todosProvider(null).future);
+    }
+
+    test('일정을 고치면 다른 일정의 상세도 다시 받고, 할 일은 다시 받지 않는다', () async {
+      answerUpdate();
+      final c = makeContainer();
+      await settle(c);
+
+      await notifier(
+        c,
+      ).updateSchedule(ScheduleAddress('s1'), const ScheduleUpdate(title: 't'));
+      await settle(c);
+
+      expect(detailReads, 2);
+      expect(todoReads, 1);
+    });
+
+    test('할 일과의 연결을 끊는 수정이면 할 일 목록도 다시 받는다', () async {
+      answerUpdate();
+      final c = makeContainer();
+      await settle(c);
+
+      await notifier(c).updateSchedule(
+        ScheduleAddress('s1'),
+        const ScheduleUpdate(recurrenceRule: 'FREQ=DAILY'),
+        sourceTodoChanged: true,
+      );
+      await settle(c);
+
+      expect(todoReads, 2);
+    });
+
+    test('할 일도 함께 만들면 할 일 목록을 다시 받고, 아니면 받지 않는다', () async {
+      when(
+        () => api.createScheduleV1SchedulesPost(body: any(named: 'body')),
+      ).thenAnswer((_) async => makeSchedule());
+      final c = makeContainer();
+      await settle(c);
+
+      await notifier(c).createSchedule(createData);
+      await settle(c);
+      expect(todoReads, 1);
+
+      await notifier(c).createSchedule(
+        createData.copyWith(createTodoOptions: const CreateTodoOptions()),
+      );
+      await settle(c);
+      expect(todoReads, 2);
     });
   });
 

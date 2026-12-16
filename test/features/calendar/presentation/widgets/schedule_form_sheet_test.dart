@@ -17,6 +17,7 @@ import 'package:momeet/router.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
 import 'package:momeet/shared/providers/friend_providers.dart';
+import 'package:momeet/shared/ui/ui.dart';
 
 import '../../../../helpers/fake_rest_clients.dart';
 import '../../../../helpers/schedule_fixtures.dart';
@@ -30,6 +31,7 @@ void main() {
 
   late FakeSchedulesClient schedules;
   late FakeResourceVisibilityClient visibility;
+  late FakeTagsClient tags;
   late GoRouter router;
 
   /// 달력 일정 목록을 읽은 횟수
@@ -43,12 +45,26 @@ void main() {
   setUp(() {
     schedules = FakeSchedulesClient();
     visibility = FakeResourceVisibilityClient();
+    tags = FakeTagsClient([
+      makeTagGroup(
+        id: 'group-work',
+        name: '업무',
+        tags: [
+          makeTag(id: 'tag-team', name: '팀', groupId: 'group-work'),
+          makeTag(id: 'tag-report', name: '보고', groupId: 'group-work'),
+        ],
+      ),
+    ]);
     listReads = 0;
   });
 
   List<Override> overrides() => [
     schedulesApiProvider.overrideWithValue(schedules),
     visibilityApiProvider.overrideWithValue(visibility),
+    tagsApiProvider.overrideWithValue(tags),
+    todosApiProvider.overrideWithValue(
+      FakeTodosClient(const [], [makeTodoGroup(id: 'group-study', name: '공부')]),
+    ),
     friendsProvider.overrideWith(
       (ref) async => [
         makeFriend('friend-1', displayName: '영희'),
@@ -115,6 +131,24 @@ void main() {
       await tapVisible(tester, find.text('저장'));
       expect(find.text('제목을 입력해주세요'), findsOneWidget);
       expect(schedules.created, isEmpty);
+    });
+
+    testWidgets('열면 글 칸에 커서가 없고, 시간·공유 설정·설명·제목 순으로 놓인다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is EditableText && w.focusNode.hasFocus,
+        ),
+        findsNothing,
+      );
+      final tops = [
+        find.text('시작'),
+        find.widgetWithText(ListTile, '공유 설정'),
+        field('설명 (선택사항)'),
+        field('제목'),
+      ].map((f) => tester.getTopLeft(f).dy).toList();
+      expect(tops, [...tops]..sort());
     });
 
     testWidgets('받은 시각을 보이고, 제목·설명을 다듬어 UTC 시각과 함께 보낸 뒤 닫는다', (tester) async {
@@ -197,7 +231,9 @@ void main() {
       );
 
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        tester
+            .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, '종일'))
+            .value,
         isTrue,
       );
       expect(find.textContaining(':'), findsNothing);
@@ -686,7 +722,7 @@ void main() {
       endTime: end.toUtc(),
     );
 
-    testWidgets('기존 값을 채우고 바꾼 값을 보낸 뒤 닫는다', (tester) async {
+    testWidgets('기존 값을 채우고, 제목만 고치면 제목만 보낸 뒤 닫는다', (tester) async {
       await openEdit(tester, existing());
 
       expect(find.text('일정 수정'), findsOneWidget);
@@ -699,10 +735,7 @@ void main() {
 
       final (id, body, options) = schedules.updated.single;
       expect(id, 'schedule-1');
-      expect(body.title, '회의 2');
-      expect(body.description, '안건');
-      expect(body.startTime, start.toUtc());
-      expect(body.endTime, end.toUtc());
+      expect(body, const ScheduleUpdate(title: '회의 2'));
       expect(explicitNullFields(options), isEmpty);
       expect(find.text('일정 수정'), findsNothing);
       expect(find.text('일정이 수정되었습니다'), findsOneWidget);
@@ -732,7 +765,9 @@ void main() {
       );
 
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        tester
+            .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, '종일'))
+            .value,
         isTrue,
       );
     });
@@ -750,7 +785,9 @@ void main() {
       );
 
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        tester
+            .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, '종일'))
+            .value,
         isTrue,
       );
     });
@@ -762,13 +799,732 @@ void main() {
       expect(find.text('공유 설정'), findsNothing);
     });
 
+    testWidgets('아무것도 고치지 않고 수정을 누르면 보내지 않고 닫는다', (tester) async {
+      await openEdit(tester, existing());
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.updated, isEmpty);
+      expect(find.text('일정 수정'), findsNothing);
+    });
+
+    testWidgets('다음 날 00:00에 끝나는 종일 일정을 그대로 수정하면 보내지 않는다', (tester) async {
+      final day = DateTime(now.year, now.month, 10);
+      await openEdit(
+        tester,
+        makeSchedule(
+          id: 'schedule-2',
+          title: '휴가',
+          startTime: day.toUtc(),
+          endTime: day.add(const Duration(days: 1)).toUtc(),
+        ),
+      );
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.updated, isEmpty);
+    });
+
+    testWidgets('시작을 옮기면 시작과 끝을 함께 보낸다', (tester) async {
+      await openEdit(tester, existing());
+      await tapVisible(tester, find.textContaining('09:00'));
+      await tapVisible(tester, find.text('20'));
+      await tapVisible(tester, find.text('확인'));
+      await tapVisible(tester, find.text('확인'));
+      await tapVisible(tester, find.text('수정'));
+
+      final (_, body, _) = schedules.updated.single;
+      expect(body.startTime, DateTime(now.year, now.month, 20, 9).toUtc());
+      expect(body.endTime, DateTime(now.year, now.month, 20, 10).toUtc());
+      expect(body.title, isNull);
+      expect(body.description, isNull);
+    });
+
     testWidgets('수정에 실패하면 시트를 두고 오류를 알린다', (tester) async {
       schedules.writeError = Exception('서버 오류');
       await openEdit(tester, existing());
+      await tester.enterText(field('제목'), '회의 2');
       await tapVisible(tester, find.text('수정'));
 
       expect(find.text('일정 수정'), findsOneWidget);
       expect(find.textContaining('일정 수정에 실패했습니다'), findsOneWidget);
+    });
+  });
+
+  group('반복', () {
+    const dayNames = ['월', '화', '수', '목', '금', '토', '일'];
+    String weekly(DateTime day) => '매주 ${dayNames[day.weekday - 1]}요일';
+    Finder picker(String label) => find.widgetWithText(AppPickerField, label);
+
+    Future<void> choose(WidgetTester tester, String row, String option) async {
+      await tapVisible(tester, picker(row));
+      await tapVisible(tester, find.text(option).last);
+    }
+
+    Future<void> moveStartTo(WidgetTester tester, int day) async {
+      await tapVisible(tester, picker('시작'));
+      await tapVisible(tester, find.text('$day'));
+      await tapVisible(tester, find.text('확인'));
+      await tapVisible(tester, find.text('확인'));
+    }
+
+    Future<void> save(WidgetTester tester, String label) async {
+      await tester.enterText(field('제목'), '회의');
+      await tapVisible(tester, find.widgetWithText(FilledButton, label));
+    }
+
+    testWidgets('처음에는 반복 안 함이고 종료 칸이 없으며, 그대로 만들면 반복을 보내지 않는다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+
+      expect(
+        find.descendant(of: picker('반복'), matching: find.text('반복 안 함')),
+        findsOneWidget,
+      );
+      expect(picker('반복 종료'), findsNothing);
+      await save(tester, '저장');
+
+      final json = schedules.created.single.toJson();
+      expect(json.containsKey('recurrence_rule'), isFalse);
+      expect(json.containsKey('recurrence_end'), isFalse);
+    });
+
+    testWidgets('매주를 고르면 시작 요일로 보이고, 계속 반복하는 규칙을 보낸다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '반복', weekly(start));
+
+      expect(
+        find.descendant(of: picker('반복'), matching: find.text(weekly(start))),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: picker('반복 종료'), matching: find.text('계속 반복')),
+        findsOneWidget,
+      );
+      await save(tester, '저장');
+
+      expect(schedules.created.single.recurrenceRule, 'FREQ=WEEKLY');
+      expect(schedules.created.single.recurrenceEnd, isNull);
+    });
+
+    testWidgets('매주를 고른 뒤 시작을 다른 요일로 옮기면 반복 칸이 새 요일을 보인다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '반복', weekly(start));
+      await moveStartTo(tester, 20);
+
+      final moved = DateTime(now.year, now.month, 20);
+      expect(
+        find.descendant(of: picker('반복'), matching: find.text(weekly(moved))),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('종료에서 횟수를 하나 늘려 확인하면 COUNT만 넣고 종료일은 보내지 않는다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '반복', '매일');
+      await choose(tester, '반복 종료', '횟수 지정');
+      await tapVisible(tester, find.byTooltip('횟수 늘리기'));
+      await tapVisible(tester, find.widgetWithText(FilledButton, '확인'));
+
+      expect(
+        find.descendant(of: picker('반복 종료'), matching: find.text('11회')),
+        findsOneWidget,
+      );
+      await save(tester, '저장');
+
+      expect(schedules.created.single.recurrenceRule, 'FREQ=DAILY;COUNT=11');
+      expect(
+        schedules.created.single.toJson().containsKey('recurrence_end'),
+        isFalse,
+      );
+    });
+
+    testWidgets('종료 날짜는 시작 날짜부터 고를 수 있고, 고른 날 마지막 순간까지로 보낸다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '반복', '매일');
+      await choose(tester, '반복 종료', '날짜 지정');
+
+      final picker = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      expect(picker.firstDate, DateTime(now.year, now.month, 10));
+      await tapVisible(tester, find.text('확인'));
+
+      final until = DateTime(now.year, now.month + 1, 10);
+      expect(
+        find.text('${until.year}년 ${until.month}월 ${until.day}일까지'),
+        findsOneWidget,
+      );
+      await save(tester, '저장');
+      expect(schedules.created.single.recurrenceRule, 'FREQ=DAILY');
+      expect(
+        schedules.created.single.recurrenceEnd,
+        DateTime(until.year, until.month, until.day, 23, 59, 59).toUtc(),
+      );
+    });
+
+    testWidgets('직접 설정에서 2주마다 월·수를 고르면 간격과 요일을 보낸다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '반복', '직접 설정');
+      await tapVisible(tester, find.byTooltip('간격 늘리기'));
+      final startDay = dayNames[start.weekday - 1];
+      for (final day in ['월', '수']) {
+        if (day != startDay) {
+          await tapVisible(tester, find.widgetWithText(FilterChip, day));
+        }
+      }
+      if (!['월', '수'].contains(startDay)) {
+        await tapVisible(tester, find.widgetWithText(FilterChip, startDay));
+      }
+      expect(find.text('2주마다 월·수'), findsOneWidget);
+      await tapVisible(tester, find.widgetWithText(FilledButton, '확인'));
+
+      expect(
+        find.descendant(of: picker('반복'), matching: find.text('2주마다 월·수')),
+        findsOneWidget,
+      );
+      await save(tester, '저장');
+      expect(
+        schedules.created.single.recurrenceRule,
+        'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE',
+      );
+    });
+
+    testWidgets('직접 설정에서 마지막 남은 요일은 빼지 않는다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '반복', '직접 설정');
+      final startDay = dayNames[start.weekday - 1];
+      await tapVisible(tester, find.widgetWithText(FilterChip, startDay));
+
+      expect(
+        tester
+            .widget<FilterChip>(find.widgetWithText(FilterChip, startDay))
+            .selected,
+        isTrue,
+      );
+    });
+
+    testWidgets('직접 설정 시트를 닫으면 반복을 바꾸지 않는다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await choose(tester, '반복', '매일');
+      await choose(tester, '반복', '직접 설정');
+      await tapVisible(tester, find.widgetWithText(OutlinedButton, '취소').last);
+
+      expect(
+        find.descendant(of: picker('반복'), matching: find.text('매일')),
+        findsOneWidget,
+      );
+    });
+
+    group('일정 수정', () {
+      ScheduleRead recurring({String? rule = 'FREQ=WEEKLY', DateTime? until}) =>
+          makeSchedule(
+            id: 'schedule-1',
+            title: '회의',
+            startTime: start.toUtc(),
+            endTime: end.toUtc(),
+            recurrenceRule: rule,
+          ).copyWith(recurrenceEnd: until);
+
+      testWidgets('반복 일정을 열면 지금 반복과 종료를 보인다', (tester) async {
+        await openEdit(
+          tester,
+          recurring(
+            until: DateTime(now.year, now.month, 28, 23, 59, 59).toUtc(),
+          ),
+        );
+
+        expect(
+          find.descendant(of: picker('반복'), matching: find.text(weekly(start))),
+          findsOneWidget,
+        );
+        expect(find.text('${now.year}년 ${now.month}월 28일까지'), findsOneWidget);
+      });
+
+      testWidgets('반복 안 함으로 바꾸면 두 칸을 null로 보낸다', (tester) async {
+        await openEdit(tester, recurring());
+        await choose(tester, '반복', '반복 안 함');
+        await tapVisible(tester, find.text('수정'));
+
+        final (_, body, options) = schedules.updated.single;
+        expect(body.recurrenceRule, isNull);
+        expect(explicitNullFields(options), [
+          'recurrence_rule',
+          'recurrence_end',
+        ]);
+      });
+
+      testWidgets('시작을 종료 날짜 뒤로 옮기면 종료 날짜를 시작 날짜로 밀어 함께 보낸다', (tester) async {
+        await openEdit(
+          tester,
+          recurring(
+            until: DateTime(now.year, now.month, 12, 23, 59, 59).toUtc(),
+          ),
+        );
+        await moveStartTo(tester, 20);
+
+        expect(find.text('${now.year}년 ${now.month}월 20일까지'), findsOneWidget);
+        await tapVisible(tester, find.text('수정'));
+
+        final (_, body, _) = schedules.updated.single;
+        expect(
+          body.recurrenceEnd,
+          DateTime(now.year, now.month, 20, 23, 59, 59).toUtc(),
+        );
+        expect(body.recurrenceRule, 'FREQ=WEEKLY');
+      });
+
+      testWidgets('폼으로 고를 수 없는 규칙은 풀어 쓰고, 제목만 고치면 반복을 보내지 않는다', (tester) async {
+        await openEdit(tester, recurring(rule: 'FREQ=MONTHLY;BYDAY=2TU'));
+
+        expect(find.text('매월 둘째 화요일'), findsOneWidget);
+        expect(picker('반복 종료'), findsNothing);
+        await tester.enterText(field('제목'), '회의 2');
+        await tapVisible(tester, find.text('수정'));
+
+        final (_, body, options) = schedules.updated.single;
+        expect(body, const ScheduleUpdate(title: '회의 2'));
+        expect(explicitNullFields(options), isEmpty);
+      });
+    });
+  });
+
+  group('할 일과 연결된 일정', () {
+    Finder picker(String label) => find.widgetWithText(AppPickerField, label);
+    const question = '반복 일정은 할 일 마감일과 연결할 수 없어요. 할 일의 마감일을 어떻게 할까요?';
+
+    ScheduleRead linked() => makeSchedule(
+      id: 'schedule-1',
+      title: '보고서 마감',
+      startTime: start.toUtc(),
+      endTime: end.toUtc(),
+      sourceTodoId: 'todo-1',
+    );
+
+    Future<void> makeDaily(WidgetTester tester) async {
+      await tapVisible(tester, picker('반복'));
+      await tapVisible(tester, find.text('매일').last);
+      await tapVisible(tester, find.text('수정'));
+    }
+
+    testWidgets('반복으로 바꿔 수정을 누르면 할 일 마감일 처리를 묻고, 고른 처리를 함께 보낸다', (
+      tester,
+    ) async {
+      await openEdit(tester, linked());
+      await makeDaily(tester);
+
+      expect(find.text(question), findsOneWidget);
+      expect(schedules.updated, isEmpty);
+      await tapVisible(tester, find.text('마감일 유지'));
+
+      final (_, body, _) = schedules.updated.single;
+      expect(body.recurrenceRule, 'FREQ=DAILY');
+      expect(body.sourceTodoPolicy, SourceTodoPolicy.keepDeadline);
+      expect(find.text('일정 수정'), findsNothing);
+    });
+
+    testWidgets('마감일 처리 질문을 닫으면 보내지 않고 입력 시트로 돌아간다', (tester) async {
+      await openEdit(tester, linked());
+      await makeDaily(tester);
+      await tapVisible(tester, find.widgetWithText(TextButton, '취소'));
+
+      expect(schedules.updated, isEmpty);
+      expect(find.text('일정 수정'), findsOneWidget);
+      expect(
+        find.descendant(of: picker('반복'), matching: find.text('매일')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('반복을 건드리지 않고 시간만 옮기면 묻지 않고 마감일 처리도 보내지 않는다', (tester) async {
+      await openEdit(tester, linked());
+      await tapVisible(tester, picker('시작'));
+      await tapVisible(tester, find.text('20'));
+      await tapVisible(tester, find.text('확인'));
+      await tapVisible(tester, find.text('확인'));
+      await tapVisible(tester, find.text('수정'));
+
+      expect(find.text(question), findsNothing);
+      final (_, body, _) = schedules.updated.single;
+      expect(body.sourceTodoPolicy, isNull);
+      expect(body.toJson().containsKey('source_todo_policy'), isFalse);
+    });
+
+    testWidgets('이미 반복인 일정의 반복을 바꿀 때는 묻지 않는다', (tester) async {
+      await openEdit(tester, linked().copyWith(recurrenceRule: 'FREQ=WEEKLY'));
+      await makeDaily(tester);
+
+      expect(find.text(question), findsNothing);
+      expect(schedules.updated.single.$2.sourceTodoPolicy, isNull);
+    });
+  });
+
+  group('태그', () {
+    Finder chip(String name) => find.widgetWithText(FilterChip, name);
+
+    testWidgets('태그 칩을 누르면 고른 태그를 보낸다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await tapVisible(tester, chip('보고'));
+      await tester.enterText(field('제목'), '주간 보고');
+      await tapVisible(tester, find.widgetWithText(FilledButton, '저장'));
+
+      expect(schedules.created.single.tagIds, ['tag-report']);
+    });
+
+    testWidgets('붙은 태그를 모두 빼고 고치면 빈 목록을 보낸다', (tester) async {
+      await openEdit(
+        tester,
+        makeSchedule(
+          id: 'schedule-1',
+          title: '주간 보고',
+          startTime: start.toUtc(),
+          endTime: end.toUtc(),
+          tags: [makeTag(id: 'tag-report', name: '보고', groupId: 'group-work')],
+        ),
+      );
+
+      expect(tester.widget<FilterChip>(chip('보고')).selected, isTrue);
+      await tapVisible(tester, chip('보고'));
+      await tapVisible(tester, find.text('수정'));
+
+      final (_, body, _) = schedules.updated.single;
+      expect(body.tagIds, isEmpty);
+      expect(body.toJson()['tag_ids'], <String>[]);
+    });
+
+    testWidgets('할 일과 연결된 일정에는 태그 칸이 없고 태그를 보내지 않는다', (tester) async {
+      await openEdit(
+        tester,
+        makeSchedule(
+          id: 'schedule-1',
+          title: '보고서 마감',
+          startTime: start.toUtc(),
+          endTime: end.toUtc(),
+          sourceTodoId: 'todo-1',
+          tags: [makeTag(id: 'tag-report', name: '보고', groupId: 'group-work')],
+        ),
+      );
+
+      expect(find.text('태그'), findsNothing);
+      expect(chip('보고'), findsNothing);
+      await tester.enterText(field('제목'), '보고서 마감 2');
+      await tapVisible(tester, find.text('수정'));
+      expect(
+        schedules.updated.single.$2.toJson().containsKey('tag_ids'),
+        isFalse,
+      );
+    });
+  });
+
+  group('상태', () {
+    Finder chip(String label) => find.widgetWithText(ChoiceChip, label);
+
+    testWidgets('새 일정에는 상태 칸이 없다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+
+      expect(find.byType(ChoiceChip), findsNothing);
+    });
+
+    testWidgets('고칠 때 지금 상태가 골라져 있고, 확정을 누르면 상태만 보낸다', (tester) async {
+      await openEdit(
+        tester,
+        makeSchedule(
+          id: 'schedule-1',
+          title: '회의',
+          startTime: start.toUtc(),
+          endTime: end.toUtc(),
+        ),
+      );
+
+      expect(tester.widget<ChoiceChip>(chip('예정')).selected, isTrue);
+      await tapVisible(tester, chip('확정'));
+      await tapVisible(tester, find.text('수정'));
+
+      final (_, body, _) = schedules.updated.single;
+      expect(body, const ScheduleUpdate(state: ScheduleState.confirmed));
+    });
+
+    testWidgets('상태를 바꿨다가 처음 상태로 되돌리면 상태를 보내지 않는다', (tester) async {
+      await openEdit(
+        tester,
+        makeSchedule(
+          id: 'schedule-1',
+          title: '회의',
+          startTime: start.toUtc(),
+          endTime: end.toUtc(),
+          state: ScheduleState.confirmed,
+        ),
+      );
+      await tapVisible(tester, chip('취소'));
+      await tapVisible(tester, chip('확정'));
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.updated, isEmpty);
+    });
+  });
+
+  group('할 일도 만들기', () {
+    Finder toggle() => find.widgetWithText(SwitchListTile, '할 일도 만들기');
+    Finder picker(String label) => find.widgetWithText(AppPickerField, label);
+    const blockedNote = '반복 일정에는 할 일을 함께 만들 수 없어요';
+
+    Future<void> save(WidgetTester tester) async {
+      await tester.enterText(field('제목'), '보고서 쓰기');
+      await tapVisible(tester, find.widgetWithText(FilledButton, '저장'));
+    }
+
+    testWidgets('처음에는 꺼져 있고 목록 칸이 없으며, 그대로 만들면 할 일 옵션을 보내지 않는다', (
+      tester,
+    ) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+
+      expect(tester.widget<SwitchListTile>(toggle()).value, isFalse);
+      expect(picker('할 일 목록'), findsNothing);
+      await save(tester);
+
+      expect(schedules.created.single.createTodoOptions, isNull);
+    });
+
+    testWidgets('켜고 목록을 고르지 않으면 기본 목록으로 만들라고 보낸다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await tapVisible(tester, toggle());
+
+      expect(
+        find.descendant(of: picker('할 일 목록'), matching: find.text('기본')),
+        findsOneWidget,
+      );
+      await save(tester);
+
+      expect(
+        schedules.created.single.createTodoOptions,
+        const CreateTodoOptions(),
+      );
+    });
+
+    testWidgets('켜고 목록을 고르면 그 목록을 보낸다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await tapVisible(tester, toggle());
+      await tapVisible(tester, picker('할 일 목록'));
+      await tapVisible(tester, find.text('공부'));
+      await save(tester);
+
+      expect(
+        schedules.created.single.createTodoOptions,
+        const CreateTodoOptions(todoGroupId: 'group-study'),
+      );
+    });
+
+    testWidgets('켠 뒤 반복을 고르면 꺼지고 누를 수 없으며 까닭을 보이고, 할 일 옵션 없이 반복만 보낸다', (
+      tester,
+    ) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await tapVisible(tester, toggle());
+      await tapVisible(tester, picker('반복'));
+      await tapVisible(tester, find.text('매일').last);
+
+      final tile = tester.widget<SwitchListTile>(toggle());
+      expect(tile.value, isFalse);
+      expect(tile.onChanged, isNull);
+      expect(find.text(blockedNote), findsOneWidget);
+      expect(picker('할 일 목록'), findsNothing);
+      await save(tester);
+
+      expect(schedules.created.single.recurrenceRule, 'FREQ=DAILY');
+      expect(schedules.created.single.createTodoOptions, isNull);
+    });
+
+    testWidgets('반복을 반복 안 함으로 되돌리면 다시 켤 수 있고, 저절로 켜지지는 않는다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+      await tapVisible(tester, toggle());
+      await tapVisible(tester, picker('반복'));
+      await tapVisible(tester, find.text('매일').last);
+      await tapVisible(tester, picker('반복'));
+      await tapVisible(tester, find.text('반복 안 함').last);
+
+      final tile = tester.widget<SwitchListTile>(toggle());
+      expect(tile.value, isFalse);
+      expect(tile.onChanged, isNotNull);
+      expect(find.text(blockedNote), findsNothing);
+    });
+
+    testWidgets('수정 시트에는 할 일도 만들기가 없다', (tester) async {
+      await openEdit(
+        tester,
+        makeSchedule(
+          id: 'schedule-1',
+          startTime: start.toUtc(),
+          endTime: end.toUtc(),
+        ),
+      );
+
+      expect(toggle(), findsNothing);
+    });
+  });
+
+  group('반복 일정의 한 날짜 고치기', () {
+    const note = '모든 반복 일정에 적용';
+    Finder picker(String label) => find.widgetWithText(AppPickerField, label);
+    Finder chip(String label) => find.widgetWithText(ChoiceChip, label);
+    const dayNames = ['월', '화', '수', '목', '금', '토', '일'];
+
+    // 원본은 이번 달 10일에 시작해 매주 반복하고, 고치는 날짜는 그 다음 주(17일)다
+    final instance = DateTime(now.year, now.month, 17, 9);
+    ScheduleRead series() => makeSchedule(
+      id: 'series-1',
+      title: '주간 회의',
+      startTime: start.toUtc(),
+      endTime: end.toUtc(),
+      recurrenceRule: 'FREQ=WEEKLY',
+      tags: [makeTag(id: 'tag-team', name: '팀', groupId: 'group-work')],
+    );
+    ScheduleRead occurrence() => makeSchedule(
+      id: 'occurrence-x',
+      title: '주간 회의',
+      startTime: instance.toUtc(),
+      endTime: instance.add(const Duration(hours: 1)).toUtc(),
+      tags: [makeTag(id: 'tag-team', name: '팀', groupId: 'group-work')],
+    ).copyWith(parentId: 'series-1', instanceStart: instance.toUtc());
+
+    Future<void> openOccurrence(WidgetTester tester) async {
+      schedules.schedules.add(series());
+      await openEdit(tester, occurrence());
+    }
+
+    String occurrenceCall(String method) =>
+        '$method:series-1@${instance.toUtc().toIso8601String()}';
+
+    testWidgets('원본의 반복·상태를 보이고, 두 칸 아래에 모든 반복 일정에 적용된다고 보인다', (tester) async {
+      await openOccurrence(tester);
+
+      expect(schedules.calls, contains('get:series-1'));
+      expect(
+        find.descendant(
+          of: picker('반복'),
+          matching: find.text('매주 ${dayNames[start.weekday - 1]}요일'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<ChoiceChip>(chip('예정')).selected, isTrue);
+      expect(find.text(note), findsNWidgets(2));
+      expect(find.textContaining('17일'), findsNWidgets(2));
+    });
+
+    testWidgets('제목만 고치면 그 날짜에만 보낸다', (tester) async {
+      await openOccurrence(tester);
+      await tester.enterText(field('제목'), '이번 주는 짧게');
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.calls.where((c) => c.startsWith('patch')), [
+        occurrenceCall('patch'),
+      ]);
+      expect(
+        schedules.updated.single.$2,
+        const ScheduleUpdate(title: '이번 주는 짧게'),
+      );
+      expect(find.text('일정 수정'), findsNothing);
+    });
+
+    testWidgets('상태만 바꾸면 원본에만 보낸다', (tester) async {
+      await openOccurrence(tester);
+      await tapVisible(tester, chip('취소'));
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.calls.where((c) => c.startsWith('patch')), [
+        'patch:series-1',
+      ]);
+      expect(
+        schedules.updated.single.$2,
+        const ScheduleUpdate(state: ScheduleState.cancelled),
+      );
+    });
+
+    testWidgets('제목과 반복을 함께 고치면 그 날짜 먼저, 원본은 다음에 보낸다', (tester) async {
+      await openOccurrence(tester);
+      await tapVisible(tester, picker('반복'));
+      await tapVisible(tester, find.text('반복 안 함').last);
+      await tester.enterText(field('제목'), '이번 주는 짧게');
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.calls.where((c) => c.startsWith('patch')), [
+        occurrenceCall('patch'),
+        'patch:series-1',
+      ]);
+      final (_, seriesBody, options) = schedules.updated.last;
+      expect(seriesBody.title, isNull);
+      expect(explicitNullFields(options), [
+        'recurrence_rule',
+        'recurrence_end',
+      ]);
+    });
+
+    testWidgets('그 날짜의 시간을 옮겨도 반복 칸은 원본 요일 그대로이고 원본에 보내지 않는다', (tester) async {
+      await openOccurrence(tester);
+      await tapVisible(tester, picker('시작'));
+      await tapVisible(tester, find.text('18'));
+      await tapVisible(tester, find.text('확인'));
+      await tapVisible(tester, find.text('확인'));
+
+      expect(
+        find.descendant(
+          of: picker('반복'),
+          matching: find.text('매주 ${dayNames[start.weekday - 1]}요일'),
+        ),
+        findsOneWidget,
+      );
+      await tapVisible(tester, find.text('수정'));
+      expect(schedules.calls.where((c) => c.startsWith('patch')), [
+        occurrenceCall('patch'),
+      ]);
+    });
+
+    testWidgets('원본에 보내지 못하면 반복·상태를 저장하지 못했다고 알리고 시트를 둔다', (tester) async {
+      await openOccurrence(tester);
+      schedules.failingCalls.add('patch:series-1');
+      await tapVisible(tester, chip('확정'));
+      await tester.enterText(field('제목'), '이번 주는 짧게');
+      await tapVisible(tester, find.text('수정'));
+
+      expect(find.text('상태를 저장하지 못했습니다. 이 날짜의 변경은 저장했습니다'), findsOneWidget);
+      expect(find.text('일정 수정'), findsOneWidget);
+      expect(schedules.updated.single.$2.title, '이번 주는 짧게');
+    });
+
+    testWidgets('그 날짜에 보내지 못해도 원본에는 보내고, 저장하지 못한 쪽을 알린다', (tester) async {
+      await openOccurrence(tester);
+      schedules.failingCalls.add(occurrenceCall('patch'));
+      await tapVisible(tester, chip('확정'));
+      await tester.enterText(field('제목'), '이번 주는 짧게');
+      await tapVisible(tester, find.text('수정'));
+
+      expect(find.text('이 날짜의 변경을 저장하지 못했습니다. 상태는 저장했습니다'), findsOneWidget);
+      expect(schedules.updated.single.$1, 'series-1');
+    });
+
+    testWidgets('원본을 불러오지 못하면 반복·상태를 누를 수 없고, 그 날짜의 칸만 보낸다', (tester) async {
+      await openEdit(tester, occurrence());
+
+      expect(find.text('반복을 불러오지 못했습니다'), findsOneWidget);
+      expect(tester.widget<ChoiceChip>(chip('예정')).onSelected, isNull);
+      await tester.enterText(field('제목'), '이번 주는 짧게');
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.calls.where((c) => c.startsWith('patch')), [
+        occurrenceCall('patch'),
+      ]);
+    });
+
+    testWidgets('원본 반복 일정을 바로 열어 고치면 원본 한 곳에만 보내고 안내를 보이지 않는다', (tester) async {
+      await openEdit(tester, series());
+
+      expect(find.text(note), findsNothing);
+      await tapVisible(tester, chip('확정'));
+      await tester.enterText(field('제목'), '주간 회의 2');
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.calls.where((c) => c.startsWith('patch')), [
+        'patch:series-1',
+      ]);
+      expect(
+        schedules.updated.single.$2,
+        const ScheduleUpdate(title: '주간 회의 2', state: ScheduleState.confirmed),
+      );
     });
   });
 }

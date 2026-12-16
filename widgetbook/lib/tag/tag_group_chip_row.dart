@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_tag_group_row.dart';
+import 'package:momeet/features/tag/presentation/widgets/tag_group_chip_row.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/domain/tag_group_with_tags.dart';
 import 'package:momeet_widgetbook/calendar/samples_plan.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(name: '태그 그룹 줄', type: TodoTagGroupRow, path: '[할 일]')
-Widget todoTagGroupRow(BuildContext context) {
+@widgetbook.UseCase(name: '태그 그룹 줄', type: TagGroupChipRow, path: '[태그 관리]')
+Widget tagGroupChipRow(BuildContext context) {
   final knobs = context.knobs;
   final count = knobs.int.slider(
     label: '태그 수',
@@ -28,7 +28,7 @@ Widget todoTagGroupRow(BuildContext context) {
     ),
     tags: [if (longTag) planLongTag, ...planTags.take(count)],
   );
-  // 할 일 폼 시트의 태그 칸 여백. 노브를 바꾸면 처음 고른 태그로 다시 시작한다
+  // 할 일·일정 입력 시트의 태그 칸 여백. 노브를 바꾸면 처음 고른 태그로 다시 시작한다
   return SingleChildScrollView(
     padding: const EdgeInsets.all(24),
     child: _TagGroupDemo(
@@ -53,7 +53,7 @@ class _TagGroupDemoState extends State<_TagGroupDemo> {
 
   @override
   Widget build(BuildContext context) {
-    return TodoTagGroupRow(
+    return TagGroupChipRow(
       group: widget.group,
       selectedTagIds: _selected,
       onToggle: (id, selected) =>

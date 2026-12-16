@@ -377,7 +377,9 @@ void main() {
       );
       await tapVisible(tester, find.text('수정').last);
 
-      expect(schedules.calls.last, 'patch:$occurrenceCall');
+      expect(schedules.calls.where((call) => call.startsWith('patch')), [
+        'patch:$occurrenceCall',
+      ]);
       expect(schedules.updated.single.$2.title, '주간 회의 2');
     }, variant: webLike);
 

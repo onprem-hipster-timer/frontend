@@ -43,6 +43,8 @@ void main() {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         schedulesApiProvider.overrideWithValue(FakeSchedulesClient()),
+        tagsApiProvider.overrideWithValue(FakeTagsClient()),
+        todosApiProvider.overrideWithValue(FakeTodosClient()),
         calendarSettingsProvider.overrideWith(_FixedSettings.new),
         currentHolidaysProvider.overrideWith((ref) async => const []),
       ],

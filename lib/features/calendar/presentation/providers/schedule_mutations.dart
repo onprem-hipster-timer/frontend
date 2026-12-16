@@ -38,6 +38,8 @@ class ScheduleMutations extends _$ScheduleMutations {
         body: data,
       );
       ref.invalidate(currentSchedulesProvider);
+      // 함께 만든 할 일은 기본 그룹이 이때 처음 생길 수 있어 할 일 목록 전체를 무효화한다
+      if (data.createTodoOptions != null) ref.invalidate(todosProvider);
       debugPrint('일정이 성공적으로 생성되었습니다: ${createdSchedule.id}');
       return createdSchedule;
     } catch (error) {
@@ -50,10 +52,14 @@ class ScheduleMutations extends _$ScheduleMutations {
   ///
   /// [address] 수정할 일정
   /// [data] 수정할 일정 정보
+  /// [sourceTodoChanged] 할 일과의 연결을 끊는 수정이면 true (할 일의 마감일이 바뀐다)
+  ///
+  /// 반복 일정의 원본을 고치면 회차도 바뀌므로 일정 상세는 모두 다시 받는다.
   Future<void> updateSchedule(
     ScheduleAddress address,
     ScheduleUpdate data, {
     RequestOptions? options,
+    bool sourceTodoChanged = false,
   }) async {
     try {
       final api = ref.read(schedulesApiProvider);
@@ -65,6 +71,8 @@ class ScheduleMutations extends _$ScheduleMutations {
             options: options,
           );
       ref.invalidate(currentSchedulesProvider);
+      ref.invalidate(scheduleDetailProvider);
+      if (sourceTodoChanged) ref.invalidate(todosProvider);
       debugPrint('일정이 성공적으로 수정되었습니다: ${updatedSchedule.id}');
     } catch (error) {
       debugPrint('일정 수정 실패: $error');

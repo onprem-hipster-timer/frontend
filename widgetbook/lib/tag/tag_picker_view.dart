@@ -1,18 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show AsyncData, AsyncError, AsyncLoading, AsyncValue;
 import 'package:material_ui/material_ui.dart';
-import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_tag_picker_view.dart';
+import 'package:momeet/features/tag/presentation/widgets/tag_picker_view.dart';
 import 'package:momeet/shared/domain/tag_group_with_tags.dart';
 import 'package:momeet_widgetbook/calendar/samples_plan.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-import 'samples_todo.dart';
+import 'package:momeet_widgetbook/todo/samples_todo.dart';
 
 enum _Load { done, empty, loading, failed }
 
-@widgetbook.UseCase(name: '할 일 태그 고르기', type: TodoTagPickerView, path: '[할 일]')
-Widget todoTagPickerView(BuildContext context) {
+@widgetbook.UseCase(name: '태그 고르기', type: TagPickerView, path: '[태그 관리]')
+Widget tagPickerView(BuildContext context) {
   final knobs = context.knobs;
   final load = knobs.object.dropdown(
     label: '상태',
@@ -45,7 +45,7 @@ Widget todoTagPickerView(BuildContext context) {
     _Load.loading => const AsyncLoading(),
     _Load.failed => AsyncError(Exception('연결 시간 초과'), StackTrace.empty),
   };
-  // 할 일 입력 시트의 칸 여백. 칩을 누르면 고른 태그가 위에 모인다.
+  // 할 일·일정 입력 시트의 칸 여백. 칩을 누르면 고른 태그가 위에 모인다.
   // 새 태그·첫 태그 만들기를 누르면 앱에서는 태그 입력 시트가 열린다
   return SingleChildScrollView(
     padding: const EdgeInsets.all(24),
@@ -68,7 +68,7 @@ class _TagDemoState extends State<_TagDemo> {
 
   @override
   Widget build(BuildContext context) {
-    return TodoTagPickerView(
+    return TagPickerView(
       tagGroups: widget.tagGroups,
       selectedTagIds: _selected,
       onToggle: (id, selected) =>
