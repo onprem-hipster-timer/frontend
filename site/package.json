@@ -26,6 +26,8 @@
     "@chromatic-com/storybook": "5.6.1",
     "@eslint/js": "^10.0.1",
     "@inlang/paraglide-js": "^3.2.2",
+    "@inlang/plugin-m-function-matcher": "2.4.6",
+    "@inlang/plugin-message-format": "4.6.4",
     "@oxlint/plugins": "1.96.0",
     "@storybook/addon-a11y": "^10.6.10",
     "@storybook/addon-docs": "^10.6.10",
