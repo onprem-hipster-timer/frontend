@@ -475,6 +475,9 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
   /// 설정하면 쓰기 요청이 이 오류로 실패한다.
   Object? writeError;
 
+  /// 이 요청(예: `patch:series-1`, [calls]와 같은 모양)만 서버 오류로 실패한다
+  final failingCalls = <String>{};
+
   /// 목록 조회마다 받은 `scope`.
   final readScopes = <ResourceScope?>[];
 
@@ -575,6 +578,9 @@ class FakeSchedulesClient extends Fake implements SchedulesClient {
   }) async {
     _call('patch', scheduleId, instanceStart);
     _failWrite();
+    if (failingCalls.contains(calls.last)) {
+      throw httpError('/v1/schedules/$scheduleId', 500);
+    }
     updated.add((scheduleId, body, options));
     final index = _indexOf(scheduleId, instanceStart);
     final old = schedules[index];

@@ -1,4 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncValue;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/features/tag/presentation/widgets/tag_picker_view.dart';
 import 'package:momeet/shared/domain/tag_group_with_tags.dart';
@@ -20,6 +20,7 @@ import 'package:momeet/features/visibility/presentation/widgets/visibility_tile.
 /// FloatingActionButton을 눌렀을 때 올라오는 Bottom Sheet 내부에서 사용됩니다.
 /// 일시(시작/종료)와 종일, 반복, 태그, 상태(수정만), 할 일도 만들기([todoGroups]를 줄 때), 공유 범위, 설명, 제목 순으로 입력받아 새로운 일정을 생성하거나 기존 일정을 수정합니다.
 /// 고르기 쉬운 칸을 위에, 글을 쓰는 칸을 아래에 둔다. 칸과 시간을 검사한 뒤 다듬은 제목·설명과 고른 시간으로 [onSubmit]을 부르고, [busy]인 동안은 버튼에 진행 표시를 둔다.
+/// 반복 일정의 회차를 고치면 반복·상태 칸에 모든 반복 일정에 적용된다고 늘 보인다.
 /// 태그는 [tagGroups]에서 고르고, 할 일과 연결된 일정은 할 일의 태그를 따르므로 태그 칸이 없다.
 /// [onEditVisibility]를 주면 칸 맨 아래에 고른 공유 범위 [visibilityLevel]의 줄을 두고, 누르면 그것을 부른다.
 class ScheduleFormSheetView extends StatefulWidget {
@@ -34,6 +35,9 @@ class ScheduleFormSheetView extends StatefulWidget {
 
   /// 수정할 기존 일정 (수정 모드인 경우)
   final ScheduleRead? existingSchedule;
+
+  /// [existingSchedule]가 반복 일정의 회차면 그 원본 일정. 반복·상태 칸은 이것을 보이고 고친다
+  final AsyncValue<ScheduleRead>? series;
 
   final AsyncValue<List<TagGroupWithTags>> tagGroups;
 
@@ -55,6 +59,7 @@ class ScheduleFormSheetView extends StatefulWidget {
     this.initialEndTime,
     this.initialTitle,
     this.existingSchedule,
+    this.series,
     required this.tagGroups,
     required this.onCreateTag,
     this.todoGroups,
@@ -69,24 +74,30 @@ class ScheduleFormSheetView extends StatefulWidget {
 }
 
 class _ScheduleFormSheetViewState extends State<ScheduleFormSheetView> {
-  // Form 관리
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _titleController;
-  late final TextEditingController _descriptionController;
+  late final _titleController = TextEditingController(
+    text: widget.existingSchedule?.title ?? widget.initialTitle,
+  );
+  late final _descriptionController = TextEditingController(
+    text: widget.existingSchedule?.description,
+  );
 
-  late ScheduleTimeRange _range;
+  late var _range = _initialRange(widget);
 
-  /// 고른 반복. 반복 일정의 회차는 원본을 고쳐야 하므로 고르지 않는다(null)
-  ScheduleRecurrence? _recurrence;
+  /// 반복 일정의 회차를 고친다. 반복·상태는 원본 일정([ScheduleFormSheetView.series])의 것이다
+  late final _isOccurrence = widget.existingSchedule?.parentId != null;
+
+  /// 고른 반복. 회차에서 원본 일정을 아직 받지 못했으면 null
+  late ScheduleRecurrence? _recurrence = _initialRecurrence(widget);
 
   /// 앱이 반복·종료 칸을 고친 횟수. 바뀌면 그 칸을 잠깐 밝힌다
   var _ruleFlash = 0;
   var _endFlash = 0;
 
-  /// 고른 상태. 새 일정은 상태 칸이 없다(서버가 예정으로 만든다)
-  late var _state = widget.existingSchedule?.parentId == null
-      ? widget.existingSchedule?.state
-      : null;
+  /// 고른 상태. 새 일정은 상태 칸이 없다(서버가 예정으로 만든다). 회차는 원본 일정의 상태다
+  late var _state = _isOccurrence
+      ? widget.series?.value?.state
+      : widget.existingSchedule?.state;
 
   /// 할 일도 만들지와 넣을 목록(null이면 기본 목록)
   var _createTodo = false;
@@ -98,47 +109,19 @@ class _ScheduleFormSheetViewState extends State<ScheduleFormSheetView> {
       ? null
       : {...?widget.existingSchedule?.tags.map((tag) => tag.id)};
 
+  /// 반복의 첫 시작. 회차면 원본 일정의 시작이다
+  DateTime get _anchor => _isOccurrence
+      ? widget.series?.value?.startTime ?? _range.start
+      : _range.start;
+
   @override
-  void initState() {
-    super.initState();
-
-    _titleController = TextEditingController(text: widget.initialTitle);
-    _descriptionController = TextEditingController();
-
-    // 기존 일정 데이터가 있으면 사용, 없으면 초기값 설정
-    if (widget.existingSchedule != null) {
-      final schedule = widget.existingSchedule!;
-
-      // 폼 데이터 초기화
-      _titleController.text = schedule.title;
-      _descriptionController.text = schedule.description ?? '';
-
-      final start = schedule.startTime.toLocal();
-      final end = schedule.endTime.toLocal();
-      _range = (start: start, end: end, allDay: fmt.isAllDay(start, end));
-      if (schedule.parentId == null) {
-        _recurrence = ScheduleRecurrence.fromFields(
-          schedule.recurrenceRule,
-          schedule.recurrenceEnd,
-          anchor: schedule.startTime,
-        );
-      }
-    } else {
-      // 새 일정 생성 모드
-      final now = DateTime.now();
-      final roundedNow = DateTime(
-        now.year,
-        now.month,
-        now.day,
-        now.hour,
-        (now.minute ~/ 15) * 15, // 15분 단위로 반올림
-      );
-
-      final start = widget.initialStartTime ?? roundedNow;
-      final end = widget.initialEndTime ?? start.add(const Duration(hours: 1));
-      // 받은 시각이 그날 00:00부터 마지막 날 23:59까지면 종일로 연다
-      _range = (start: start, end: end, allDay: fmt.isAllDay(start, end));
-      _recurrence = const NoRecurrence();
+  void didUpdateWidget(ScheduleFormSheetView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 원본 일정을 처음 받으면 그 반복·상태로 채운다
+    final series = widget.series?.value;
+    if (_isOccurrence && series != null && oldWidget.series?.value == null) {
+      _recurrence ??= _initialRecurrence(widget);
+      _state ??= series.state;
     }
   }
 
@@ -151,21 +134,27 @@ class _ScheduleFormSheetViewState extends State<ScheduleFormSheetView> {
 
   @override
   Widget build(BuildContext context) {
+    final isEdit = widget.existingSchedule != null;
+    final seriesNote = _isOccurrence ? '모든 반복 일정에 적용' : null;
     return AppFormSheet(
-      title: widget.existingSchedule != null ? '일정 수정' : '새 일정',
+      title: isEdit ? '일정 수정' : '새 일정',
       formKey: _formKey,
       actions: AppFormActionBar(
-        submitLabel: widget.existingSchedule != null ? '수정' : '저장',
+        submitLabel: isEdit ? '수정' : '저장',
         onSubmit: _submit,
         busy: widget.busy,
       ),
       children: [
         ScheduleTimeRangeFields(value: _range, onChanged: _changeRange),
-        if (_recurrence != null)
+        if (_recurrence != null || _isOccurrence)
           ScheduleRecurrenceFields(
             value: _recurrence,
-            anchor: _range.start,
+            anchor: _anchor,
             onChanged: _changeRecurrence,
+            helperText: seriesNote,
+            errorText: widget.series?.hasError ?? false
+                ? '반복을 불러오지 못했습니다'
+                : null,
             ruleFlash: _ruleFlash,
             endFlash: _endFlash,
           ),
@@ -177,10 +166,11 @@ class _ScheduleFormSheetViewState extends State<ScheduleFormSheetView> {
                 setState(() => selected ? tagIds.add(id) : tagIds.remove(id)),
             onCreateTag: widget.onCreateTag,
           ),
-        if (_state != null)
+        if (isEdit)
           ScheduleStateChips(
             selected: _state,
             onChanged: (state) => setState(() => _state = state),
+            helperText: seriesNote,
           ),
         if (widget.todoGroups case final groups?)
           ScheduleTodoFields(
@@ -209,11 +199,12 @@ class _ScheduleFormSheetViewState extends State<ScheduleFormSheetView> {
     });
   }
 
-  /// 시간을 바꾼다. 반복이 시작을 따라 바뀌거나 끝 날짜를 밀면 그 칸을 밝힌다
+  /// 시간을 바꾼다. 반복이 시작을 따라 바뀌거나 끝 날짜를 밀면 그 칸을 밝힌다.
+  /// 회차의 시간은 그 날짜에만 적용되므로 반복은 그대로 둔다
   void _changeRange(ScheduleTimeRange range) {
     setState(() {
       final recurrence = _recurrence;
-      if (recurrence != null) {
+      if (recurrence != null && !_isOccurrence) {
         final next = recurrenceForNewStart(
           recurrence,
           _range.start,
@@ -229,17 +220,15 @@ class _ScheduleFormSheetViewState extends State<ScheduleFormSheetView> {
 
   /// 칸과 시간을 검사한 뒤 [ScheduleFormSheetView.onSubmit]을 부른다
   void _submit() {
-    // 폼 유효성 검사
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
-
-    // 시간 유효성 검사 (종일이 아닌 경우)
+    if (!_formKey.currentState!.validate()) return;
     if (!_range.allDay && _range.end.isBefore(_range.start)) {
-      _showErrorSnackBar('종료 시간은 시작 시간보다 늦어야 합니다');
+      showAppSnackBar(
+        context,
+        '종료 시간은 시작 시간보다 늦어야 합니다',
+        kind: AppNoticeKind.error,
+      );
       return;
     }
-
     widget.onSubmit((
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim(),
@@ -251,11 +240,43 @@ class _ScheduleFormSheetViewState extends State<ScheduleFormSheetView> {
       todoGroupId: _todoGroupId,
     ));
   }
+}
 
-  /// 에러 스낵바 표시
-  void _showErrorSnackBar(String message) {
-    showAppSnackBar(context, message, kind: AppNoticeKind.error);
+/// 처음 시간. 수정이면 그 일정의 시간, 새 일정이면 받은 시간이나 지금(15분 단위로 내림)부터 1시간.
+/// 그날 00:00부터 마지막 날 23:59까지면 종일로 연다
+ScheduleTimeRange _initialRange(ScheduleFormSheetView widget) {
+  final DateTime start;
+  final DateTime end;
+  if (widget.existingSchedule case final schedule?) {
+    start = schedule.startTime.toLocal();
+    end = schedule.endTime.toLocal();
+  } else {
+    final now = DateTime.now();
+    start =
+        widget.initialStartTime ??
+        DateTime(
+          now.year,
+          now.month,
+          now.day,
+          now.hour,
+          (now.minute ~/ 15) * 15,
+        );
+    end = widget.initialEndTime ?? start.add(const Duration(hours: 1));
   }
+  return (start: start, end: end, allDay: fmt.isAllDay(start, end));
+}
+
+/// 처음 반복. 회차면 원본 일정의 반복이고, 아직 받지 못했으면 null
+ScheduleRecurrence? _initialRecurrence(ScheduleFormSheetView widget) {
+  final existing = widget.existingSchedule;
+  if (existing == null) return const NoRecurrence();
+  final source = existing.parentId == null ? existing : widget.series?.value;
+  if (source == null) return null;
+  return ScheduleRecurrence.fromFields(
+    source.recurrenceRule,
+    source.recurrenceEnd,
+    anchor: source.startTime,
+  );
 }
 
 /// 설명과 제목 칸. 제목은 비울 수 없다

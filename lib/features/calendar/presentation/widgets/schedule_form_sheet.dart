@@ -23,7 +23,9 @@ import 'package:momeet/shared/providers/tag_providers.dart';
 /// 일정 생성/수정을 위한 Modal Bottom Sheet 위젯. 칸은 [ScheduleFormSheetView]
 ///
 /// FloatingActionButton을 눌렀을 때 올라오는 Bottom Sheet 내부에서 사용됩니다.
-/// 제목, 일시(시작/종료), 설명, 종일 옵션을 입력받아 새로운 일정을 생성하거나 기존 일정을 수정합니다.
+/// 일시·반복·태그·상태·설명·제목을 입력받아 새로운 일정을 생성하거나 기존 일정을 수정합니다.
+/// 수정은 바뀐 칸만 보낸다. 반복 일정의 회차면 원본 일정을 읽어 반복·상태를 보이고, 회차의 칸은 회차로,
+/// 반복·상태는 원본 일정으로 나눠 회차 먼저 보낸다. 한쪽만 저장하지 못하면 그쪽을 알리고 시트를 둔다.
 /// 새로 만들면 '일정 보기'(만든 일정의 상세로 이동)가 있는 알림을 띄운다.
 /// 새 일정은 공유 설정 시트로 공유 범위를 미리 고르고, 만든 뒤 그 일정에 보낸다(`PUT /v1/visibility/schedule/{id}`).
 /// 보내지 못하면 일정은 둔 채(나만 보기) 알린다.
@@ -61,6 +63,14 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
   /// 만들고 공유 설정을 보내는 동안
   bool _submitting = false;
 
+  /// 고치는 일정이 반복 일정의 회차면 그 원본 일정의 주소
+  ScheduleAddress? get _seriesAddress {
+    final existing = widget.existingSchedule;
+    final parentId = existing?.parentId;
+    if (parentId == null || existing?.instanceStart == null) return null;
+    return ScheduleAddress(parentId);
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.existingSchedule != null;
@@ -75,6 +85,10 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
       initialEndTime: widget.initialEndTime,
       initialTitle: widget.initialTitle,
       existingSchedule: widget.existingSchedule,
+      series: switch (_seriesAddress) {
+        final address? => ref.watch(scheduleDetailProvider(address)),
+        null => null,
+      },
       tagGroups: ref.watch(tagTreeProvider),
       onCreateTag: (groupId) =>
           createTagFromPicker(context, ref, groupId: groupId),
@@ -129,6 +143,10 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
     final patches = planScheduleEdit(
       existing,
       values,
+      series: switch (_seriesAddress) {
+        final address? => ref.read(scheduleDetailProvider(address)).value,
+        null => null,
+      },
       sourceTodoPolicy: sourceTodoPolicy,
     );
 

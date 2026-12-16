@@ -215,6 +215,37 @@ void main() {
     ),
   );
 
+  // 반복 일정의 한 날짜를 고친다. 반복·상태 칸에 모든 반복 일정에 적용된다는 안내가 붙는다
+  testLayoutAudit(
+    'schedule_form_sheet_occurrence',
+    subject: '반복 일정 한 날짜의 제목·설명·태그',
+    build: (text) {
+      final series = schedules(
+        text.value,
+      ).first.copyWith(id: 'series-0', recurrenceRule: 'FREQ=WEEKLY');
+      final occurrence = series.copyWith(
+        id: 'occurrence-0',
+        recurrenceRule: null,
+        parentId: 'series-0',
+        instanceStart: series.startTime.add(const Duration(days: 7)),
+        startTime: series.startTime.add(const Duration(days: 7)),
+        endTime: series.endTime.add(const Duration(days: 7)),
+      );
+      return wrapWithApp(
+        overrides: [
+          ...formOverrides(text.value),
+          scheduleDetailProvider(
+            ScheduleAddress('series-0'),
+          ).overrideWith((ref) async => series),
+        ],
+      )(
+        SingleChildScrollView(
+          child: ScheduleFormSheet(existingSchedule: occurrence),
+        ),
+      );
+    },
+  );
+
   testLayoutAudit(
     'schedule_form_sheet_new',
     subject: '일정 제목·태그',

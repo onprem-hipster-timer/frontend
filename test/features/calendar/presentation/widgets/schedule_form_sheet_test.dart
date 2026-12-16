@@ -1341,4 +1341,174 @@ void main() {
       expect(toggle(), findsNothing);
     });
   });
+
+  group('반복 일정의 한 날짜 고치기', () {
+    const note = '모든 반복 일정에 적용';
+    Finder picker(String label) => find.widgetWithText(AppPickerField, label);
+    Finder chip(String label) => find.widgetWithText(ChoiceChip, label);
+    const dayNames = ['월', '화', '수', '목', '금', '토', '일'];
+
+    // 원본은 이번 달 10일에 시작해 매주 반복하고, 고치는 날짜는 그 다음 주(17일)다
+    final instance = DateTime(now.year, now.month, 17, 9);
+    ScheduleRead series() => makeSchedule(
+      id: 'series-1',
+      title: '주간 회의',
+      startTime: start.toUtc(),
+      endTime: end.toUtc(),
+      recurrenceRule: 'FREQ=WEEKLY',
+      tags: [makeTag(id: 'tag-team', name: '팀', groupId: 'group-work')],
+    );
+    ScheduleRead occurrence() => makeSchedule(
+      id: 'occurrence-x',
+      title: '주간 회의',
+      startTime: instance.toUtc(),
+      endTime: instance.add(const Duration(hours: 1)).toUtc(),
+      tags: [makeTag(id: 'tag-team', name: '팀', groupId: 'group-work')],
+    ).copyWith(parentId: 'series-1', instanceStart: instance.toUtc());
+
+    Future<void> openOccurrence(WidgetTester tester) async {
+      schedules.schedules.add(series());
+      await openEdit(tester, occurrence());
+    }
+
+    String occurrenceCall(String method) =>
+        '$method:series-1@${instance.toUtc().toIso8601String()}';
+
+    testWidgets('원본의 반복·상태를 보이고, 두 칸 아래에 모든 반복 일정에 적용된다고 보인다', (tester) async {
+      await openOccurrence(tester);
+
+      expect(schedules.calls, contains('get:series-1'));
+      expect(
+        find.descendant(
+          of: picker('반복'),
+          matching: find.text('매주 ${dayNames[start.weekday - 1]}요일'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<ChoiceChip>(chip('예정')).selected, isTrue);
+      expect(find.text(note), findsNWidgets(2));
+      expect(find.textContaining('17일'), findsNWidgets(2));
+    });
+
+    testWidgets('제목만 고치면 그 날짜에만 보낸다', (tester) async {
+      await openOccurrence(tester);
+      await tester.enterText(field('제목'), '이번 주는 짧게');
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.calls.where((c) => c.startsWith('patch')), [
+        occurrenceCall('patch'),
+      ]);
+      expect(
+        schedules.updated.single.$2,
+        const ScheduleUpdate(title: '이번 주는 짧게'),
+      );
+      expect(find.text('일정 수정'), findsNothing);
+    });
+
+    testWidgets('상태만 바꾸면 원본에만 보낸다', (tester) async {
+      await openOccurrence(tester);
+      await tapVisible(tester, chip('취소'));
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.calls.where((c) => c.startsWith('patch')), [
+        'patch:series-1',
+      ]);
+      expect(
+        schedules.updated.single.$2,
+        const ScheduleUpdate(state: ScheduleState.cancelled),
+      );
+    });
+
+    testWidgets('제목과 반복을 함께 고치면 그 날짜 먼저, 원본은 다음에 보낸다', (tester) async {
+      await openOccurrence(tester);
+      await tapVisible(tester, picker('반복'));
+      await tapVisible(tester, find.text('반복 안 함').last);
+      await tester.enterText(field('제목'), '이번 주는 짧게');
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.calls.where((c) => c.startsWith('patch')), [
+        occurrenceCall('patch'),
+        'patch:series-1',
+      ]);
+      final (_, seriesBody, options) = schedules.updated.last;
+      expect(seriesBody.title, isNull);
+      expect(explicitNullFields(options), [
+        'recurrence_rule',
+        'recurrence_end',
+      ]);
+    });
+
+    testWidgets('그 날짜의 시간을 옮겨도 반복 칸은 원본 요일 그대로이고 원본에 보내지 않는다', (tester) async {
+      await openOccurrence(tester);
+      await tapVisible(tester, picker('시작'));
+      await tapVisible(tester, find.text('18'));
+      await tapVisible(tester, find.text('확인'));
+      await tapVisible(tester, find.text('확인'));
+
+      expect(
+        find.descendant(
+          of: picker('반복'),
+          matching: find.text('매주 ${dayNames[start.weekday - 1]}요일'),
+        ),
+        findsOneWidget,
+      );
+      await tapVisible(tester, find.text('수정'));
+      expect(schedules.calls.where((c) => c.startsWith('patch')), [
+        occurrenceCall('patch'),
+      ]);
+    });
+
+    testWidgets('원본에 보내지 못하면 반복·상태를 저장하지 못했다고 알리고 시트를 둔다', (tester) async {
+      await openOccurrence(tester);
+      schedules.failingCalls.add('patch:series-1');
+      await tapVisible(tester, chip('확정'));
+      await tester.enterText(field('제목'), '이번 주는 짧게');
+      await tapVisible(tester, find.text('수정'));
+
+      expect(find.text('상태를 저장하지 못했습니다. 이 날짜의 변경은 저장했습니다'), findsOneWidget);
+      expect(find.text('일정 수정'), findsOneWidget);
+      expect(schedules.updated.single.$2.title, '이번 주는 짧게');
+    });
+
+    testWidgets('그 날짜에 보내지 못해도 원본에는 보내고, 저장하지 못한 쪽을 알린다', (tester) async {
+      await openOccurrence(tester);
+      schedules.failingCalls.add(occurrenceCall('patch'));
+      await tapVisible(tester, chip('확정'));
+      await tester.enterText(field('제목'), '이번 주는 짧게');
+      await tapVisible(tester, find.text('수정'));
+
+      expect(find.text('이 날짜의 변경을 저장하지 못했습니다. 상태는 저장했습니다'), findsOneWidget);
+      expect(schedules.updated.single.$1, 'series-1');
+    });
+
+    testWidgets('원본을 불러오지 못하면 반복·상태를 누를 수 없고, 그 날짜의 칸만 보낸다', (tester) async {
+      await openEdit(tester, occurrence());
+
+      expect(find.text('반복을 불러오지 못했습니다'), findsOneWidget);
+      expect(tester.widget<ChoiceChip>(chip('예정')).onSelected, isNull);
+      await tester.enterText(field('제목'), '이번 주는 짧게');
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.calls.where((c) => c.startsWith('patch')), [
+        occurrenceCall('patch'),
+      ]);
+    });
+
+    testWidgets('원본 반복 일정을 바로 열어 고치면 원본 한 곳에만 보내고 안내를 보이지 않는다', (tester) async {
+      await openEdit(tester, series());
+
+      expect(find.text(note), findsNothing);
+      await tapVisible(tester, chip('확정'));
+      await tester.enterText(field('제목'), '주간 회의 2');
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.calls.where((c) => c.startsWith('patch')), [
+        'patch:series-1',
+      ]);
+      expect(
+        schedules.updated.single.$2,
+        const ScheduleUpdate(title: '주간 회의 2', state: ScheduleState.confirmed),
+      );
+    });
+  });
 }
