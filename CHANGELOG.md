@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `site/`의 Storybook을 10.6.10에서 SvelteKit 3을 지원하는 11.0.6으로 올린다. 스토리는 `defineMeta`를 `@storybook/addon-svelte-csf` 대신 `@storybook/sveltekit`에서 가져오고(`pnpm ui:add`가 만드는 스토리도 같다), `@storybook/addon-svelte-csf`와 `site/pnpm-workspace.yaml`의 10.6.10 `minimumReleaseAgeExclude` 항목을 뺀다
 - `site/`의 Storybook은 `src/`의 `*.stories.*`만 스토리로 읽는다. 없는 `*.mdx` 패턴을 뺀다
 - `site/`에서 아무것도 내보내지 않는 `src/lib/index.ts`와 이를 가리키는 `package.json`의 `#lib` 진입점을 뺀다. 가져오기와 `pnpm ui:add`는 그대로 `#lib/*`를 쓴다
+- `site/` Storybook의 PageHero '그림이 있는 첫 화면' 스토리가 배포 때 찍는 모임 화면 미리보기 대신 같은 크기의 자리 표시 그림(`src/lib/components/meeting-preview.svg`)을 보인다. `pnpm test`가 이 그림을 받지 못했다고 알리지 않는다
 
 ---
 
