@@ -82,11 +82,12 @@ export default defineConfig({
     // 빌드한 페이지를 훑어 sitemap.xml을 만든다. 계정 화면은 검색에 올리지 않아 뺀다
     svelteSitemap({ domain: 'https://mo.momeet.date', ignore: ['account/**'] }),
     // 계정 화면의 글(messages/)을 브라우저의 언어로 고른다. 빌드한 HTML은 기본 언어(ko)이고, 브라우저에서 다시 그린다.
-    // 목록에 한국어·영어가 없으면 영어(custom-english, src/hooks.client.ts)다
+    // 목록에 한국어·영어가 없으면 영어(custom-english, src/hooks.client.ts)다. 언어 선택에서 고른 언어는 쿠키에 두어 먼저 쓴다
     paraglideVitePlugin({
       project: './project.inlang',
       outdir: './src/lib/paraglide',
-      strategy: ['preferredLanguage', 'custom-english', 'baseLocale'],
+      strategy: ['cookie', 'preferredLanguage', 'custom-english', 'baseLocale'],
+      cookieSameSite: 'lax',
       emitTsDeclarations: true
     })
   ],

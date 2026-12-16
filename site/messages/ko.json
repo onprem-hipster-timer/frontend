@@ -206,5 +206,6 @@
   "error_too_many_requests": "요청이 너무 많습니다.\n잠시 후 다시 시도해주세요",
   "error_network": "네트워크 연결을 확인해주세요",
   "error_confirm_password_empty": "비밀번호를 다시 입력해주세요",
-  "error_confirm_password_mismatch": "비밀번호가 일치하지 않습니다"
+  "error_confirm_password_mismatch": "비밀번호가 일치하지 않습니다",
+  "locale_switch_label": "언어"
 }

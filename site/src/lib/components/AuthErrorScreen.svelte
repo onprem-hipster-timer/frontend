@@ -14,7 +14,7 @@
 
   let { errorId, detail, loginHref }: Props = $props();
 
-  const lead = m.auth_error_lead();
+  const lead = $derived(m.auth_error_lead());
 </script>
 
 <AccountFrame title={m.auth_error_title()} {lead}>

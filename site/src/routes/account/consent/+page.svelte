@@ -27,13 +27,18 @@
 
   let client = $state('');
 
-  let grants = $state<Grant[]>([]);
+  let scopes = $state<string[]>([]);
 
   let metadata = $state<ClientIdMetadata | null>(null);
 
+  // 언어를 바꾸면 새 언어로 다시 만든다
+  const grants = $derived<Grant[]>(
+    metadata ? urlClientGrants(metadata, scopes) : consentGrants(scopes)
+  );
+
   let write = $state(false);
 
-  let optIns = $state<OptInGrant[]>([]);
+  const optIns = $derived<OptInGrant[]>((metadata?.opt_in_requested ?? []).map(optInGrant));
 
   let optIn = $state<string[]>([]);
 
@@ -90,12 +95,9 @@
 
       secondFactorFailed = true;
     } else if (res.status === 200) {
-      const scopes = res.body.requested_scope ?? [];
-
+      scopes = res.body.requested_scope ?? [];
       metadata = res.body.client_id_metadata ?? null;
       client = consentClientName(res.body);
-      grants = metadata ? urlClientGrants(metadata, scopes) : consentGrants(scopes);
-      optIns = (metadata?.opt_in_requested ?? []).map(optInGrant);
     } else {
       notice = errorNotice(res);
     }

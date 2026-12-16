@@ -44,7 +44,7 @@
     onresend
   }: Props = $props();
 
-  const texts = {
+  const texts = $derived({
     verification: {
       title: m.verification_title(),
       chooseLead: m.verification_choose_lead(),
@@ -57,7 +57,7 @@
       codeLabel: m.recovery_code_label(),
       submit: m.recovery_submit()
     }
-  };
+  });
 
   const text = $derived(texts[kind]);
 

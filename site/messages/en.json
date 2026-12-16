@@ -206,5 +206,6 @@
   "error_too_many_requests": "Too many requests.\nPlease try again shortly",
   "error_network": "Check your network connection",
   "error_confirm_password_empty": "Enter your password again",
-  "error_confirm_password_mismatch": "The passwords don't match"
+  "error_confirm_password_mismatch": "The passwords don't match",
+  "locale_switch_label": "Language"
 }

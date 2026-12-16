@@ -78,7 +78,7 @@
   // 켜야 계속할 수 있다는 안내는 스위치 아래에 한 번만 둔다
   const switchNeeded = $derived(!canApprove && switches.length > 0);
 
-  const lead = m.client_approval_lead();
+  const lead = $derived(m.client_approval_lead());
 
   // 확인할 점은 상자 하나에 모은다. 누구인지에 관한 것을 먼저, 결과를 받는 곳에 관한 것을 나중에 둔다
   const cautions = $derived.by(() => {
