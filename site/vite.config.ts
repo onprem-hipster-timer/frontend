@@ -14,7 +14,7 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { svelteSitemap } from 'svelte-sitemap/vite';
 
 // 합친 빌드(tool/build_web.sh)에서 앱(Flutter) 빌드가 내보내는 주소. 미리보기 그림(/landing/previews/)은 배포 때 찍는다
-const appPaths = ['/meetings', '/manifest.json'];
+const appPaths = ['/manifest.json'];
 
 // 배포 때 찍은 그림을 개발 서버에서도 같은 주소로 제공한다. 빌드 결과에는 복사하지 않는다.
 function localPreviews(): Plugin {

@@ -208,6 +208,8 @@ tool/build_web.sh --release
 
 `pnpm dev`는 `../build/web/landing/previews/`에 생성된 미리보기 그림을 `/landing/previews/`로 제공한다. 그림은 개발 서버가 요청마다 읽으므로 다시 찍은 뒤 페이지를 새로고침하면 반영된다. 아직 그림을 만들지 않았다면 위의 합친 빌드 뒤 저장소 맨 위에서 `node tool/landing_previews/capture.mjs build/web`을 실행한다(필요한 도구와 의존성은 `../docs/deployment.md`). 그림이 없으면 그 그림 영역은 숨겨진다.
 
+앱이 받는 주소(`/meetings` 등)로 가는 링크에는 `rel="external"`을 둔다. `pnpm build`의 프리렌더는 이 속성이 없는 링크를 따라가고, 사이트에 없는 주소를 만나면 빌드가 실패한다.
+
 ## 컴포넌트와 스토리
 
 `src/lib/components` 아래의 컴포넌트는 스토리와 짝을 이룬다. `pnpm lint`가 짝 없는 컴포넌트를 잡는다.

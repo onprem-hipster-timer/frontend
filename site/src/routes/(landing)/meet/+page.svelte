@@ -123,7 +123,7 @@
   >
     {#snippet title()}모두 되는 시간,<br /><span>링크 하나로</span> 찾으세요{/snippet}
     {#snippet actions()}
-      <a href="/meetings" class="btn-primary">모임 만들기</a>
+      <a href="/meetings" class="btn-primary" rel="external">모임 만들기</a>
       <a href="/#/landing" class="btn-ghost">모모밋 둘러보기 →</a>
     {/snippet}
     {#snippet figure()}
@@ -287,7 +287,9 @@
   <CtaBand title="다음 모임은 링크 하나로" mascot>
     {#snippet text()}로그인은 만들 때 한 번이면 됩니다.<br />넣은 내용은 로그인하고 돌아와도
       그대로입니다.{/snippet}
-    {#snippet action()}<a href="/meetings" class="btn-primary">모임 만들기</a>{/snippet}
+    {#snippet action()}
+      <a href="/meetings" class="btn-primary" rel="external">모임 만들기</a>
+    {/snippet}
   </CtaBand>
 </main>
 
