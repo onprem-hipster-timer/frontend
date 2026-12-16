@@ -133,7 +133,7 @@
   />
 </svelte:head>
 
-<SiteNav current={null} actionHref="/meetings" actionLabel="모임 만들기" />
+<SiteNav current={null} actionHref="/#/login" actionLabel="로그인" />
 
 <main>
   <PageHero badge="AI 에이전트 연결" {description}>
