@@ -5,7 +5,7 @@ import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/domain/tag_group_with_tags.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_form_status_chips.dart';
 import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_group_field_view.dart';
-import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_tag_picker_view.dart';
+import 'package:momeet/features/tag/presentation/widgets/tag_picker_view.dart';
 import 'package:momeet/features/todo/presentation/utils/todo_form_values.dart';
 import 'package:momeet/features/visibility/presentation/widgets/visibility_tile.dart';
 import 'package:momeet/shared/domain/terms.dart';
@@ -152,7 +152,7 @@ class _TodoFormSheetViewState extends State<TodoFormSheetView> {
           onTap: _pickSchedule,
           onClear: _unlinkSchedule,
         ),
-        TodoTagPickerView(
+        TagPickerView(
           tagGroups: widget.tagGroups,
           selectedTagIds: _selectedTagIds,
           onToggle: _toggleTag,

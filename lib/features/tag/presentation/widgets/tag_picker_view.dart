@@ -4,13 +4,13 @@ import 'package:momeet/core/utils/color_utils.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/domain/tag_group_with_tags.dart';
 import 'package:momeet/shared/ui/ui.dart';
-import 'package:momeet/features/todo/presentation/widgets/todo_form/todo_tag_group_row.dart';
+import 'package:momeet/features/tag/presentation/widgets/tag_group_chip_row.dart';
 import 'package:momeet/shared/domain/terms.dart';
 
-/// 할 일 폼의 태그 고르기. 고른 태그를 위에 모아 보이고, 태그 그룹별로 태그 칩을 늘어놓는다.
-/// 할 일에는 어느 태그 그룹의 태그든 붙일 수 있다.
-class TodoTagPickerView extends StatelessWidget {
-  const TodoTagPickerView({
+/// 입력 폼의 태그 고르기. 고른 태그를 위에 모아 보이고, 태그 그룹별로 태그 칩을 늘어놓는다.
+/// 어느 태그 그룹의 태그든 붙일 수 있다. 할 일·일정 폼이 쓴다.
+class TagPickerView extends StatelessWidget {
+  const TagPickerView({
     super.key,
     required this.tagGroups,
     required this.selectedTagIds,
@@ -50,13 +50,13 @@ class TodoTagPickerView extends StatelessWidget {
                 title: '아직 태그가 없습니다',
                 message:
                     '${Terms.tagGroup.withJosa('을', '를')} 만든 뒤 그 안에 태그를 만들어 '
-                    '${Terms.todo.withJosa('을', '를')} 분류해보세요',
+                    '분류해보세요',
                 actionLabel: '첫 태그 만들기',
                 onAction: () => onCreateTag(null),
               ),
             for (final group in tagGroups)
               if (group.tags.isNotEmpty)
-                TodoTagGroupRow(
+                TagGroupChipRow(
                   group: group,
                   selectedTagIds: selectedTagIds,
                   onToggle: onToggle,
