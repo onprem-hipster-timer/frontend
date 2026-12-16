@@ -1187,4 +1187,51 @@ void main() {
       );
     });
   });
+
+  group('상태', () {
+    Finder chip(String label) => find.widgetWithText(ChoiceChip, label);
+
+    testWidgets('새 일정에는 상태 칸이 없다', (tester) async {
+      await openCreate(tester, initialStartTime: start, initialEndTime: end);
+
+      expect(find.byType(ChoiceChip), findsNothing);
+    });
+
+    testWidgets('고칠 때 지금 상태가 골라져 있고, 확정을 누르면 상태만 보낸다', (tester) async {
+      await openEdit(
+        tester,
+        makeSchedule(
+          id: 'schedule-1',
+          title: '회의',
+          startTime: start.toUtc(),
+          endTime: end.toUtc(),
+        ),
+      );
+
+      expect(tester.widget<ChoiceChip>(chip('예정')).selected, isTrue);
+      await tapVisible(tester, chip('확정'));
+      await tapVisible(tester, find.text('수정'));
+
+      final (_, body, _) = schedules.updated.single;
+      expect(body, const ScheduleUpdate(state: ScheduleState.confirmed));
+    });
+
+    testWidgets('상태를 바꿨다가 처음 상태로 되돌리면 상태를 보내지 않는다', (tester) async {
+      await openEdit(
+        tester,
+        makeSchedule(
+          id: 'schedule-1',
+          title: '회의',
+          startTime: start.toUtc(),
+          endTime: end.toUtc(),
+          state: ScheduleState.confirmed,
+        ),
+      );
+      await tapVisible(tester, chip('취소'));
+      await tapVisible(tester, chip('확정'));
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.updated, isEmpty);
+    });
+  });
 }

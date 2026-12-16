@@ -10,13 +10,14 @@ import 'package:momeet/features/calendar/presentation/utils/schedule_form_submit
 import 'package:momeet/features/calendar/presentation/utils/schedule_formatters.dart'
     as fmt;
 import 'package:momeet/features/calendar/presentation/widgets/schedule_recurrence_fields.dart';
+import 'package:momeet/features/calendar/presentation/widgets/schedule_state_chips.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_time_range_fields.dart';
 import 'package:momeet/features/visibility/presentation/widgets/visibility_tile.dart';
 
 /// 일정 생성/수정을 위한 Modal Bottom Sheet 위젯
 ///
 /// FloatingActionButton을 눌렀을 때 올라오는 Bottom Sheet 내부에서 사용됩니다.
-/// 일시(시작/종료)와 종일, 반복, 태그, 공유 범위, 설명, 제목 순으로 입력받아 새로운 일정을 생성하거나 기존 일정을 수정합니다.
+/// 일시(시작/종료)와 종일, 반복, 태그, 상태(수정만), 공유 범위, 설명, 제목 순으로 입력받아 새로운 일정을 생성하거나 기존 일정을 수정합니다.
 /// 고르기 쉬운 칸을 위에, 글을 쓰는 칸을 아래에 둔다. 칸과 시간을 검사한 뒤 다듬은 제목·설명과 고른 시간으로 [onSubmit]을 부르고, [busy]인 동안은 버튼에 진행 표시를 둔다.
 /// 태그는 [tagGroups]에서 고르고, 할 일과 연결된 일정은 할 일의 태그를 따르므로 태그 칸이 없다.
 /// [onEditVisibility]를 주면 칸 맨 아래에 고른 공유 범위 [visibilityLevel]의 줄을 두고, 누르면 그것을 부른다.
@@ -76,6 +77,11 @@ class _ScheduleFormSheetViewState extends State<ScheduleFormSheetView> {
   /// 앱이 반복·종료 칸을 고친 횟수. 바뀌면 그 칸을 잠깐 밝힌다
   var _ruleFlash = 0;
   var _endFlash = 0;
+
+  /// 고른 상태. 새 일정은 상태 칸이 없다(서버가 예정으로 만든다)
+  late var _state = widget.existingSchedule?.parentId == null
+      ? widget.existingSchedule?.state
+      : null;
 
   /// 고른 태그. 할 일과 연결된 일정이면 태그 칸이 없다(null)
   late final Set<String>? _tagIds =
@@ -162,6 +168,11 @@ class _ScheduleFormSheetViewState extends State<ScheduleFormSheetView> {
                 setState(() => selected ? tagIds.add(id) : tagIds.remove(id)),
             onCreateTag: widget.onCreateTag,
           ),
+        if (_state != null)
+          ScheduleStateChips(
+            selected: _state,
+            onChanged: (state) => setState(() => _state = state),
+          ),
         if (widget.onEditVisibility case final onTap?)
           VisibilityTile(level: widget.visibilityLevel, onTap: onTap),
         TextFormField(
@@ -231,7 +242,7 @@ class _ScheduleFormSheetViewState extends State<ScheduleFormSheetView> {
       range: _range,
       recurrence: _recurrence,
       tagIds: _tagIds,
-      state: null,
+      state: _state,
       createTodo: false,
       todoGroupId: null,
     ));
