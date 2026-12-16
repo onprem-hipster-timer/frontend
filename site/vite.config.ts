@@ -10,12 +10,8 @@ import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { svelteSitemap } from 'svelte-sitemap/vite';
-
-const dirname =
-  typeof __dirname !== 'undefined' ? __dirname : path.dirname(fileURLToPath(import.meta.url));
 
 // 합친 빌드(tool/build_web.sh)에서 앱(Flutter) 빌드가 내보내는 주소. 미리보기 그림(/landing/previews/)은 배포 때 찍는다
 const appPaths = ['/meetings', '/manifest.json'];
@@ -34,7 +30,9 @@ function localPreviews(): Plugin {
         if (!file) return next();
 
         try {
-          const body = await readFile(path.resolve(dirname, '../build/web/landing/previews', file));
+          const body = await readFile(
+            path.resolve(import.meta.dirname, '../build/web/landing/previews', file)
+          );
 
           res.setHeader('Content-Type', 'image/webp');
           res.setHeader('Content-Length', body.length);
@@ -142,7 +140,7 @@ export default defineConfig({
           // The plugin will run tests for the stories defined in your Storybook config
           // See options at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon#storybooktest
           storybookTest({
-            configDir: path.join(dirname, '.storybook')
+            configDir: path.join(import.meta.dirname, '.storybook')
           })
         ],
         test: {

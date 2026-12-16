@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `site/`의 번역 플러그인(`@inlang/plugin-message-format` 4.6.4, `@inlang/plugin-m-function-matcher` 2.4.6)을 빌드 때 CDN에서 받지 않고 잠금 파일에 고정한 개발 의존성에서 읽는다(`site/project.inlang/settings.json`)
 - `site/`에서 쓰지 않는 `@tailwindcss/typography`를 뺀다. `postcss-selector-parser` 6.x도 함께 빠진다
 - `site/`에서 쓰지 않는 백엔드 API 타입 생성(`pnpm api:gen`, `openapi-typescript`)과 `openapi-fetch`를 뺀다. `pnpm check`는 API 타입을 만들지 않는다
+- `site/vite.config.ts`가 설정 파일의 폴더를 `__dirname` 대신 `import.meta.dirname`으로 읽는다
 
 ---
 
