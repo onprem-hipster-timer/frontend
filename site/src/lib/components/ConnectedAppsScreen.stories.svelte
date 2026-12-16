@@ -7,13 +7,13 @@
   // approvalGrants가 내는 값. steps.ts는 SvelteKit 환경 값을 읽어 Storybook에서 가져올 수 없다
   const profile: Grant = { kind: 'profile', text: '내 이메일 주소와 이름 보기' };
 
-  const read: Grant = { kind: 'read', text: '내 일정과 할 일 보기' };
+  const read: Grant = { kind: 'read', text: '내 일정, 할 일, 약속 보기' };
 
-  const write: Grant = { kind: 'write', text: '내 일정과 할 일 수정하기' };
+  const write: Grant = { kind: 'write', text: '내 일정, 할 일, 약속 수정하기' };
 
   const stay: Grant = { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' };
 
-  // 이름을 확인한 도구. 일정과 할 일을 보고 수정한다
+  // 이름을 확인한 도구. 일정, 할 일, 약속을 보고 수정한다
   const trusted: ConnectedApp = {
     clientId: 'https://planner.example.com/oauth/client.json',
     name: '스터디 플래너 AI',
@@ -23,7 +23,7 @@
     date: '2026. 12. 5.'
   };
 
-  // 확인되지 않은 도구. 일정과 할 일을 보기만 한다
+  // 확인되지 않은 도구. 일정, 할 일, 약속을 보기만 한다
   const untrusted: ConnectedApp = {
     clientId: 'https://tool.example.net/oauth/client.json',
     name: 'tool.example.net',

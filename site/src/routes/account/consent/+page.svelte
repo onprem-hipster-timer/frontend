@@ -55,7 +55,7 @@
 
     busy = true;
 
-    // 일정과 할 일을 바꾸는 권한과 켠 opt_in_requested는 client_id가 https 주소인 클라이언트를 허용할 때만 보낸다.
+    // 일정, 할 일, 약속을 바꾸는 권한과 켠 opt_in_requested는 client_id가 https 주소인 클라이언트를 허용할 때만 보낸다.
     // opt_in은 클라이언트가 opt_in_requested를 요청했을 때만 싣는다
     const res = await decideConsent(
       fetch,

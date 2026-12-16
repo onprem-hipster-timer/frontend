@@ -20,7 +20,7 @@
   // consentGrants, urlClientGrants가 내는 값. steps.ts는 SvelteKit 환경 값을 읽어 Storybook에서 가져올 수 없다
   const profile: Grant = { kind: 'profile', text: '내 이메일 주소와 이름 보기' };
 
-  const read: Grant = { kind: 'read', text: '내 일정과 할 일 보기' };
+  const read: Grant = { kind: 'read', text: '내 일정, 할 일, 약속 보기' };
 
   const stay: Grant = { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' };
 

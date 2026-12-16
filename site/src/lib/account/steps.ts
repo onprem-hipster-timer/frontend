@@ -172,8 +172,8 @@ export type Grant = {
 
 const grantTexts = {
   profile: '내 이메일 주소와 이름 보기',
-  read: '내 일정과 할 일 보기',
-  write: '내 일정과 할 일 수정하기',
+  read: '내 일정, 할 일, 약속 보기',
+  write: '내 일정, 할 일, 약속 수정하기',
   stay: '매번 로그인하지 않고 계속 연결하기'
 };
 
@@ -201,7 +201,7 @@ export function optInGrant(scope: string): OptInGrant {
 }
 
 // client_id가 https 주소인 클라이언트가 계속하면 할 수 있는 일. 이 클라이언트의 토큰에는 계정의 이메일 주소와 이름이 들어가지 않는다.
-// 일정과 할 일을 수정하는 권한과 opt_in_requested는 따로 켜야 하므로 넣지 않는다
+// 일정, 할 일, 약속을 수정하는 권한과 opt_in_requested는 따로 켜야 하므로 넣지 않는다
 export function urlClientGrants(meta: ClientIdMetadata, scopes: string[]): Grant[] {
   return [
     ...(meta.read_requested ? [grant('read')] : []),

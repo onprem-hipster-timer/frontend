@@ -555,9 +555,9 @@ describe('consentClientName', () => {
 });
 
 describe('urlClientGrants', () => {
-  it('이메일 주소와 이름 보기는 넣지 않고, 읽기를 요청하면 일정과 할 일 보기를, offline_access를 요청하면 계속 연결하기를 넣는다', () => {
+  it('이메일 주소와 이름 보기는 넣지 않고, 읽기를 요청하면 일정, 할 일, 약속 보기를, offline_access를 요청하면 계속 연결하기를 넣는다', () => {
     expect(urlClientGrants(metadata, ['mcp:read', 'mcp:write', 'offline_access'])).toEqual([
-      { kind: 'read', text: '내 일정과 할 일 보기' },
+      { kind: 'read', text: '내 일정, 할 일, 약속 보기' },
       { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' }
     ]);
   });
@@ -604,8 +604,8 @@ describe('approvalGrants', () => {
 
   it('주소로 된 클라이언트는 준 권한에 따라 보기, 수정하기, 계속 연결하기를 차례로 넣고 이메일 주소와 이름 보기는 넣지 않는다', () => {
     expect(approvalGrants(tool)).toEqual([
-      { kind: 'read', text: '내 일정과 할 일 보기' },
-      { kind: 'write', text: '내 일정과 할 일 수정하기' },
+      { kind: 'read', text: '내 일정, 할 일, 약속 보기' },
+      { kind: 'write', text: '내 일정, 할 일, 약속 수정하기' },
       { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' }
     ]);
   });
@@ -620,8 +620,8 @@ describe('approvalGrants', () => {
         }
       })
     ).toEqual([
-      { kind: 'read', text: '내 일정과 할 일 보기' },
-      { kind: 'write', text: '내 일정과 할 일 수정하기' },
+      { kind: 'read', text: '내 일정, 할 일, 약속 보기' },
+      { kind: 'write', text: '내 일정, 할 일, 약속 수정하기' },
       { kind: 'visibility', text: '공개 범위 바꾸기' },
       { kind: 'scope', text: 'mcp:export' },
       { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' }
@@ -635,7 +635,7 @@ describe('approvalGrants', () => {
         granted_scope: ['mcp:read'],
         client_id_metadata: { ...tool.client_id_metadata!, write_granted: false }
       })
-    ).toEqual([{ kind: 'read', text: '내 일정과 할 일 보기' }]);
+    ).toEqual([{ kind: 'read', text: '내 일정, 할 일, 약속 보기' }]);
   });
 
   it('주소로 되지 않은 클라이언트는 클라이언트 승인 화면과 같은 설명을 쓴다', () => {

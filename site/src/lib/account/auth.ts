@@ -270,7 +270,7 @@ export function readConsentRequest(
   );
 }
 
-// write는 client_id가 https 주소인 클라이언트에 일정과 할 일을 바꾸는 권한을 줄지다. 다른 클라이언트에는 보내지 않는다.
+// write는 client_id가 https 주소인 클라이언트에 일정, 할 일, 약속을 바꾸는 권한을 줄지다. 다른 클라이언트에는 보내지 않는다.
 // optIn은 그 클라이언트가 요청한 opt_in_requested 가운데 사용자가 켠 scope다
 export function decideConsent(
   fetcher: typeof fetch,

@@ -3030,9 +3030,9 @@ const urlClient = (metadata: Partial<ClientIdMetadata> = {}, clientName = ''): R
   }
 });
 
-const writeSwitch = { name: '내 일정과 할 일 수정하기' };
+const writeSwitch = { name: '내 일정, 할 일, 약속 수정하기' };
 
-const writeDescription = '켜면 이 앱이 일정과 할 일을 만들고, 바꾸고, 지울 수 있어요.';
+const writeDescription = '켜면 이 앱이 일정, 할 일, 약속을 만들고, 바꾸고, 지울 수 있어요.';
 
 async function openUrlClient(reply: Reply, decided: Reply[] = []) {
   openAt('?consent_challenge=cc-1');
@@ -3140,23 +3140,23 @@ describe('주소로 된 클라이언트의 승인 화면', () => {
     }
   );
 
-  it('읽기만 요청하면 이메일 주소와 이름 보기 없이 일정과 할 일 보기를 목록에 넣고 바꾸는 권한의 스위치는 두지 않는다', async () => {
+  it('읽기만 요청하면 이메일 주소와 이름 보기 없이 일정, 할 일, 약속 보기를 목록에 넣고 바꾸는 권한의 스위치는 두지 않는다', async () => {
     const reply = urlClient({ write_requested: false });
 
     // SAFETY: urlClient가 만든 응답 본문이다
     (reply.body as AuthBody).requested_scope = ['mcp:read'];
     const { screen } = await openUrlClient(reply);
 
-    expect(grantList(screen)).toEqual(['내 일정과 할 일 보기']);
+    expect(grantList(screen)).toEqual(['내 일정, 할 일, 약속 보기']);
     await expect.element(screen.getByRole('switch')).not.toBeInTheDocument();
     await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
   });
 
-  it('읽기와 쓰기를 요청하면 일정과 할 일 보기는 목록에 넣고, 바꾸는 권한은 꺼진 스위치로 두며 바로 계속할 수 있다', async () => {
+  it('읽기와 쓰기를 요청하면 일정, 할 일, 약속 보기는 목록에 넣고, 바꾸는 권한은 꺼진 스위치로 두며 바로 계속할 수 있다', async () => {
     const { screen } = await openUrlClient(urlClient());
 
     expect(grantList(screen)).toEqual([
-      '내 일정과 할 일 보기',
+      '내 일정, 할 일, 약속 보기',
       '매번 로그인하지 않고 계속 연결하기'
     ]);
     await expect.element(screen.getByRole('switch', writeSwitch)).not.toBeChecked();
@@ -3322,7 +3322,7 @@ describe('주소로 된 클라이언트가 하나씩 켜는 권한을 요청한 
         .getByRole('switch')
         .elements()
         .map((el) => (el as HTMLButtonElement).labels[0]?.textContent)
-    ).toEqual(['내 일정과 할 일 수정하기', visibilitySwitch.name, 'mcp:export']);
+    ).toEqual(['내 일정, 할 일, 약속 수정하기', visibilitySwitch.name, 'mcp:export']);
 
     for (const el of screen.getByRole('switch').elements()) {
       await expect.element(el).not.toBeChecked();
@@ -3725,7 +3725,7 @@ describe('연결된 앱 화면', () => {
     await expect.element(screen.getByText(/앱이 적은 이름/)).not.toBeInTheDocument();
   });
 
-  it('보기만 허락한 앱은 일정과 할 일 보기만, 수정도 허락한 앱은 수정하기와 계속 연결하기까지 보인다', async () => {
+  it('보기만 허락한 앱은 일정, 할 일, 약속 보기만, 수정도 허락한 앱은 수정하기와 계속 연결하기까지 보인다', async () => {
     await openConnectedApps([toolApp, unverifiedApp]);
 
     const grants = (name: string) =>
@@ -3736,11 +3736,11 @@ describe('연결된 앱 화면', () => {
         .map((item) => item.textContent?.trim());
 
     expect(grants('스터디 플래너 AI')).toEqual([
-      '내 일정과 할 일 보기',
-      '내 일정과 할 일 수정하기',
+      '내 일정, 할 일, 약속 보기',
+      '내 일정, 할 일, 약속 수정하기',
       '매번 로그인하지 않고 계속 연결하기'
     ]);
-    expect(grants('tool.example.net')).toEqual(['내 일정과 할 일 보기']);
+    expect(grants('tool.example.net')).toEqual(['내 일정, 할 일, 약속 보기']);
   });
 
   it('켜서 준 권한이 있는 앱은 수정하기 다음에 그 권한을 보이고, 설명이 없는 권한은 이름을 보인다', async () => {
@@ -3761,8 +3761,8 @@ describe('연결된 앱 화면', () => {
         .elements()
         .map((item) => item.textContent?.trim())
     ).toEqual([
-      '내 일정과 할 일 보기',
-      '내 일정과 할 일 수정하기',
+      '내 일정, 할 일, 약속 보기',
+      '내 일정, 할 일, 약속 수정하기',
       '공개 범위 바꾸기',
       'mcp:export',
       '매번 로그인하지 않고 계속 연결하기'

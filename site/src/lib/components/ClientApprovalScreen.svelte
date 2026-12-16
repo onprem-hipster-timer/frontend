@@ -17,7 +17,7 @@
     grants: Grant[];
     // client_id가 https 주소인 클라이언트이면 auth가 준 값. 다른 클라이언트면 없다
     metadata?: ClientIdMetadata | null;
-    // 일정과 할 일을 수정하는 권한을 켰는지
+    // 일정, 할 일, 약속을 수정하는 권한을 켰는지
     write?: boolean;
     // metadata의 opt_in_requested마다 하나(optInGrant)
     optIns?: OptInGrant[];
@@ -42,7 +42,7 @@
     ondeny
   }: Props = $props();
 
-  // 일정과 할 일을 보는 권한을 요청하지 않았으면 스위치를 하나 이상 켜야 계속할 수 있다. 줄 권한 없이 계속하면 auth가 거부한다
+  // 일정, 할 일, 약속을 보는 권한을 요청하지 않았으면 스위치를 하나 이상 켜야 계속할 수 있다. 줄 권한 없이 계속하면 auth가 거부한다
   const canApprove = $derived(
     !metadata || metadata.read_requested || (metadata.write_requested && write) || optIn.length > 0
   );
@@ -54,8 +54,8 @@
           {
             id: 'consent-write',
             kind: 'write' as const,
-            text: '내 일정과 할 일 수정하기',
-            description: '켜면 이 앱이 일정과 할 일을 만들고, 바꾸고, 지울 수 있어요.',
+            text: '내 일정, 할 일, 약속 수정하기',
+            description: '켜면 이 앱이 일정, 할 일, 약속을 만들고, 바꾸고, 지울 수 있어요.',
             get: () => write,
             set: (on: boolean) => (write = on)
           }

@@ -24,8 +24,8 @@
   exportName="UrlClient"
   args={{
     grants: [
-      { kind: 'read', text: '내 일정과 할 일 보기' },
-      { kind: 'write', text: '내 일정과 할 일 수정하기' },
+      { kind: 'read', text: '내 일정, 할 일, 약속 보기' },
+      { kind: 'write', text: '내 일정, 할 일, 약속 수정하기' },
       { kind: 'stay', text: '매번 로그인하지 않고 계속 연결하기' }
     ]
   }}
