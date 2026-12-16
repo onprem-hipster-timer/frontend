@@ -10,6 +10,7 @@
 | `/demo`                        | `src/routes/(landing)/demo/+page.svelte`  | 체험하기. 앱을 띄운다           |
 | `/meet`                        | `src/routes/(landing)/meet/+page.svelte`  | 모임 소개                       |
 | `/timer`                       | `src/routes/(landing)/timer/+page.svelte` | 집중 타이머 안내                |
+| `/mcp`                         | `src/routes/(landing)/mcp/+page.svelte`   | Claude 커넥터 안내              |
 | `/privacy`, `/terms`, `/trust` | `src/routes/[doc]/+page.svelte`           | Gist의 마크다운을 불러와 그린다 |
 | `/account/…`                   | `src/routes/account/`                     | 계정 화면(아래 표)              |
 
@@ -17,7 +18,7 @@
 - 이 페이지들의 동작은 `static/landing/*.js`가 맡는다. 앱도 이 스크립트가 둔 `window.__momeet`, `window.__momeetAnalytics`를 쓴다.
 - `static/`의 파일은 같은 경로로 그대로 내보낸다. prettier·eslint·oxlint는 `static/`을 검사하지 않는다.
 - 약관·방침·보호 조치 안내의 Gist 번호는 `src/lib/legal/documents.ts`에 있다.
-- 스타일은 `src/lib/landing/style.css`, `src/lib/landing/meet.css`, `src/lib/legal/legal.css`다. `/meet`, `/timer`의 `body`에는 `src/hooks.server.ts`가 `meet-page` 클래스를 붙인다.
+- 스타일은 `src/lib/landing/style.css`, `src/lib/landing/meet.css`, `src/lib/legal/legal.css`다. `/meet`, `/timer`, `/mcp`의 `body`에는 `src/hooks.server.ts`가 `meet-page` 클래스를 붙인다.
 - Tailwind(`src/routes/layout.css`)는 Storybook, shadcn 컴포넌트, 계정 화면에만 쓴다. 랜딩·약관 페이지에는 싣지 않는다.
 - 랜딩·모임 소개의 미리보기 그림(`/landing/previews/`)은 배포 때 찍는다(`../docs/deployment.md`).
 
