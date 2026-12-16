@@ -107,6 +107,12 @@ body.landing-active {
 .nav-link-plain {
   border-color: transparent;
   padding: 0.5rem 0.75rem;
+  white-space: nowrap;
+}
+
+/* 테두리 버튼은 메뉴 글자들과 한 덩어리로 붙어 보이지 않게 따로 띄운다 */
+.nav-link:not(.nav-link-plain) {
+  margin-left: 0.75rem;
 }
 
 /* 지금 보고 있는 페이지의 링크 */
