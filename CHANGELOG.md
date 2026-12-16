@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-_No unreleased changes._
+### Changed
+
+#### Tooling
+- GitHub Pages 배포 워크플로(`.github/workflows/widgetbook.yml`)가 `site/`의 Storybook도 빌드해 `/frontend/storybook/`에 함께 올린다. `site/`가 바뀐 push에서도 돈다
 
 ---
 

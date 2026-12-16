@@ -188,7 +188,7 @@ pnpm format         # prettier 적용
 pnpm lint           # prettier 검사 + eslint + oxlint(anti-slop) + 스토리 검사
 pnpm check          # 타입 검사
 pnpm test           # vitest (스토리와 *.svelte.test.ts는 브라우저에서 돈다)
-pnpm storybook      # Storybook
+pnpm storybook      # Storybook (main에 push하면 https://onprem-hipster-timer.github.io/frontend/storybook/ 에 배포)
 pnpm ui:add button  # shadcn 컴포넌트 추가 + 스토리 생성
 pnpm api:gen        # ../lib/openapi/openapi.json → src/lib/api/schema.ts (백엔드 API 타입)
 ```

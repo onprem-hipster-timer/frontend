@@ -178,7 +178,7 @@ Rules enforced:
 
 ### Widget Catalog (Widgetbook)
 
-`widgetbook/` is a catalog for viewing app widgets across the app themes, screen sizes, text scales and locales. Pushing to main deploys it to https://onprem-hipster-timer.github.io/frontend/ via `.github/workflows/widgetbook.yml`.
+`widgetbook/` is a catalog for viewing app widgets across the app themes, screen sizes, text scales and locales. Pushing to main deploys it to https://onprem-hipster-timer.github.io/frontend/ via `.github/workflows/widgetbook.yml`. The same workflow deploys the `site/` Storybook to https://onprem-hipster-timer.github.io/frontend/storybook/.
 
 ```bash
 # The catalog imports app code, so run the app's code generation first
