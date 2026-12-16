@@ -21,7 +21,8 @@
     {
       question: 'AI가 내 일정을 고칠 수도 있나요?',
       answer:
-        '처음에는 보기만 합니다. 고치고 지우는 일은 연결할 때 스위치를 켜야 맡길 수 있습니다. 맡긴 뒤의 일은 이용약관에서 확인하세요.'
+        '사용자가 허가하는 권한에 따라 다릅니다. 줄 수 있는 권한에는 보기, 고치기, 공개 범위 바꾸기 등이 있습니다. 맡긴 뒤의 일은',
+      link: { text: '이용약관에서 확인하세요.', href: '/terms' }
     },
     {
       question: '2차 인증이 없는데 연결되나요?',
@@ -51,22 +52,22 @@
     todo: { title: '식당 예약하기', when: '12월 17일(목)까지' }
   };
 
-  // 아직 목록에 오르지 않아 배지는 누를 수 없고, 도움말 링크만 연다
+  // 도움말 링크는 지금 열리고, 배지는 아직 목록에 오르지 않아 누를 수 없다
   const providers = [
     {
+      name: 'Claude',
+      helpHref: 'https://support.claude.com/ko/articles/11175166',
       top: 'Claude 커넥터에서',
       big: '모모밋 추가하기',
-      chip: '심사 예정',
-      help: 'Claude 도움말에서 추가 방법 보기',
-      helpHref: 'https://support.claude.com/ko/articles/11175166'
+      chip: '심사 예정'
     },
     {
+      name: 'ChatGPT',
+      helpHref:
+        'https://help.openai.com/ko-kr/articles/12584461-connecting-custom-mcp-servers-in-chatgpt',
       top: 'ChatGPT 앱에서',
       big: '모모밋 추가하기',
-      chip: '심사 예정',
-      help: 'ChatGPT 도움말에서 추가 방법 보기',
-      helpHref:
-        'https://help.openai.com/ko-kr/articles/12584461-connecting-custom-mcp-servers-in-chatgpt'
+      chip: '심사 예정'
     }
   ];
 
@@ -155,31 +156,32 @@
         },
         {
           title: '모모밋에 로그인하세요',
-          text: '로그인 화면이 열립니다. 인증 앱 2차 인증이 없으면 여기서 설정하고 넘어갑니다.'
+          text: '연결한 AI 비서 솔루션에서 로그인 화면이 열립니다. 로그인하고 서비스를 이용하세요.'
         },
         {
           title: '어디까지 맡길지 고르세요',
-          text: '처음에는 보기만 합니다. 고치는 일과 공개 범위를 바꾸는 일은 스위치를 켜서 맡기세요.'
+          text: '자유롭게 여러분의 복잡한 일정을 AI 비서와 처리하세요.'
         }
       ]}
     />
     <div class="providers">
       <div class="how-inner">
-        <h3>AI 비서별 안내</h3>
-        <p class="providers-lead">
-          주소를 넣는 곳은 AI 비서마다 다릅니다. 각 도움말을 따라 하세요.
-        </p>
+        <h3>AI 비서별 추가 방법</h3>
+        <p class="providers-lead">주소를 넣는 곳은 각 AI 비서의 도움말에 나와 있습니다.</p>
         <ul class="provider-list">
-          {#each providers as provider (provider.helpHref)}
+          {#each providers as provider (provider.name)}
             <li class="bento-card provider">
-              <a
-                href={provider.helpHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="{provider.help} (새 창)"
-              >
-                {provider.help}
-              </a>
+              <div class="provider-head">
+                <h4>{provider.name}</h4>
+                <a
+                  href={provider.helpHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="{provider.name} 도움말에서 추가 방법 보기 (새 창)"
+                >
+                  추가 방법 보기 <span aria-hidden="true">↗</span>
+                </a>
+              </div>
               <span
                 class="store-badge"
                 role="img"
@@ -275,51 +277,72 @@
     }
   }
 
-  /* 지금 쓸 수 있는 도움말 링크가 주인공이고, 아래 배지는 곧 생길 것을 알리는 보조다 */
+  /* 위에서부터 누구(이름), 지금 할 일(도움말 링크), 곧 생길 것(배지) 차례다 */
   .provider {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    display: grid;
     gap: 1rem;
     padding: 1.25rem;
   }
 
-  .provider a {
-    font-size: 1rem;
-    font-weight: 600;
-    word-break: keep-all;
+  .provider-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
   }
 
-  /* 앱 장터 내려받기 배지 모양. 아직 누를 수 없어 작고 흐리게 둔다 */
+  .provider h4 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  .provider a {
+    flex: none;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .provider a:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+  }
+
+  /* 앱 장터 내려받기 배지 모양. 아직 누를 수 없어 테두리를 점선으로 둔다 */
   .store-badge {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 0.625rem;
-    padding: 0.35rem 0.75rem;
-    border-radius: var(--radius-sm);
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
-    color: var(--ink-muted);
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.625rem 0.875rem;
+    border: 1px dashed rgba(0, 0, 0, 0.25);
+    border-radius: var(--radius-md);
     cursor: default;
   }
 
   .store-badge-text {
     display: grid;
-    line-height: 1.3;
+    line-height: 1.35;
   }
 
   .store-badge-text small {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
+    color: var(--ink-light);
   }
 
   .store-badge-text strong {
-    font-size: 0.8125rem;
-    font-weight: 600;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--ink-light);
   }
 
   .store-badge-chip {
     flex: none;
-    font-size: 0.6875rem;
-    padding: 0.1rem 0.45rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.2rem 0.6rem;
     border-radius: 50px;
     background: var(--surface-alt);
     color: var(--ink-light);
