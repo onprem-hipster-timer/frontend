@@ -59,7 +59,7 @@
       helpHref: 'https://support.claude.com/ko/articles/11175166',
       top: 'Claude 커넥터에서',
       big: '모모밋 추가하기',
-      chip: '심사 예정'
+      chip: '심의 중'
     },
     {
       name: 'ChatGPT',
@@ -67,7 +67,7 @@
         'https://help.openai.com/ko-kr/articles/12584461-connecting-custom-mcp-servers-in-chatgpt',
       top: 'ChatGPT 앱에서',
       big: '모모밋 추가하기',
-      chip: '심사 예정'
+      chip: '심의 중'
     }
   ];
 
