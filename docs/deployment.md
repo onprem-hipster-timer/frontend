@@ -72,7 +72,7 @@ checkout
 
 ## 웹 페이지와 앱 빌드
 
-랜딩(`/`)·체험하기(`/demo`)·모임 소개(`/meet`)·타이머 안내(`/timer`)·Claude 커넥터 안내(`/mcp`)·약관과 방침(`/privacy`·`/terms`·`/trust`)·계정 화면(`/account/…`)은 `site/`의 SvelteKit 프로젝트가 정적 HTML로 만듭니다. `web/`에는 앱(Flutter)이 쓰는 파일만 있습니다.
+랜딩(`/`)·체험하기(`/demo`)·모임 소개(`/meet`)·타이머 안내(`/timer`)·AI 비서 연결 안내(`/mcp`)·약관과 방침(`/privacy`·`/terms`·`/trust`)·계정 화면(`/account/…`)은 `site/`의 SvelteKit 프로젝트가 정적 HTML로 만듭니다. `web/`에는 앱(Flutter)이 쓰는 파일만 있습니다.
 
 `tool/build_web.sh`가 `flutter build web`으로 `build/web`을 만든 뒤 `site/`를 빌드해 그 결과(`site/build/`)를 `build/web`에 덮어씁니다. 인자는 `flutter build web`에 그대로 넘기고, `fvm`이 있으면 `fvm flutter`로 빌드합니다.
 
@@ -199,7 +199,7 @@ Turnstile 위젯에는 쿠키를 쓰는 설정(사전 승인, pre-clearance)을 
 
 ### 라우팅
 
-`/privacy`·`/terms`·`/trust`(개인정보 보호 조치 안내)·`/meet`(모임 소개)·`/timer`(집중 타이머 안내)·`/mcp`(Claude 커넥터 안내)·`/demo`(체험하기)는 `site/`가 만든 정적 페이지 `privacy.html`·`terms.html`·`trust.html`·`meet.html`·`timer.html`·`mcp.html`·`demo.html`로 보냅니다.
+`/privacy`·`/terms`·`/trust`(개인정보 보호 조치 안내)·`/meet`(모임 소개)·`/timer`(집중 타이머 안내)·`/mcp`(AI 비서 연결 안내)·`/demo`(체험하기)는 `site/`가 만든 정적 페이지 `privacy.html`·`terms.html`·`trust.html`·`meet.html`·`timer.html`·`mcp.html`·`demo.html`로 보냅니다.
 `demo.html`은 랜딩 없이 체험하기의 제목·설명과 앱을 담은 페이지이고, `site/static/landing/kratos-paths.js`가 주소를 `/#/demo`로 바꿔
 체험하기 화면을 바로 엽니다. 랜딩과 체험하기 페이지는 `<base href="/">`를 적습니다.
 계정 화면 `/account/login`·`/account/registration`·`/account/verification`·`/account/recovery`·`/account/settings`·`/account/consent`·`/account/error`·`/account/two-factor`·`/account/connected-apps`는 `account/<화면>.html`로 보냅니다. 이 페이지들은 `noindex`를 적어 검색 결과에 넣지 않습니다.

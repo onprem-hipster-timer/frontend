@@ -13,40 +13,40 @@
 
   const faq: FaqItem[] = [
     {
-      question: '모모밋 계정이 있어야 하나요?',
+      question: '어떤 AI 비서에서 되나요?',
       answer:
-        '네. 모모밋 회원 계정으로 로그인해 연결합니다. 가입은 무료입니다. 게스트 계정으로는 연결할 수 없습니다.'
+        'MCP를 지원하는 AI 비서면 됩니다. 주소만 추가하면 연결되고, 따로 등록하거나 발급받을 것은 없습니다.'
     },
     {
-      question: 'Claude가 내 일정을 마음대로 바꾸지 않나요?',
+      question: 'AI가 내 일정을 멋대로 지우면 어떡하죠?',
       answer:
-        '수정하기를 켜지 않으면 Claude는 보기만 합니다. 수정하기와 공개 범위 바꾸기는 연결할 때 따로 켜는 스위치이고, 둘 다 꺼진 채로 시작합니다.'
+        '처음에는 볼 수만 있습니다. 만들기, 고치기, 지우기는 연결할 때 수정하기를 켜야 가능하고, 공개 범위는 그와 별개의 스위치입니다.'
     },
     {
-      question: '왜 2차 인증이 필요한가요?',
+      question: '2차 인증이 없는데 연결되나요?',
       answer:
-        '내 일정과 할 일을 다른 앱에 맡기는 일이라, 연결할 때 인증 앱으로 본인인지 한 번 더 확인합니다. 아직 설정하지 않았다면 연결하는 도중에 설정합니다.'
+        '연결하는 도중에 설정 화면이 나옵니다. 인증 앱 2차 인증을 켠 회원 계정만 연결되고, 게스트 계정은 안 됩니다. 가입은 무료입니다.'
     },
     {
       question: '쓸 때마다 로그인해야 하나요?',
-      answer: '아니요. 한 번 연결하면 다시 로그인하지 않고 이어서 씁니다.'
+      answer: '한 번 연결하면 다시 로그인하지 않습니다.'
     },
     {
-      question: 'Claude에 전달된 내용은 어떻게 되나요?',
+      question: 'AI 비서에 넘어간 내 일정은 어디에 남나요?',
       answer:
-        'Claude가 받은 내용은 Claude의 정책에 따라 보관되고, 해외에서 처리될 수 있습니다. 연결할 때 승인 화면에서 한 번 더 안내합니다.'
+        '연결한 AI 서비스가 자체 정책에 따라 보관하고, 해외에서 처리할 수 있습니다. 승인 화면에도 적혀 있습니다.'
     },
     {
-      question: '연결은 어떻게 끊나요?',
+      question: '그만 쓰고 싶으면요?',
       answer:
-        '모모밋 설정의 연결된 앱에서 언제든 끊습니다. 끊고 나면 늦어도 10분 안에 Claude가 내 일정과 할 일을 볼 수 없게 됩니다.'
+        '모모밋 설정의 연결된 앱에서 끊으세요. 길어도 10분 뒤에는 AI 비서가 내 일정과 할 일을 볼 수 없습니다.'
     }
   ];
 
-  const pageTitle = 'Claude에게 맡기는 일정과 할 일 | 모모밋';
+  const pageTitle = 'AI 비서에게 맡기는 일정과 할 일 | 모모밋';
 
   const description =
-    '모모밋을 Claude에 연결하면 일정, 할 일, 약속 잡기를 대화로 확인하고 정리합니다. 주소 하나만 붙여 넣으면 연결됩니다.';
+    'AI 비서에게 말하면 모모밋 일정과 할 일을 대신 찾아보고 적어 둡니다. 연결은 주소 하나를 붙여 넣으면 끝납니다.';
 
   const jsonLd = `
   {
@@ -110,8 +110,8 @@
 <SiteNav current={null} actionHref="/meetings" actionLabel="모임 만들기" />
 
 <main>
-  <PageHero badge="Claude 커넥터" {description}>
-    {#snippet title()}일정과 할 일,<br /><span>Claude에게 말로</span> 맡기세요{/snippet}
+  <PageHero badge="AI 에이전트 연결" {description}>
+    {#snippet title()}일정과 할 일,<br /><span>AI 비서에게 말로</span> 맡기세요{/snippet}
     {#snippet actions()}
       <a href="#connect" class="btn-primary">연결 방법 보기</a>
       <a href="/#/landing" class="btn-ghost">모모밋 둘러보기 →</a>
@@ -120,50 +120,44 @@
 
   <div id="connect">
     <HowItWorks
-      title="붙여 넣고, 로그인하고, 고르세요"
+      title="주소 하나로 연결합니다"
       steps={[
         {
-          title: 'Claude에 모모밋 주소를 붙여 넣으세요',
-          text: 'Claude 설정의 커넥터에서 커스텀 커넥터를 추가하고 이 주소를 넣습니다. https://mcp.momeet.date'
+          title: '모모밋 주소를 AI 비서에 넣으세요',
+          text: 'AI 비서 설정에서 MCP를 추가할 때 이 주소를 넣습니다. https://mcp.momeet.date'
         },
         {
           title: '모모밋에 로그인하세요',
-          text: '모모밋 로그인 화면이 열립니다. 인증 앱으로 2차 인증을 하고, 아직 없다면 그 자리에서 설정합니다.'
+          text: '로그인 화면이 열립니다. 인증 앱 2차 인증이 없으면 여기서 설정하고 넘어갑니다.'
         },
         {
-          title: '맡길 범위를 고르세요',
-          text: '보기는 기본입니다. 수정하기와 공개 범위 바꾸기는 꺼진 채로 시작하니 맡기고 싶을 때만 켜세요.'
+          title: '어디까지 맡길지 고르세요',
+          text: '처음에는 보기만 합니다. 일정을 만들고 고치게 하려면 수정하기를, 공개 범위까지 맡기려면 공개 범위 바꾸기를 켜세요.'
         }
       ]}
     />
   </div>
 
-  <CardSection label="With Claude">
+  <CardSection label="With AI">
     {#snippet title()}이렇게 말하면 됩니다{/snippet}
     <div class="bento-row">
       <FeatureCard
         title="“오늘 뭐부터 하면 돼?”"
-        text="일정과 할 일이 한곳에 있어, Claude가 둘을 같이 보고 하루 순서를 잡아 줍니다."
+        text="일정과 할 일을 같이 보고 답합니다. 둘이 한 앱에 있어서 됩니다."
       />
-      <FeatureCard
-        title="“이번 주 일정 알려 줘”"
-        text="달력을 열지 않아도 반복 일정까지 한 주가 대화에 정리됩니다."
-      />
+      <FeatureCard title="“이번 주 일정 알려 줘”" text="매주 반복되는 일정도 빠지지 않습니다." />
       <FeatureCard
         title="“금요일까지 보고서 초안, 할 일에 넣어 줘”"
-        text="떠오른 순간 말하면 마감과 함께 할 일이 됩니다. 옮겨 적다 잊을 일이 없습니다."
+        text="마감일까지 같이 들어갑니다."
       />
       <FeatureCard
         title="“내일 오후 비는 시간에 운동 넣어 줘”"
-        text="비는 시간을 찾는 일도, 일정으로 넣는 일도 한마디에 끝납니다."
+        text="있는 일정을 먼저 보고, 겹치지 않는 시간에 넣습니다."
       />
-      <FeatureCard
-        title="“밀린 할 일은 내일로 미뤄 줘”"
-        text="하나씩 열어 고치던 마감을 한 번에 옮깁니다."
-      />
+      <FeatureCard title="“밀린 할 일은 내일로 미뤄 줘”" text="여러 개여도 한 번에 옮깁니다." />
       <FeatureCard
         title="“다음 주 저녁 모임, 되는 시간 받아 줘”"
-        text="약속 잡기를 만들고, 내가 되는 시간을 넣고, 모인 결과까지 대화에서 확인합니다."
+        text="약속 잡기가 만들어집니다. 다들 칠하고 나면 언제가 좋은지도 물어보세요."
       />
     </div>
   </CardSection>
@@ -171,7 +165,7 @@
   <FaqSection items={faq} />
 
   <CtaBand title="모모밋이 처음이라면" mascot>
-    {#snippet text()}가입 없이 먼저 써 보세요.<br />마음에 들면 그때 Claude에 연결하면 됩니다.{/snippet}
+    {#snippet text()}연결하려면 모모밋 계정이 있어야 합니다.<br />가입하기 전에 앱부터 써 보세요.{/snippet}
     {#snippet action()}<a href="/demo" class="btn-primary">체험하기</a>{/snippet}
   </CtaBand>
 </main>

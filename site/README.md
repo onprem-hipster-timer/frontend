@@ -10,7 +10,7 @@
 | `/demo`                        | `src/routes/(landing)/demo/+page.svelte`  | 체험하기. 앱을 띄운다           |
 | `/meet`                        | `src/routes/(landing)/meet/+page.svelte`  | 모임 소개                       |
 | `/timer`                       | `src/routes/(landing)/timer/+page.svelte` | 집중 타이머 안내                |
-| `/mcp`                         | `src/routes/(landing)/mcp/+page.svelte`   | Claude 커넥터 안내              |
+| `/mcp`                         | `src/routes/(landing)/mcp/+page.svelte`   | AI 비서 연결 안내               |
 | `/privacy`, `/terms`, `/trust` | `src/routes/[doc]/+page.svelte`           | Gist의 마크다운을 불러와 그린다 |
 | `/account/…`                   | `src/routes/account/`                     | 계정 화면(아래 표)              |
 
