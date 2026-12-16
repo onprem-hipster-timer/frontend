@@ -51,7 +51,7 @@ Widget scheduleFormSheetView(BuildContext context) {
       initialEndTime: end,
       existingSchedule: schedule,
       busy: busy,
-      onSubmit: (_, _, _) => Navigator.of(context).pop(),
+      onSubmit: (_) => Navigator.of(context).pop(),
       visibilityLevel: level,
       onEditVisibility: edit ? null : () {},
     ),

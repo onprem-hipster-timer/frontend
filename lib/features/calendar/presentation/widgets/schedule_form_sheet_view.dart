@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/shared/ui/ui.dart';
 import 'package:momeet/shared/api/rest/export.dart';
+import 'package:momeet/features/calendar/presentation/utils/schedule_form_submit.dart';
 import 'package:momeet/features/calendar/presentation/utils/schedule_formatters.dart'
     as fmt;
 import 'package:momeet/features/calendar/presentation/widgets/schedule_time_range_fields.dart';
@@ -26,8 +27,7 @@ class ScheduleFormSheetView extends StatefulWidget {
   final ScheduleRead? existingSchedule;
 
   final bool busy;
-  final void Function(String title, String description, ScheduleTimeRange range)
-  onSubmit;
+  final ValueChanged<ScheduleFormValues> onSubmit;
 
   final VisibilityLevel? visibilityLevel;
   final VoidCallback? onEditVisibility;
@@ -159,11 +159,16 @@ class _ScheduleFormSheetViewState extends State<ScheduleFormSheetView> {
       return;
     }
 
-    widget.onSubmit(
-      _titleController.text.trim(),
-      _descriptionController.text.trim(),
-      _range,
-    );
+    widget.onSubmit((
+      title: _titleController.text.trim(),
+      description: _descriptionController.text.trim(),
+      range: _range,
+      recurrence: null,
+      tagIds: null,
+      state: null,
+      createTodo: false,
+      todoGroupId: null,
+    ));
   }
 
   /// 에러 스낵바 표시

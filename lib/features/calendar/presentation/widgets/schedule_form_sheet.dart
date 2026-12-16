@@ -2,14 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:momeet/shared/ui/ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:momeet/core/network/explicit_null_interceptor.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/providers/calendar_providers.dart';
 import 'package:momeet/features/calendar/presentation/providers/schedule_detail_providers.dart';
 import 'package:momeet/features/calendar/presentation/utils/schedule_detail_route.dart';
+import 'package:momeet/features/calendar/presentation/utils/schedule_edit_runner.dart';
+import 'package:momeet/features/calendar/presentation/utils/schedule_form_submit.dart';
 import 'package:momeet/features/calendar/presentation/widgets/schedule_form_sheet_view.dart';
-import 'package:momeet/features/calendar/presentation/widgets/schedule_time_range_fields.dart';
 import 'package:momeet/features/visibility/data/pending_resource_visibility.dart';
 import 'package:momeet/features/visibility/presentation/widgets/visibility_button.dart';
 import 'package:momeet/features/visibility/presentation/widgets/visibility_sheet.dart';
@@ -91,121 +91,115 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
   }
 
   /// 폼 제출 처리
-  Future<void> _handleSubmit(
-    String title,
-    String description,
-    ScheduleTimeRange range,
-  ) async {
+  Future<void> _handleSubmit(ScheduleFormValues values) async {
     // 다시 그리기 전에 연달아 누른 저장은 보내지 않는다
     if (_submitting) return;
+    if (widget.existingSchedule case final existing?) {
+      await _update(existing, values);
+    } else {
+      await _create(values);
+    }
+  }
+
+  /// 바뀐 칸만 보낸다. 일부만 저장하지 못하면 무엇을 저장하지 못했는지 알리고 시트를 둔다
+  Future<void> _update(ScheduleRead existing, ScheduleFormValues values) async {
+    final navigator = Navigator.of(context);
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final patches = planScheduleEdit(existing, values);
+
+    setState(() => _submitting = true);
+    final List<(SchedulePatch, Object)> failed;
+    try {
+      failed = await sendSchedulePatches(container, patches);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+    if (!mounted) return;
+
+    if (failed.isEmpty) {
+      navigator.pop();
+      scaffoldMessenger.showAppSnackBar(
+        '일정이 수정되었습니다',
+        kind: AppNoticeKind.success,
+      );
+      return;
+    }
+    final error = failed.first.$2;
+    debugPrint('일정 수정 에러: $error');
+    showAppSnackBar(
+      context,
+      schedulePartialFailureMessage(patches, failed) ?? '일정 수정에 실패했습니다: $error',
+      kind: AppNoticeKind.error,
+    );
+  }
+
+  Future<void> _create(ScheduleFormValues values) async {
     // BuildContext를 미리 저장 (async gap 경고 방지)
     final navigator = Navigator.of(context);
     final scaffoldMessenger = ScaffoldMessenger.of(context);
+    final scheduleCreate = scheduleCreateFrom(values);
 
+    // 시트를 닫은 뒤에도 알림에서 이동할 수 있게 라우터를 잡아 둔다
+    final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    // 보내는 사이 시트가 닫혔으면 다시 닫지 않는다(아래 화면이 닫힌다)
+    final route = ModalRoute.of(context);
+    setState(() => _submitting = true);
+    final ScheduleRead created;
+    var shared = true;
     try {
-      if (widget.existingSchedule != null) {
-        // 수정 모드
-        final scheduleUpdate = ScheduleUpdate(
-          title: title,
-          startTime: range.start.toUtc(),
-          endTime: range.end.toUtc(),
-          description: description.isEmpty ? null : description,
-        );
-
-        await updateScheduleMutation.run(
-          ref,
-          (tsx) => tsx
-              .get(scheduleMutationsProvider.notifier)
-              .updateSchedule(
-                ScheduleAddress.of(widget.existingSchedule!),
-                scheduleUpdate,
-                options: description.isEmpty
-                    ? explicitNulls(['description'])
-                    : null,
-              ),
-        );
-
-        if (mounted) {
-          navigator.pop();
-          scaffoldMessenger.showAppSnackBar(
-            '일정이 수정되었습니다',
-            kind: AppNoticeKind.success,
-          );
-        }
-      } else {
-        // 생성 모드
-        final scheduleCreate = ScheduleCreate(
-          title: title,
-          startTime: range.start.toUtc(),
-          endTime: range.end.toUtc(),
-          description: description.isEmpty ? null : description,
-        );
-
-        // 시트를 닫은 뒤에도 알림에서 이동할 수 있게 라우터를 잡아 둔다
-        final router = GoRouter.of(context);
-        final container = ProviderScope.containerOf(context, listen: false);
-        // 보내는 사이 시트가 닫혔으면 다시 닫지 않는다(아래 화면이 닫힌다)
-        final route = ModalRoute.of(context);
-        setState(() => _submitting = true);
-        final ScheduleRead created;
-        var shared = true;
+      created = await createScheduleMutation.run(
+        container,
+        (tsx) => tsx
+            .get(scheduleMutationsProvider.notifier)
+            .createSchedule(scheduleCreate),
+      );
+      // 공유 설정을 보내지 못해도 만든 일정은 둔다(나만 보기)
+      if (_visibility.level != VisibilityLevel.private) {
         try {
-          created = await createScheduleMutation.run(
-            ref,
-            (tsx) => tsx
-                .get(scheduleMutationsProvider.notifier)
-                .createSchedule(scheduleCreate),
+          await _visibility.send(
+            container.read(visibilityApiProvider),
+            created.id,
           );
-          // 공유 설정을 보내지 못해도 만든 일정은 둔다(나만 보기)
-          if (_visibility.level != VisibilityLevel.private) {
-            try {
-              await _visibility.send(
-                container.read(visibilityApiProvider),
-                created.id,
-              );
-              container.invalidate(
-                scheduleDetailProvider(ScheduleAddress(created.id)),
-              );
-              container.invalidate(currentSchedulesProvider);
-            } catch (error) {
-              debugPrint('일정 공유 설정 저장 에러: $error');
-              shared = false;
-            }
-          }
-        } finally {
-          if (mounted) setState(() => _submitting = false);
-        }
-
-        if (mounted) {
-          if (route?.isActive ?? false) navigator.pop();
-          if (shared) {
-            scaffoldMessenger.showAppSnackBar(
-              '일정이 생성되었습니다',
-              kind: AppNoticeKind.success,
-              actionLabel: '일정 보기',
-              onAction: () =>
-                  goToScheduleDetail(router, ScheduleAddress(created.id)),
-            );
-          } else {
-            scaffoldMessenger.showAppSnackBar(
-              '${Terms.visibility.withJosa('을', '를')} 저장하지 못했습니다. '
-              '나만 보기로 만들었습니다',
-              kind: AppNoticeKind.error,
-            );
-          }
+          container.invalidate(
+            scheduleDetailProvider(ScheduleAddress(created.id)),
+          );
+          container.invalidate(currentSchedulesProvider);
+        } catch (error) {
+          debugPrint('일정 공유 설정 저장 에러: $error');
+          shared = false;
         }
       }
     } catch (error) {
-      // 에러 처리
-      final action = widget.existingSchedule != null ? '수정' : '생성';
-      debugPrint('일정 $action 에러: $error');
+      debugPrint('일정 생성 에러: $error');
       if (mounted) {
         showAppSnackBar(
           context,
-          '일정 $action에 실패했습니다: ${error.toString()}',
+          '일정 생성에 실패했습니다: ${error.toString()}',
           kind: AppNoticeKind.error,
         );
       }
+      return;
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+
+    if (!mounted) return;
+    if (route?.isActive ?? false) navigator.pop();
+    if (shared) {
+      scaffoldMessenger.showAppSnackBar(
+        '일정이 생성되었습니다',
+        kind: AppNoticeKind.success,
+        actionLabel: '일정 보기',
+        onAction: () => goToScheduleDetail(router, ScheduleAddress(created.id)),
+      );
+    } else {
+      scaffoldMessenger.showAppSnackBar(
+        '${Terms.visibility.withJosa('을', '를')} 저장하지 못했습니다. '
+        '나만 보기로 만들었습니다',
+        kind: AppNoticeKind.error,
+      );
     }
   }
 }

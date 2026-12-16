@@ -704,7 +704,7 @@ void main() {
       endTime: end.toUtc(),
     );
 
-    testWidgets('기존 값을 채우고 바꾼 값을 보낸 뒤 닫는다', (tester) async {
+    testWidgets('기존 값을 채우고, 제목만 고치면 제목만 보낸 뒤 닫는다', (tester) async {
       await openEdit(tester, existing());
 
       expect(find.text('일정 수정'), findsOneWidget);
@@ -717,10 +717,7 @@ void main() {
 
       final (id, body, options) = schedules.updated.single;
       expect(id, 'schedule-1');
-      expect(body.title, '회의 2');
-      expect(body.description, '안건');
-      expect(body.startTime, start.toUtc());
-      expect(body.endTime, end.toUtc());
+      expect(body, const ScheduleUpdate(title: '회의 2'));
       expect(explicitNullFields(options), isEmpty);
       expect(find.text('일정 수정'), findsNothing);
       expect(find.text('일정이 수정되었습니다'), findsOneWidget);
@@ -780,9 +777,33 @@ void main() {
       expect(find.text('공유 설정'), findsNothing);
     });
 
+    testWidgets('아무것도 고치지 않고 수정을 누르면 보내지 않고 닫는다', (tester) async {
+      await openEdit(tester, existing());
+      await tapVisible(tester, find.text('수정'));
+
+      expect(schedules.updated, isEmpty);
+      expect(find.text('일정 수정'), findsNothing);
+    });
+
+    testWidgets('시작을 옮기면 시작과 끝을 함께 보낸다', (tester) async {
+      await openEdit(tester, existing());
+      await tapVisible(tester, find.textContaining('09:00'));
+      await tapVisible(tester, find.text('20'));
+      await tapVisible(tester, find.text('확인'));
+      await tapVisible(tester, find.text('확인'));
+      await tapVisible(tester, find.text('수정'));
+
+      final (_, body, _) = schedules.updated.single;
+      expect(body.startTime, DateTime(now.year, now.month, 20, 9).toUtc());
+      expect(body.endTime, DateTime(now.year, now.month, 20, 10).toUtc());
+      expect(body.title, isNull);
+      expect(body.description, isNull);
+    });
+
     testWidgets('수정에 실패하면 시트를 두고 오류를 알린다', (tester) async {
       schedules.writeError = Exception('서버 오류');
       await openEdit(tester, existing());
+      await tester.enterText(field('제목'), '회의 2');
       await tapVisible(tester, find.text('수정'));
 
       expect(find.text('일정 수정'), findsOneWidget);
