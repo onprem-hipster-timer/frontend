@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Widgetbook 주소를 `/frontend/`에서 `/frontend/widgetbook/`으로 옮기고, `/frontend/`에는 두 카탈로그로 안내하는 첫 화면(`.github/pages/index.html`)을 둔다
 - 워크플로와 `.github/actions/codegen`의 외부 액션을 모두 커밋 SHA로 고정하고 버전을 주석으로 남긴다. Dependabot이 매주 월요일 dev로 액션 업데이트 PR을 연다
 - 운영 배포(`.github/workflows/deploy-production.yml`)가 Vercel CLI를 `latest` 대신 69.2.0으로 설치한다
+- `site/`의 Storybook 애드온 `@chromatic-com/storybook`과 `@storybook/addon-svelte-csf`를 `latest` 대신 잠금 파일과 같은 고정 버전(5.6.1, 5.1.6)으로 적는다
 
 ---
 

@@ -23,13 +23,13 @@
     "api:gen": "openapi-typescript ../lib/openapi/openapi.json -o src/lib/api/schema.ts"
   },
   "devDependencies": {
-    "@chromatic-com/storybook": "latest",
+    "@chromatic-com/storybook": "5.6.1",
     "@eslint/js": "^10.0.1",
     "@inlang/paraglide-js": "^3.2.2",
     "@oxlint/plugins": "1.96.0",
     "@storybook/addon-a11y": "^10.6.10",
     "@storybook/addon-docs": "^10.6.10",
-    "@storybook/addon-svelte-csf": "latest",
+    "@storybook/addon-svelte-csf": "5.1.6",
     "@storybook/addon-vitest": "^10.6.10",
     "@storybook/sveltekit": "^10.6.10",
     "@sveltejs/adapter-static": "^4.0.1",
