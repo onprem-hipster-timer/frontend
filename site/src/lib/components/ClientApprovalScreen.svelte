@@ -8,6 +8,7 @@
   import type { ClientIdMetadata } from '#lib/account/auth.js';
   import type { Grant, OptInGrant } from '#lib/account/steps.js';
   import type { Notice } from '#lib/account/outcome.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   // 클라이언트 승인. 클라이언트가 내 계정으로 토큰을 받아도 되는지 묻는다
   type Props = {
@@ -17,7 +18,7 @@
     grants: Grant[];
     // client_id가 https 주소인 클라이언트이면 auth가 준 값. 다른 클라이언트면 없다
     metadata?: ClientIdMetadata | null;
-    // 일정과 할 일을 수정하는 권한을 켰는지
+    // 일정, 할 일, 약속을 수정하는 권한을 켰는지
     write?: boolean;
     // metadata의 opt_in_requested마다 하나(optInGrant)
     optIns?: OptInGrant[];
@@ -42,7 +43,7 @@
     ondeny
   }: Props = $props();
 
-  // 일정과 할 일을 보는 권한을 요청하지 않았으면 스위치를 하나 이상 켜야 계속할 수 있다. 줄 권한 없이 계속하면 auth가 거부한다
+  // 일정, 할 일, 약속을 보는 권한을 요청하지 않았으면 스위치를 하나 이상 켜야 계속할 수 있다. 줄 권한 없이 계속하면 auth가 거부한다
   const canApprove = $derived(
     !metadata || metadata.read_requested || (metadata.write_requested && write) || optIn.length > 0
   );
@@ -54,8 +55,8 @@
           {
             id: 'consent-write',
             kind: 'write' as const,
-            text: '내 일정과 할 일 수정하기',
-            description: '켜면 이 앱이 일정과 할 일을 만들고, 바꾸고, 지울 수 있어요.',
+            text: m.grant_write(),
+            description: m.client_approval_write_description(),
             get: () => write,
             set: (on: boolean) => (write = on)
           }
@@ -77,7 +78,7 @@
   // 켜야 계속할 수 있다는 안내는 스위치 아래에 한 번만 둔다
   const switchNeeded = $derived(!canApprove && switches.length > 0);
 
-  const lead = '계속하면 이 앱이 할 수 있는 일이에요.';
+  const lead = $derived(m.client_approval_lead());
 
   // 확인할 점은 상자 하나에 모은다. 누구인지에 관한 것을 먼저, 결과를 받는 곳에 관한 것을 나중에 둔다
   const cautions = $derived.by(() => {
@@ -87,24 +88,22 @@
 
     if (!metadata.trusted || metadata.loopback_redirect) {
       items.push({
-        title: '누가 만든 앱인지 알 수 없어요.',
-        text: metadata.declared_name
-          ? `앱이 적은 이름 ‘${metadata.declared_name}’도 지어낸 것일 수 있어요.`
-          : ''
+        title: m.app_unknown_maker(),
+        text: metadata.declared_name ? m.app_declared_name({ name: metadata.declared_name }) : ''
       });
     }
 
     if (metadata.new_domain === 'yes') {
       items.push({
-        title: '주소가 생긴 지 얼마 안 된 앱이에요.',
-        text: '피싱하려고 갓 구워낸 사이트일 수 있어요.'
+        title: m.client_approval_new_domain_title(),
+        text: m.client_approval_new_domain_text()
       });
     }
 
     if (metadata.loopback_redirect) {
       items.push({
-        title: '방금 이 기기에서 이 앱을 직접 실행하셨나요?',
-        text: '아니라면 몰래 실행된 악성 프로그램일 수 있으니 취소하세요.'
+        title: m.client_approval_loopback_title(),
+        text: m.client_approval_loopback_text()
       });
     }
 
@@ -115,7 +114,7 @@
 <!-- client_id가 https 주소인 클라이언트는 누구인지와 확인할 점, 할 수 있는 일, 이동할 주소를 차례로 보이고 버튼을 둔다 -->
 <AccountFrame
   name={client}
-  title={client ? '에 로그인' : '로그인'}
+  title={client ? m.client_approval_title_after_name() : m.login_title()}
   lead={client && !metadata ? lead : undefined}
   {notice}
 >
@@ -175,8 +174,8 @@
             {#if switchNeeded}
               <span id="consent-switch-hint" class="pl-8 text-sm text-muted-foreground">
                 {switches.length > 1
-                  ? '하나 이상 켜야 계속할 수 있어요.'
-                  : '켜야 계속할 수 있어요.'}
+                  ? m.client_approval_switch_needed_many()
+                  : m.client_approval_switch_needed_one()}
               </span>
             {/if}
           </div>
@@ -185,22 +184,21 @@
     {/if}
     {#if metadata}
       <dl class="flex flex-wrap items-baseline justify-between gap-x-4 px-1">
-        <dt class="text-muted-foreground">이동할 주소</dt>
+        <dt class="text-muted-foreground">{m.client_approval_redirect_host()}</dt>
         <dd class="min-w-0 font-medium wrap-anywhere">{metadata.redirect_host}</dd>
       </dl>
     {/if}
     <!-- 새 탭으로 열어 이 탭의 인가 요청을 잃지 않는다 -->
     <p class="px-1 text-sm break-keep text-muted-foreground">
-      이 앱은 받아 간 정보를 자체 방침에 따라 보관하고, 국외에서 처리할 수 있어요. 연결은 언제든
-      끊을 수 있어요.
+      {m.client_approval_privacy_notice()}
       <a
         href="/privacy#s5"
         target="_blank"
         rel="noopener"
-        aria-label="개인정보처리방침에서 자세히 보기"
+        aria-label={m.client_approval_privacy_more_label()}
         class="rounded-sm underline underline-offset-4"
       >
-        자세히 보기
+        {m.client_approval_privacy_more()}
       </a>
     </p>
     <div class="flex flex-col gap-3">
@@ -209,9 +207,11 @@
         disabled={disabled || !canApprove}
         onclick={onaccept}
       >
-        계속하기
+        {m.action_continue()}
       </Button>
-      <Button variant="outline" class="h-12 text-base" {disabled} onclick={ondeny}>취소</Button>
+      <Button variant="outline" class="h-12 text-base" {disabled} onclick={ondeny}>
+        {m.action_cancel()}
+      </Button>
     </div>
   {/if}
 </AccountFrame>

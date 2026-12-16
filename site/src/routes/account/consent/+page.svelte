@@ -19,6 +19,7 @@
     type OptInGrant
   } from '#lib/account/steps.js';
   import { approvalSecondFactorUrl, secondFactorMark } from '#lib/account/two-factor.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   // 클라이언트 승인 화면(CONSENT_UI_URL). 클라이언트 승인 서비스가 consent_challenge를 붙여 보낸다.
   // 로그인 화면에서 만든 Kratos 세션 쿠키로 요청하며, 사용자가 버튼을 누르기 전에는 결정을 보내지 않는다
@@ -26,13 +27,18 @@
 
   let client = $state('');
 
-  let grants = $state<Grant[]>([]);
+  let scopes = $state<string[]>([]);
 
   let metadata = $state<ClientIdMetadata | null>(null);
 
+  // 언어를 바꾸면 새 언어로 다시 만든다
+  const grants = $derived<Grant[]>(
+    metadata ? urlClientGrants(metadata, scopes) : consentGrants(scopes)
+  );
+
   let write = $state(false);
 
-  let optIns = $state<OptInGrant[]>([]);
+  const optIns = $derived<OptInGrant[]>((metadata?.opt_in_requested ?? []).map(optInGrant));
 
   let optIn = $state<string[]>([]);
 
@@ -55,7 +61,7 @@
 
     busy = true;
 
-    // 일정과 할 일을 바꾸는 권한과 켠 opt_in_requested는 client_id가 https 주소인 클라이언트를 허용할 때만 보낸다.
+    // 일정, 할 일, 약속을 바꾸는 권한과 켠 opt_in_requested는 client_id가 https 주소인 클라이언트를 허용할 때만 보낸다.
     // opt_in은 클라이언트가 opt_in_requested를 요청했을 때만 싣는다
     const res = await decideConsent(
       fetch,
@@ -89,12 +95,9 @@
 
       secondFactorFailed = true;
     } else if (res.status === 200) {
-      const scopes = res.body.requested_scope ?? [];
-
+      scopes = res.body.requested_scope ?? [];
       metadata = res.body.client_id_metadata ?? null;
       client = consentClientName(res.body);
-      grants = metadata ? urlClientGrants(metadata, scopes) : consentGrants(scopes);
-      optIns = (metadata?.opt_in_requested ?? []).map(optInGrant);
     } else {
       notice = errorNotice(res);
     }
@@ -104,16 +107,16 @@
 </script>
 
 <svelte:head>
-  <title>로그인 | 모모밋</title>
+  <title>{m.page_title_login()}</title>
 </svelte:head>
 
 {#if secondFactorFailed}
   <AccountFrame
-    title="로그인"
-    notice={{ text: '2차 인증을 확인하지 못했어요. 다시 시도해 주세요.', tone: 'error' }}
+    title={m.login_title()}
+    notice={{ text: m.consent_two_factor_failed(), tone: 'error' }}
   >
     <Button class="h-12 text-base font-bold" disabled={busy} onclick={goSecondFactor}>
-      다시 시도
+      {m.action_retry()}
     </Button>
   </AccountFrame>
 {:else}

@@ -18,6 +18,7 @@ abstract class TodoCreate with _$TodoCreate {
     @JsonKey(name: 'todo_group_id') String? todoGroupId,
     @JsonKey(name: 'tag_ids') List<String>? tagIds,
     DateTime? deadline,
+    @JsonKey(name: 'schedule_id') String? scheduleId,
     @JsonKey(name: 'parent_id') String? parentId,
     TodoStatus? status,
   }) = _TodoCreate;

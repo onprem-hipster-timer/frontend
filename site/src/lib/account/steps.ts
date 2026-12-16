@@ -14,10 +14,13 @@ import {
   type SubmitValues
 } from './auth';
 import { errorNotice, settle, type Notice, type Outcome } from './outcome';
+import { reauthUrl } from './two-factor';
+import { m } from '#lib/paraglide/messages.js';
 
 // 인가 요청(login_challenge)을 잇는 로그인 플로우를 읽거나 만든다. 이 브라우저에 남은 세션이 있으면 Kratos는 그 계정을 다시
 // 확인하는 플로우(refresh)를 주므로, 세션을 끝내고 새 플로우를 만들어 어느 계정으로든 로그인하게 한다.
-// 세션을 끝내지 못하면 받은 플로우로 계속한다. 인가 요청을 잇지 않는 화면(비밀번호 변경 등)은 이 함수를 쓰지 않는다
+// 세션을 끝내지 못하면 받은 플로우로 계속한다. 2차 인증을 받는 플로우(requested_aal이 aal2)는 세션을 끝내지 않는다.
+// 인가 요청을 잇지 않는 화면(비밀번호 변경 등)은 이 함수를 쓰지 않는다
 export async function loadOAuthLoginFlow(
   fetcher: typeof fetch,
   id: string | null,
@@ -28,6 +31,9 @@ export async function loadOAuthLoginFlow(
   const challenge = res.body.oauth2_login_challenge ?? loginChallenge;
 
   if (res.status !== 200 || !res.body.refresh || !challenge) return res;
+
+  // 2차 인증을 받는 플로우는 방금 로그인한 세션을 이어 가는 단계다. 세션을 끝내면 로그인을 처음부터 다시 한다
+  if (res.body.requested_aal === 'aal2') return res;
 
   const ended = await logout(fetcher);
 
@@ -117,13 +123,21 @@ export async function recoverSignedIn(fetcher: typeof fetch, email: string): Pro
   return submitFlow(fetcher, { ...created.body, id, ui }, { method: 'code', email });
 }
 
-// 설정 플로우를 읽거나 제출한 뒤. 계정 복구로 만든 세션이 없으면 계정 복구로 가게 한다
-export function afterSettings(res: AuthResponse): Outcome | { kind: 'recover'; notice: Notice } {
+// 설정 플로우를 읽거나 제출한 뒤. 계정 복구로 만든 세션이 없으면 계정 복구로 가게 한다.
+// Kratos가 2차 인증이나 다시 로그인을 요구하면 Kratos가 준 로그인 주소로 가고, 마치면 이 화면(here)으로 돌아온다
+export function afterSettings(
+  res: AuthResponse,
+  here: string
+): Outcome | { kind: 'recover'; notice: Notice } {
   const id = res.body.error?.id;
 
   if (id === 'session_inactive' || id === 'settings_require_email_recovery') {
     return { kind: 'recover', notice: errorNotice(res) };
   }
+
+  const reauth = reauthUrl(res, here);
+
+  if (reauth) return { kind: 'go', url: reauth };
 
   return settle(res);
 }
@@ -158,37 +172,40 @@ export type Grant = {
 };
 
 const grantTexts = {
-  profile: '내 이메일 주소와 이름 보기',
-  read: '내 일정과 할 일 보기',
-  write: '내 일정과 할 일 수정하기',
-  stay: '매번 로그인하지 않고 계속 연결하기'
+  profile: m.grant_profile,
+  read: m.grant_read,
+  write: m.grant_write,
+  stay: m.grant_stay
 };
 
 function grant(kind: keyof typeof grantTexts): Grant {
-  return { kind, text: grantTexts[kind] };
+  return { kind, text: grantTexts[kind]() };
 }
 
 // 사용자가 하나씩 켜야 주는 scope(opt_in_requested, opt_in_granted) 하나. description은 클라이언트 승인 화면의 스위치 아래에 보인다
 export type OptInGrant = Grant & { scope: string; description: string };
 
-const optInTexts = new Map<string, Omit<OptInGrant, 'scope'>>([
+const optInTexts = new Map<string, () => Omit<OptInGrant, 'scope'>>([
   [
     'mcp:visibility',
-    {
+    () => ({
       kind: 'visibility',
-      text: '공개 범위 바꾸기',
-      description: '켜면 이 앱이 일정, 할 일, 약속을 누구에게 보일지 바꿀 수 있어요.'
-    }
+      text: m.grant_visibility(),
+      description: m.grant_visibility_description()
+    })
   ]
 ]);
 
 // 설명을 정하지 않은 scope는 이름을 그대로 보인다
 export function optInGrant(scope: string): OptInGrant {
-  return { scope, ...(optInTexts.get(scope) ?? { kind: 'scope', text: scope, description: '' }) };
+  return {
+    scope,
+    ...(optInTexts.get(scope)?.() ?? { kind: 'scope', text: scope, description: '' })
+  };
 }
 
 // client_id가 https 주소인 클라이언트가 계속하면 할 수 있는 일. 이 클라이언트의 토큰에는 계정의 이메일 주소와 이름이 들어가지 않는다.
-// 일정과 할 일을 수정하는 권한과 opt_in_requested는 따로 켜야 하므로 넣지 않는다
+// 일정, 할 일, 약속을 수정하는 권한과 opt_in_requested는 따로 켜야 하므로 넣지 않는다
 export function urlClientGrants(meta: ClientIdMetadata, scopes: string[]): Grant[] {
   return [
     ...(meta.read_requested ? [grant('read')] : []),

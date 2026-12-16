@@ -66,7 +66,7 @@ void main() {
       }
     });
 
-    test('견본 일정은 시험과 약속 모두 앱이 새 일정에 주는 계획됨으로 그날 시각에 놓인다', () {
+    test('견본 일정은 시험과 약속 모두 앱이 새 일정에 주는 예정으로 그날 시각에 놓인다', () {
       final flow = trialStart(DateTime(2026, 12, 30, 23, 59));
       expect(flow.exam.startTime, DateTime(2027, 1, 6, 9));
       expect(flow.exam.endTime, DateTime(2027, 1, 6, 12));

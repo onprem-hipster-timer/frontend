@@ -1,9 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:momeet/features/calendar/domain/schedule_address.dart';
+import 'package:momeet/features/calendar/presentation/providers/calendar_providers.dart';
+import 'package:momeet/features/calendar/presentation/providers/schedule_detail_providers.dart';
 import 'package:momeet/features/todo/presentation/providers/todo_provider.dart';
 import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/providers/api_providers.dart';
+
+import '../../../../helpers/fake_rest_clients.dart';
+import '../../../../helpers/schedule_fixtures.dart';
 
 class MockTodosClient extends Mock implements TodosClient {}
 
@@ -199,6 +205,87 @@ void main() {
       await container.read(todosProvider(null).future);
 
       readTodosCalled(2);
+    });
+
+    group('일정 다시 받기', () {
+      late FakeSchedulesClient schedules;
+      late int calendarReads;
+
+      /// 달력 일정과 일정 's-1'의 상세를 화면이 보고 있는 것처럼 지켜본다
+      Future<ProviderContainer> watching() async {
+        stubList();
+        when(
+          () => api.createTodoV1TodosPost(
+            body: any(named: 'body'),
+            options: any(named: 'options'),
+          ),
+        ).thenAnswer((_) async => _todo());
+        when(
+          () => api.updateTodoV1TodosTodoIdPatch(
+            todoId: any(named: 'todoId'),
+            body: any(named: 'body'),
+            options: any(named: 'options'),
+          ),
+        ).thenAnswer((_) async => _todo());
+        schedules = FakeSchedulesClient([makeSchedule(id: 's-1')]);
+        calendarReads = 0;
+        final container = ProviderContainer(
+          overrides: [
+            todosApiProvider.overrideWithValue(api),
+            schedulesApiProvider.overrideWithValue(schedules),
+            currentSchedulesProvider.overrideWith((ref) async {
+              calendarReads++;
+              return const [];
+            }),
+          ],
+        );
+        addTearDown(container.dispose);
+        final detail = scheduleDetailProvider(ScheduleAddress('s-1'));
+        container.listen(currentSchedulesProvider, (_, _) {});
+        container.listen(detail, (_, _) {});
+        await container.read(currentSchedulesProvider.future);
+        await container.read(detail.future);
+        return container;
+      }
+
+      /// 처음 읽은 뒤로 달력 일정과 일정 상세를 다시 받은 횟수
+      Future<(int, int)> rereads(ProviderContainer container) async {
+        await container.read(currentSchedulesProvider.future);
+        await container.read(
+          scheduleDetailProvider(ScheduleAddress('s-1')).future,
+        );
+        return (
+          calendarReads - 1,
+          schedules.calls.where((call) => call == 'get:s-1').length - 1,
+        );
+      }
+
+      test('기존 일정을 연결해 만들면 달력 일정과 그 일정의 상세를 다시 받는다', () async {
+        final container = await watching();
+        await container
+            .read(todoMutationsProvider.notifier)
+            .create(TodoCreate(title: 't', scheduleId: 's-1'));
+
+        expect(await rereads(container), (1, 1));
+      });
+
+      test('기존 일정을 연결하게 고치면 달력 일정과 그 일정의 상세를 다시 받는다', () async {
+        final container = await watching();
+        await container
+            .read(todoMutationsProvider.notifier)
+            .update('todo-1', TodoUpdate(scheduleId: 's-1'));
+
+        expect(await rereads(container), (1, 1));
+      });
+
+      test('일정을 연결하지 않고 만들거나 고치면 일정은 다시 받지 않는다', () async {
+        final container = await watching();
+        final mutations = container.read(todoMutationsProvider.notifier);
+        await mutations.create(TodoCreate(title: 't'));
+        await mutations.update('todo-1', TodoUpdate(title: 't2'));
+
+        expect(await rereads(container), (0, 0));
+      });
     });
   });
 

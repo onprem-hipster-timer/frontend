@@ -4,6 +4,7 @@
   import AccountFrame from '#lib/components/AccountFrame.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import type { FieldErrors, Notice } from '#lib/account/outcome.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   // 로그인의 2차 인증 단계. 인증 앱의 코드나 복구 코드 하나를 받는다.
   // 모임에서 시작한 로그인도 작은 휴대폰에서 스크롤 없이 보이도록 칸 하나, 사람 확인 상자, 버튼, 방법을 바꾸는 링크만 둔다
@@ -37,10 +38,8 @@
 
 <!-- 할 일은 lead가 말하므로 알림에는 오류만 보인다 -->
 <AccountFrame
-  title="2차 인증"
-  lead={totp
-    ? '인증 앱에 표시된 6자리 코드를 입력해주세요'
-    : '보관해 둔 복구 코드 하나를 입력해주세요'}
+  title={m.two_factor_title()}
+  lead={totp ? m.second_factor_totp_lead() : m.second_factor_recovery_lead()}
   notice={notice?.tone === 'error' ? notice : null}
   footer={onswitch ? switcher : undefined}
 >
@@ -54,7 +53,7 @@
   >
     <AccountField
       id={method === 'totp' ? 'totp_code' : 'lookup_secret'}
-      label={totp ? '인증 앱 코드' : '복구 코드'}
+      label={totp ? m.field_totp_code() : m.field_recovery_code()}
       type="text"
       inputmode={totp ? 'numeric' : undefined}
       autocomplete={totp ? 'one-time-code' : 'off'}
@@ -62,20 +61,20 @@
       errors={fieldErrors[method === 'totp' ? 'totp_code' : 'lookup_secret']}
     />
     {@render turnstileBox?.()}
-    <Button type="submit" class="h-12 text-base font-bold" {disabled}>로그인</Button>
+    <Button type="submit" class="h-12 text-base font-bold" {disabled}>{m.action_sign_in()}</Button>
   </form>
 </AccountFrame>
 
 {#snippet switcher()}
   <p class="text-muted-foreground">
-    {#if totp}인증 앱을 쓸 수 없나요?{/if}
+    {#if totp}{m.second_factor_cannot_use_app()}{/if}
     <button
       type="button"
       class="ml-1 font-medium text-primary underline-offset-4 hover:underline"
       {disabled}
       onclick={onswitch}
     >
-      {totp ? '복구 코드로 로그인' : '인증 앱 코드로 로그인'}
+      {totp ? m.second_factor_use_recovery_code() : m.second_factor_use_totp()}
     </button>
   </p>
 {/snippet}

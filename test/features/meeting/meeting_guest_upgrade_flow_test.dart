@@ -237,6 +237,34 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('편집 시트에서 정규 유저로 바꾸기를 골라도 계정 줄과 같이 게스트 토큰을 따로 두고 로그인으로 간다', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.widgetWithText(TextButton, '편집'));
+    await pumpAWhile(tester);
+    final sheet = find.byType(BottomSheet);
+    expect(
+      find.descendant(of: sheet, matching: find.text('민수')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.descendant(of: sheet, matching: find.text('안전한 정규 유저로 바꾸기')),
+    );
+    await pumpAWhile(tester);
+    await tester.tap(find.text('로그인하고 옮기기'));
+    await pumpAWhile(tester);
+
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(
+      location(tester),
+      '${AppRoute.login.path}?redirect=${Uri.encodeComponent('/meetings/meeting-1')}',
+    );
+    expect(await keptRefreshToken(tester), 'rt-guest');
+    expect(await tester.runAsync(harness.storedTokens), isNull);
+  });
+
   testWidgets(
     '게스트의 ID 토큰이 있으면 옮기기를 고를 때 인증 서버의 로그아웃 주소를 거쳐, 페이지가 새로 뜨면 게스트 선택 없이 '
     '모임 로그인을 시작하고, 회원으로 돌아오면 따로 둔 게스트 토큰으로 시간을 옮긴다',

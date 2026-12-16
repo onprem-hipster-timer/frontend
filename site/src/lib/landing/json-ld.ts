@@ -7,6 +7,8 @@ export function jsonLdScript(json: string): string {
 export type FaqItem = {
   question: string;
   answer: string;
+  // 답 끝에 붙는 링크. 구조화 데이터에는 글자만 이어 붙인다
+  link?: { text: string; href: string };
 };
 
 type FaqPage = {
@@ -26,7 +28,10 @@ export function faqPage(url: string, items: FaqItem[]): FaqPage {
     mainEntity: items.map((item) => ({
       '@type': 'Question',
       name: item.question,
-      acceptedAnswer: { '@type': 'Answer', text: item.answer }
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.link ? `${item.answer} ${item.link.text}` : item.answer
+      }
     }))
   };
 }

@@ -11,6 +11,7 @@
   import { FlowScreen } from '#lib/account/flow-screen.svelte.js';
   import { flowMessages, settle, unknownNotice } from '#lib/account/outcome.js';
   import { afterRegistration, loadOAuthLoginFlow } from '#lib/account/steps.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   // 회원가입 화면(KRATOS_REGISTRATION_UI_URL). 가입한 뒤에는 로그인되지 않고 이메일 인증 화면으로 간다
   let urlChallenge = $state<string | null>(null);
@@ -70,7 +71,7 @@
       // 로그인 플로우의 오류는 알림으로만 보이고, 이 화면은 가입 플로우로 계속한다
       await screen.apply(
         outcome.kind === 'flow'
-          ? { kind: 'failed', notice: flowMessages(outcome.flow, []).notice ?? unknownNotice }
+          ? { kind: 'failed', notice: flowMessages(outcome.flow, []).notice ?? unknownNotice() }
           : outcome
       );
     });
@@ -92,7 +93,7 @@
 </script>
 
 <svelte:head>
-  <title>회원가입 | 모모밋</title>
+  <title>{m.page_title_registration()}</title>
 </svelte:head>
 
 <RegistrationScreen

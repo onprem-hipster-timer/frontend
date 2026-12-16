@@ -1,7 +1,7 @@
 <script lang="ts">
   type Props = {
     // aria-current="page"를 둘 메뉴. 메뉴에 없는 페이지면 null
-    current: 'landing' | 'meet' | null;
+    current: 'landing' | 'meet' | 'mcp' | null;
     actionHref: string;
     actionLabel: string;
   };
@@ -37,6 +37,13 @@
       aria-current={current === 'meet' ? 'page' : undefined}
     >
       모임
+    </a>
+    <a
+      href="/mcp"
+      class="nav-link nav-link-plain"
+      aria-current={current === 'mcp' ? 'page' : undefined}
+    >
+      AI 비서
     </a>
     <a href="/demo" class="nav-link nav-link-plain">체험</a>
     <a href={actionHref} class="nav-link">{actionLabel}</a>

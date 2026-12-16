@@ -1,6 +1,8 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:momeet/core/utils/color_utils.dart';
+import 'package:momeet/features/calendar/domain/recurrence.dart';
+import 'package:momeet/features/calendar/presentation/utils/recurrence_labels.dart';
 import 'package:momeet/features/calendar/presentation/utils/schedule_formatters.dart';
 import 'package:momeet/features/calendar/presentation/widgets/info_row.dart';
 import 'package:momeet/shared/api/rest/export.dart';
@@ -65,7 +67,14 @@ class ScheduleDetailInfo extends StatelessWidget {
           InfoRow(
             icon: Icons.repeat,
             label: '반복',
-            value: parseRecurrenceRule(schedule.recurrenceRule!),
+            value: recurrenceSummary(
+              ScheduleRecurrence.fromFields(
+                schedule.recurrenceRule,
+                schedule.recurrenceEnd,
+                anchor: schedule.startTime,
+              ),
+              schedule.startTime,
+            ),
           ),
         ],
         const SizedBox(height: 16),

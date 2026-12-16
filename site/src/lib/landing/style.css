@@ -107,6 +107,12 @@ body.landing-active {
 .nav-link-plain {
   border-color: transparent;
   padding: 0.5rem 0.75rem;
+  white-space: nowrap;
+}
+
+/* 테두리 버튼은 메뉴 글자들과 한 덩어리로 붙어 보이지 않게 따로 띄운다 */
+.nav-link:not(.nav-link-plain) {
+  margin-left: 0.75rem;
 }
 
 /* 지금 보고 있는 페이지의 링크 */
@@ -514,6 +520,72 @@ body.landing-active {
   color: var(--ink-light);
 }
 
+/* 단계 글 아래 누르면 복사하는 코드 블록(HowItWorks의 copy) */
+.copy-block {
+  margin-top: 0.75rem;
+}
+
+.copy-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 22rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid #e4e2dc;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.copy-value:hover {
+  border-color: var(--ink-muted);
+}
+
+.copy-value:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.copy-value code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  user-select: all;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 좁은 화면에서도 주소가 한 줄에 다 들어가게 줄인다 */
+@media (max-width: 400px) {
+  .copy-value {
+    gap: 0.5rem;
+    padding: 0.5rem 0.625rem;
+  }
+
+  .copy-value code {
+    font-size: 0.75rem;
+  }
+}
+
+.copy-value svg {
+  flex-shrink: 0;
+  color: var(--ink-muted);
+}
+
+.copy-status {
+  display: block;
+  min-height: 1.25rem;
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--ink-light);
+}
+
 /* ===== Meeting ===== */
 .meet {
   padding: 5rem 2rem;
@@ -582,6 +654,13 @@ body.landing-active {
 .faq-item dd {
   margin: 0;
   color: var(--ink-light);
+}
+
+/* 답 끝에 붙는 링크(FaqItem.link). 답 글과 같은 색에 밑줄만 둔다 */
+.faq-item dd a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* ===== CTA ===== */
@@ -946,6 +1025,21 @@ body.landing-active #flutter-host {
   font-weight: normal;
 }
 
+/* 문의 주소와 무단 수집 거부 문구. 넓으면 한 줄, 좁으면 문구가 아래 줄로 내려간다 */
+.landing-footer-contact {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.landing-footer-notice::before {
+  content: '·';
+  display: inline-block;
+  margin: 0 0.4em;
+}
+
 /* ===== Responsive ===== */
 @media (max-width: 640px) {
   .landing-nav {
@@ -962,6 +1056,14 @@ body.landing-active #flutter-host {
   }
 
   .landing-footer-links::before {
+    content: none;
+  }
+
+  .landing-footer-contact {
+    flex-direction: column;
+  }
+
+  .landing-footer-notice::before {
     content: none;
   }
 

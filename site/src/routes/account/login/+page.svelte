@@ -20,6 +20,7 @@
   import { afterLogin, afterLoginStart, loadOAuthLoginFlow } from '#lib/account/steps.js';
   import { Turnstile } from '#lib/account/turnstile.svelte.js';
   import { approvalReturn, secondFactorStep, sendVerified } from '#lib/account/two-factor.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   // 로그인 화면(KRATOS_LOGIN_UI_URL). Hydra가 login_challenge를 붙여 보낸다.
   // Google 계정 연결을 요청할 때는 Kratos가 주소에 flow만 붙여 보내고, login_challenge는 플로우에 있다
@@ -140,7 +141,7 @@
       );
 
       if (!res) {
-        screen.notice = verificationUnavailableNotice;
+        screen.notice = verificationUnavailableNotice();
 
         return;
       }
@@ -217,14 +218,14 @@
 </script>
 
 <svelte:head>
-  <title>로그인 | 모모밋</title>
+  <title>{m.page_title_login()}</title>
 </svelte:head>
 
 {#if loading}
   <main class="flex min-h-dvh items-center justify-center bg-background text-muted-foreground">
     <p role="status">
       <IconLoader2 size={32} stroke={2} class="animate-spin" aria-hidden="true" />
-      <span class="sr-only">잠시만 기다려 주세요</span>
+      <span class="sr-only">{m.loading_wait()}</span>
     </p>
   </main>
 {:else if codeMethod && !signedIn && !requestExpired}

@@ -16,7 +16,11 @@
     {#each items as item (item.question)}
       <div class="faq-item">
         <dt>{item.question}</dt>
-        <dd>{item.answer}</dd>
+        <dd>
+          {item.link ? `${item.answer} ` : item.answer}{#if item.link}<a href={item.link.href}>
+              {item.link.text}
+            </a>{/if}
+        </dd>
       </div>
     {/each}
   </dl>

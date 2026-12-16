@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import Demo from './demo/+page.svelte';
 import Landing from './+page.svelte';
 import Meet from './meet/+page.svelte';
+import Mcp from './mcp/+page.svelte';
 import Timer from './timer/+page.svelte';
 
 // 빌드가 정적 HTML로 내보내는 것과 같은 서버 렌더링 결과를 본다
@@ -23,6 +24,12 @@ const pages = [
     path: '/timer',
     page: Timer,
     primaryHref: '/demo',
+    sections: ['hero', 'how', 'bento', 'bento', 'cta']
+  },
+  {
+    path: '/mcp',
+    page: Mcp,
+    primaryHref: '#connect',
     sections: ['hero', 'how', 'bento', 'bento', 'cta']
   },
   { path: '/demo', page: Demo, primaryHref: null, sections: [] }

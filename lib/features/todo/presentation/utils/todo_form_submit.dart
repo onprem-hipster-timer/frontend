@@ -19,17 +19,22 @@ TodoStatus? todoStatusForRequest(TodoStatus selected) =>
 /// [todo]를 [values]로 고친다
 ///
 /// 비운 설명과 지운 마감일은 null로 보낸다. 할 일 그룹은 바뀌었을 때만 보낸다(서버가 하위 할 일을 함께 옮긴다).
-/// 예정된 할 일의 마감일을 지우면 연결된 일정 처리를 묻고, 질문을 닫으면 보내지 않고 false를 돌려준다.
+/// 기존 일정을 골랐으면 마감일 대신 그 일정을 보낸다(서버가 둘을 함께 받지 않는다).
+/// 예정된 할 일의 마감일을 지우거나 다른 일정을 고르면 지금 연결된 일정 처리를 묻고, 질문을 닫으면 보내지 않고 false를 돌려준다.
 Future<bool> updateTodoFromForm(
   BuildContext context,
   WidgetRef ref,
   TodoRead todo,
   TodoFormValues values,
 ) async {
-  final removesDeadline = todo.deadline != null && values.deadline == null;
+  final scheduleId = values.scheduleId;
+  final removesDeadline =
+      scheduleId == null && todo.deadline != null && values.deadline == null;
   LinkedSchedulePolicy? linkedSchedulePolicy;
-  // SCHEDULED = 연결 일정이 있다는 서버 표시
-  if (removesDeadline && todo.status == TodoStatus.scheduled) {
+  // SCHEDULED = 연결 일정이 있다는 서버 표시. 완료·취소한 할 일은 연결 일정 목록으로 안다
+  final hasLinkedSchedule =
+      todo.status == TodoStatus.scheduled || todo.schedules.isNotEmpty;
+  if ((removesDeadline || scheduleId != null) && hasLinkedSchedule) {
     linkedSchedulePolicy = await showLinkedSchedulePolicyDialog(
       context,
       todoTitle: todo.title,
@@ -55,7 +60,8 @@ Future<bool> updateTodoFromForm(
                 : values.todoGroupId,
             status: todoStatusForRequest(values.status),
             tagIds: values.tagIds,
-            deadline: values.deadline,
+            deadline: scheduleId == null ? values.deadline : null,
+            scheduleId: scheduleId,
             linkedSchedulePolicy: linkedSchedulePolicy,
           ),
           options: nullFields.isEmpty ? null : explicitNulls(nullFields),
@@ -77,7 +83,8 @@ String todoUpdatedMessage(
   return "'${target.name}' ${Terms.todoGroup.withJosa('으로', '로')} 옮겼습니다";
 }
 
-/// [values]로 할 일을 만들어 돌려준다(할 일 그룹이 없으면 서버가 기본 그룹에 넣는다). [parentId]를 주면 그 할 일의 하위로 만든다
+/// [values]로 할 일을 만들어 돌려준다(할 일 그룹이 없으면 서버가 기본 그룹에 넣는다). [parentId]를 주면 그 할 일의 하위로 만든다.
+/// 기존 일정을 골랐으면 마감일 대신 그 일정을 보낸다
 Future<TodoRead> createTodoFromForm(
   WidgetRef ref,
   TodoFormValues values, {
@@ -94,7 +101,8 @@ Future<TodoRead> createTodoFromForm(
             status: todoStatusForRequest(values.status),
             description: values.description.isEmpty ? null : values.description,
             tagIds: values.tagIds,
-            deadline: values.deadline,
+            deadline: values.scheduleId == null ? values.deadline : null,
+            scheduleId: values.scheduleId,
             parentId: parentId,
           ),
         ),

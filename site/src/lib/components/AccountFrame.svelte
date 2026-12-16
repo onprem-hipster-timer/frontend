@@ -4,10 +4,11 @@
   import type { Snippet } from 'svelte';
   import { Alert, AlertDescription } from '#lib/components/ui/alert/index.js';
   import type { Notice } from '#lib/account/outcome.js';
+  import { m } from '#lib/paraglide/messages.js';
 
   type Props = {
     title: string;
-    // 제목 앞에 다른 글과 구분해 보이는 이름(클라이언트 이름처럼 auth가 준 값)
+    // 제목 앞에 칩으로 구분해 보이는 이름(클라이언트 이름처럼 auth가 준 값). 바뀌는 값임이 보이게 감싼다
     name?: string;
     lead?: string;
     notice?: Notice | null;
@@ -40,12 +41,16 @@
           class="size-8"
         /><span class="min-w-0 wrap-anywhere">mo.momeet</span>
       </span>
-      <span class="text-sm text-muted-foreground">모모밋</span>
+      <span class="text-sm text-muted-foreground">{m.account_frame_brand_name()}</span>
     </a>
 
     <header class="flex flex-col gap-2 text-center">
       <h1 class="text-2xl font-bold wrap-anywhere break-keep">
-        {#if name}<span class="text-primary">{name}</span>{/if}{title}
+        {#if name}<span
+            class="rounded-md bg-primary/10 box-decoration-clone px-2 py-0.5 text-primary"
+          >
+            {name}
+          </span>{/if}{title}
       </h1>
       {#if lead}
         <p class="wrap-anywhere break-keep whitespace-pre-line text-muted-foreground">{lead}</p>
@@ -81,15 +86,17 @@
         rel="noopener"
         class="mx-auto w-fit rounded-sm text-sm text-muted-foreground underline underline-offset-4"
       >
-        내 정보는 어떻게 지키나요?
+        {m.account_frame_trust_link()}
       </a>
     {/if}
 
     <footer
       class="flex flex-wrap justify-center gap-x-4 text-xs text-muted-foreground *:rounded-sm *:py-1 *:underline-offset-4 *:hover:underline"
     >
-      <a href="/terms" target="_blank" rel="noopener">이용약관</a>
-      <a href="/privacy" target="_blank" rel="noopener"><strong>개인정보처리방침</strong></a>
+      <a href="/terms" target="_blank" rel="noopener">{m.account_frame_terms_link()}</a>
+      <a href="/privacy" target="_blank" rel="noopener">
+        <strong>{m.account_frame_privacy_link()}</strong>
+      </a>
     </footer>
   </div>
 </main>

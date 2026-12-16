@@ -54,6 +54,10 @@
       "dest": "/timer.html"
     },
     {
+      "src": "/mcp/?",
+      "dest": "/mcp.html"
+    },
+    {
       "src": "/demo/?",
       "dest": "/demo.html"
     },

@@ -21,6 +21,7 @@ abstract class TodoUpdate with _$TodoUpdate {
     DateTime? deadline,
     @JsonKey(name: 'parent_id') String? parentId,
     TodoStatus? status,
+    @JsonKey(name: 'schedule_id') String? scheduleId,
     @JsonKey(name: 'linked_schedule_policy')
     LinkedSchedulePolicy? linkedSchedulePolicy,
   }) = _TodoUpdate;

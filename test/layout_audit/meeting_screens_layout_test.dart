@@ -1266,9 +1266,11 @@ void main() {
     texts: const [StressTexts.koreanLong],
     build: (text) => routed(
       OpenOnStart(
-        open: (context) => showAppSheet<String>(
+        open: (context) => showAppSheet<MeetingGuestSheetChoice>(
           context,
-          builder: (context) => const MeetingGuestSheet(),
+          builder: (context) => MeetingGuestSheet(
+            guest: GuestUser(id: 'g', name: text.value, meetingId: 'meeting-1'),
+          ),
         ),
       ),
       guestOverrides(

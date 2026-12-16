@@ -4,8 +4,8 @@ import 'package:momeet/shared/api/rest/export.dart';
 import 'package:momeet/shared/domain/tag_group_with_tags.dart';
 
 /// 한 그룹의 태그 칩 줄과 그 그룹에 태그를 더하는 버튼
-class TodoTagGroupRow extends StatelessWidget {
-  const TodoTagGroupRow({
+class TagGroupChipRow extends StatelessWidget {
+  const TagGroupChipRow({
     super.key,
     required this.group,
     required this.selectedTagIds,

@@ -17,10 +17,11 @@ class AppDialogChoice<T> {
 ///
 /// 서버가 기본값 없이 클라이언트의 결정을 요구하는 정책(연결 일정·원본 할 일 처리)을 묻거나,
 /// 짧은 목록에서 하나를 고를 때 쓴다. [selected]와 같은 선택지에는 체크 표시를 한다.
+/// [content]가 없으면 제목 바로 아래에 선택지를 둔다.
 Future<T?> showAppChoiceDialog<T>(
   BuildContext context, {
   required String title,
-  required String content,
+  String? content,
   required List<AppDialogChoice<T>> choices,
   T? selected,
 }) {
@@ -31,8 +32,7 @@ Future<T?> showAppChoiceDialog<T>(
       title: Text(title),
       contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
       children: [
-        Text(content),
-        const SizedBox(height: 16),
+        if (content != null) ...[Text(content), const SizedBox(height: 16)],
         for (final choice in choices)
           ListTile(
             contentPadding: EdgeInsets.zero,

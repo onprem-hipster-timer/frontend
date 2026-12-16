@@ -1,3 +1,5 @@
+import { paraglideVitePlugin } from '@inlang/paraglide-js';
+import { paraglideOptions } from './src/lib/paraglide-options.ts';
 import { mdsvex } from 'mdsvex';
 import { searchForWorkspaceRoot, type Plugin } from 'vite';
 import { readFile } from 'node:fs/promises';
@@ -79,7 +81,10 @@ export default defineConfig({
       extensions: ['.svelte', '.svx', '.md']
     }),
     // 빌드한 페이지를 훑어 sitemap.xml을 만든다. 계정 화면은 검색에 올리지 않아 뺀다
-    svelteSitemap({ domain: 'https://mo.momeet.date', ignore: ['account/**'] })
+    svelteSitemap({ domain: 'https://mo.momeet.date', ignore: ['account/**'] }),
+    // 계정 화면의 글(messages/)을 브라우저의 언어로 고른다. 빌드한 HTML은 기본 언어(ko)이고, 브라우저에서 다시 그린다.
+    // 목록에 한국어·영어가 없으면 영어(custom-english, src/hooks.client.ts)다. 언어 선택에서 고른 언어는 쿠키에 두어 먼저 쓴다
+    paraglideVitePlugin(paraglideOptions)
   ],
   // Google 로그인 버튼의 글꼴은 작아도 파일로 낸다. 계정 화면의 Content-Security-Policy가 data: 글꼴을 받지 않는다
   build: {
@@ -106,7 +111,11 @@ export default defineConfig({
           name: 'client',
           browser: {
             enabled: true,
-            provider: playwright({ launchOptions: { channel: 'chromium' } }),
+            // 계정 화면의 글을 기본 언어(ko)로 그린다
+            provider: playwright({
+              launchOptions: { channel: 'chromium' },
+              contextOptions: { locale: 'ko-KR' }
+            }),
             instances: [
               {
                 browser: 'chromium',
@@ -141,7 +150,10 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
-            provider: playwright({ launchOptions: { channel: 'chromium' } }),
+            provider: playwright({
+              launchOptions: { channel: 'chromium' },
+              contextOptions: { locale: 'ko-KR' }
+            }),
             instances: [
               {
                 browser: 'chromium'

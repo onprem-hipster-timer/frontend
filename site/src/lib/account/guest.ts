@@ -3,6 +3,7 @@
 // backend 요청은 docs/guides/guest.ko.md(backend 저장소)를, 로그인 제출은 auth 저장소의 docs/integrate/screens/login.md를 따른다
 import { API_BASE_URL } from '$app/env/public';
 import { turnstileHeader, type AuthResponse, type Flow } from './auth';
+import { m } from '#lib/paraglide/messages.js';
 
 // 앱이 인가 요청 주소에 붙이는, 게스트를 받는 모임의 id. 로그인 화면은 Kratos 로그인 플로우의 인가 요청 주소에서 읽는다
 export const guestMeetingParam = 'guest_meeting';
@@ -103,21 +104,21 @@ const control = /\p{Cc}/u;
 
 // 이름 칸의 오류. 쓸 수 있으면 null
 export function guestNameError(name: string): string | null {
-  if (!name) return '닉네임을 입력해 주세요';
+  if (!name) return m.guest_name_empty();
 
-  if (control.test(name)) return '줄바꿈이나 탭은 쓸 수 없습니다';
+  if (control.test(name)) return m.guest_name_control_characters();
 
-  if ([...name].length > nameMaxLength) return `닉네임은 ${nameMaxLength}자까지 쓸 수 있습니다`;
+  if ([...name].length > nameMaxLength) return m.guest_name_too_long({ max: nameMaxLength });
 
   return null;
 }
 
 // 비밀번호 칸의 오류. 비었거나 UTF-8로 72바이트를 넘으면 보내지 않는다
 export function guestPasswordError(password: string): string | null {
-  if (!password) return '비밀번호를 입력해 주세요';
+  if (!password) return m.guest_password_empty();
 
   return new TextEncoder().encode(password.normalize('NFC')).length > 72
-    ? '비밀번호가 너무 깁니다'
+    ? m.guest_password_too_long()
     : null;
 }
 
@@ -127,12 +128,12 @@ const newPasswordMinChars = 4;
 export function newGuestPasswordError(password: string): string | null {
   const text = password.normalize('NFC');
 
-  if (text && !text.trim()) return '비밀번호는 공백만으로 만들 수 없어요';
+  if (text && !text.trim()) return m.guest_password_blank();
 
   const chars = [...new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(text)].length;
 
   return chars < newPasswordMinChars
-    ? `비밀번호는 ${newPasswordMinChars}글자 이상이어야 해요`
+    ? m.guest_password_too_short({ min: newPasswordMinChars })
     : null;
 }
 
@@ -209,32 +210,32 @@ export function loginRefusal(res: AuthResponse): GuestRefusal {
 export function refusalText(refusal: GuestRefusal, retryAfter: string | null = null): string {
   switch (refusal) {
     case 'wrong-password':
-      return '비밀번호가 맞지 않습니다';
+      return m.guest_wrong_password();
     case 'name-taken':
-      return '이 모임에 같은 닉네임이 있습니다. 다른 닉네임을 입력해 주세요';
+      return m.guest_name_taken();
     case 'closed':
-      return '지금은 이 모임에 게스트로 들어갈 수 없습니다';
+      return m.guest_closed();
     case 'full':
-      return '이 모임은 게스트가 100명이라 더 들어올 수 없습니다';
+      return m.guest_full();
     case 'verification-failed':
-      return '사람인지 확인하지 못했습니다. 다시 시도해 주세요';
+      return m.guest_verification_failed();
     case 'verification-unavailable':
-      return '지금은 확인할 수 없습니다. 잠시 뒤 다시 시도해 주세요';
+      return m.guest_verification_unavailable();
     case 'too-many-requests': {
       const seconds = Number(retryAfter);
 
       return seconds > 0
-        ? `요청이 너무 많습니다. ${seconds}초 뒤 다시 시도해 주세요`
-        : '요청이 너무 많습니다. 잠시 뒤 다시 시도해 주세요';
+        ? m.guest_too_many_requests_seconds({ seconds })
+        : m.guest_too_many_requests();
     }
 
     case 'invalid-name':
-      return '닉네임에 쓸 수 없는 글자가 있습니다';
+      return m.guest_name_invalid();
     case 'invalid-password':
-      return `비밀번호는 ${newPasswordMinChars}글자 이상이어야 해요`;
+      return m.guest_password_too_short({ min: newPasswordMinChars });
     case 'network':
-      return '네트워크 연결을 확인해 주세요';
+      return m.guest_network();
     case 'unknown':
-      return '처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요';
+      return m.guest_unknown_error();
   }
 }

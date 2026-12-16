@@ -31,6 +31,10 @@ Widget appPickerField(BuildContext context) {
     label: '오류 문구',
     description: '예: 종료 시간은 시작 시간보다 늦어야 합니다',
   );
+  final helper = knobs.stringOrNull(
+    label: '안내',
+    description: '칸 아래에 늘 보이는 짧은 안내. 예: 모든 반복 일정에 적용',
+  );
   // 앱에서는 입력 시트 안, 좌우 여백 24 안쪽에 놓인다
   return ColoredBox(
     color: Theme.of(context).colorScheme.surface,
@@ -46,6 +50,7 @@ Widget appPickerField(BuildContext context) {
           onTap: enabled ? () {} : null,
           onClear: clear ? () {} : null,
           errorText: error,
+          helperText: helper,
         ),
       ),
     ),

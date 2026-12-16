@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:momeet/features/calendar/domain/schedule_address.dart';
 import 'package:momeet/features/calendar/presentation/pages/calendar_page.dart';
 import 'package:momeet/features/calendar/presentation/pages/schedule_detail_page.dart';
+import 'package:momeet/features/calendar/presentation/pages/schedule_picker_page.dart';
 import 'package:momeet/features/calendar/presentation/providers/calendar_providers.dart';
 import 'package:momeet/features/calendar/presentation/providers/schedule_detail_providers.dart';
 import 'package:momeet/features/calendar/presentation/state/calendar_state.dart';
@@ -169,10 +170,29 @@ void main() {
     )(ScheduleDetailPage(address: ScheduleAddress('schedule-0'))),
   );
 
+  // 일정 입력 시트가 고르는 태그와 할 일 목록. 그룹·목록 이름과 첫 태그 이름에 [text]를 넣는다
+  List<Override> formOverrides(String text) => [
+    todosApiProvider.overrideWithValue(
+      FakeTodosClient(const [], [makeTodoGroup(id: 'group-1', name: text)]),
+    ),
+    tagsApiProvider.overrideWithValue(
+      FakeTagsClient([
+        makeTagGroup(
+          id: 'group-1',
+          name: text,
+          tags: [
+            makeTag(id: 'tag-0', name: text),
+            makeTag(id: 'tag-short', name: '짧은 태그'),
+          ],
+        ),
+      ]),
+    ),
+  ];
+
   testLayoutAudit(
     'schedule_form_sheet',
-    subject: '일정 제목·설명',
-    build: (text) => wrapWithApp()(
+    subject: '일정 제목·설명·태그',
+    build: (text) => wrapWithApp(overrides: formOverrides(text.value))(
       SingleChildScrollView(
         child: ScheduleFormSheet(existingSchedule: schedules(text.value).first),
       ),
@@ -180,9 +200,56 @@ void main() {
   );
 
   testLayoutAudit(
+    'schedule_form_sheet_recurring',
+    subject: '반복 일정 제목·설명·태그',
+    build: (text) => wrapWithApp(overrides: formOverrides(text.value))(
+      SingleChildScrollView(
+        child: ScheduleFormSheet(
+          existingSchedule: schedules(text.value).first.copyWith(
+            recurrenceRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR',
+            recurrenceEnd: DateTime.utc(2026, 12, 31, 14, 59, 59),
+            state: ScheduleState.confirmed,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  // 반복 일정의 한 날짜를 고친다. 반복·상태 칸에 모든 반복 일정에 적용된다는 안내가 붙는다
+  testLayoutAudit(
+    'schedule_form_sheet_occurrence',
+    subject: '반복 일정 한 날짜의 제목·설명·태그',
+    build: (text) {
+      final series = schedules(
+        text.value,
+      ).first.copyWith(id: 'series-0', recurrenceRule: 'FREQ=WEEKLY');
+      final occurrence = series.copyWith(
+        id: 'occurrence-0',
+        recurrenceRule: null,
+        parentId: 'series-0',
+        instanceStart: series.startTime.add(const Duration(days: 7)),
+        startTime: series.startTime.add(const Duration(days: 7)),
+        endTime: series.endTime.add(const Duration(days: 7)),
+      );
+      return wrapWithApp(
+        overrides: [
+          ...formOverrides(text.value),
+          scheduleDetailProvider(
+            ScheduleAddress('series-0'),
+          ).overrideWith((ref) async => series),
+        ],
+      )(
+        SingleChildScrollView(
+          child: ScheduleFormSheet(existingSchedule: occurrence),
+        ),
+      );
+    },
+  );
+
+  testLayoutAudit(
     'schedule_form_sheet_new',
-    subject: '일정 제목',
-    build: (text) => wrapWithApp()(
+    subject: '일정 제목·태그',
+    build: (text) => wrapWithApp(overrides: formOverrides(text.value))(
       SingleChildScrollView(
         child: ScheduleFormSheet(
           initialStartTime: DateTime(2026, 3, 2, 10),
@@ -191,6 +258,18 @@ void main() {
         ),
       ),
     ),
+  );
+
+  testLayoutAudit(
+    'schedule_picker_page',
+    subject: '일정 제목',
+    build: (text) => wrapWithApp(
+      overrides: [
+        linkableSchedulesProvider.overrideWith(
+          (ref) async => schedules(text.value),
+        ),
+      ],
+    )(const SchedulePickerPage()),
   );
 
   testLayoutAudit(

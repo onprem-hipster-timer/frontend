@@ -73,9 +73,9 @@ String formatScheduleTime(ScheduleRead schedule) {
 // ============================================================
 
 String getScheduleStatusText(ScheduleState state) => switch (state) {
-  ScheduleState.planned => '계획됨',
-  ScheduleState.confirmed => '확정됨',
-  ScheduleState.cancelled => '취소됨',
+  ScheduleState.planned => '예정',
+  ScheduleState.confirmed => '확정',
+  ScheduleState.cancelled => '취소',
   ScheduleState.$unknown => '알 수 없음',
 };
 
@@ -128,7 +128,10 @@ String getTimerStatusText(TimerStatus status) => switch (status) {
 // RFC 5545 RRULE 파서
 // ============================================================
 
-/// "FREQ=WEEKLY;BYDAY=MO,WE" → "매주 (월, 수)"
+/// "FREQ=WEEKLY;BYDAY=MO,WE;COUNT=5" → "매주 (월, 수), 5회"
+///
+/// 일정의 시작을 모를 때 규칙만 풀어 쓴다. 횟수(COUNT)·끝 날짜(UNTIL)는 뒤에 덧붙이고,
+/// 매월·매년의 날짜(BYMONTHDAY·BYMONTH)는 날짜로 쓴다. 모르는 단위면 규칙을 그대로 돌려준다.
 String parseRecurrenceRule(String rule) {
   final upper = rule.toUpperCase();
 
@@ -139,21 +142,49 @@ String parseRecurrenceRule(String rule) {
   final interval = RegExp(r'INTERVAL=(\d+)').firstMatch(upper)?.group(1) ?? '1';
   final intervalNum = int.tryParse(interval) ?? 1;
 
-  final byDay = RegExp(r'BYDAY=([A-Z,]+)').firstMatch(upper)?.group(1);
+  final byDay = RegExp(r'BYDAY=([A-Z0-9,+-]+)').firstMatch(upper)?.group(1);
+  final monthDay = RegExp(r'BYMONTHDAY=([0-9,-]+)').firstMatch(upper)?.group(1);
+  final month = RegExp(r'BYMONTH=([0-9,]+)').firstMatch(upper)?.group(1);
+  final dayText = monthDay == null
+      ? (byDay == null ? '' : ' ${_translateDays(byDay)}요일')
+      : ' ${monthDay.split(',').join(', ')}일';
+  final monthText = month == null ? '' : ' ${month.split(',').join(', ')}월';
 
+  final String base;
   switch (freq) {
     case 'DAILY':
-      return intervalNum > 1 ? '$intervalNum일마다' : '매일';
+      base = intervalNum > 1 ? '$intervalNum일마다' : '매일';
     case 'WEEKLY':
       final days = byDay != null ? ' (${_translateDays(byDay)})' : '';
-      return intervalNum > 1 ? '$intervalNum주마다$days' : '매주$days';
+      base = intervalNum > 1 ? '$intervalNum주마다$days' : '매주$days';
     case 'MONTHLY':
-      return intervalNum > 1 ? '$intervalNum개월마다' : '매월';
+      base = '${intervalNum > 1 ? '$intervalNum개월마다' : '매월'}$dayText';
     case 'YEARLY':
-      return intervalNum > 1 ? '$intervalNum년마다' : '매년';
+      base = '${intervalNum > 1 ? '$intervalNum년마다' : '매년'}$monthText$dayText';
     default:
       return rule;
   }
+  return '$base${_recurrenceEndText(upper)}';
+}
+
+/// 규칙의 COUNT는 ", 5회", UNTIL은 ", 2026년 3월 31일까지"
+String _recurrenceEndText(String upper) {
+  final count = RegExp(r'COUNT=(\d+)').firstMatch(upper)?.group(1);
+  if (count != null) return ', $count회';
+  final until = RegExp(
+    r'UNTIL=(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2}))?',
+  ).firstMatch(upper);
+  if (until == null) return '';
+  int at(int i) => int.parse(until.group(i) ?? '0');
+  final local = DateTime.utc(
+    at(1),
+    at(2),
+    at(3),
+    at(4),
+    at(5),
+    at(6),
+  ).toLocal();
+  return ', ${local.year}년 ${local.month}월 ${local.day}일까지';
 }
 
 String _translateDays(String byDay) {
@@ -166,5 +197,22 @@ String _translateDays(String byDay) {
     'SA': '토',
     'SU': '일',
   };
-  return byDay.split(',').map((d) => dayMap[d.trim()] ?? d).join(', ');
+  const ordinals = {
+    '1': '첫째 ',
+    '2': '둘째 ',
+    '3': '셋째 ',
+    '4': '넷째 ',
+    '-1': '마지막 ',
+  };
+  return byDay
+      .split(',')
+      .map((d) {
+        final match = RegExp(r'^([+-]?\d*)([A-Z]{2})$').firstMatch(d.trim());
+        if (match == null) return d;
+        final ordinal = match.group(1)!.replaceFirst('+', '');
+        final day = dayMap[match.group(2)] ?? match.group(2)!;
+        if (ordinal.isEmpty) return day;
+        return '${ordinals[ordinal] ?? '$ordinal번째 '}$day';
+      })
+      .join(', ');
 }
