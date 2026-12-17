@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import '#lib/landing/style.css';
   import { landingBody } from './landing-body.js';
   import CtaBand from './CtaBand.svelte';

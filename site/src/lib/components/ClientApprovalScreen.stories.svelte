@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';
   import type { ClientIdMetadata } from '#lib/account/auth.js';
   import type { Grant, OptInGrant } from '#lib/account/steps.js';

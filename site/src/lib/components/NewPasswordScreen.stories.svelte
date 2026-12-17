@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import { fn, userEvent, within } from 'storybook/test';
   import NewPasswordScreen from './NewPasswordScreen.svelte';
 

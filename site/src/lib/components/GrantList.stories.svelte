@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import GrantList from './GrantList.svelte';
 
   // 앱이 할 수 있는 일의 목록. 클라이언트 승인 화면과 연결된 앱 화면이 쓴다
