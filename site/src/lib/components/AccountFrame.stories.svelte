@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import AccountFrame from './AccountFrame.svelte';
 
   // 계정 화면(로그인, 회원가입 등)이 함께 쓰는 틀. 휴대폰에서는 화면을 채우고, 넓은 화면에서는 가운데 카드로 보인다

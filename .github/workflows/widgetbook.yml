@@ -10,6 +10,7 @@ on:
       - 'pubspec.lock'
       - '.fvmrc'
       - 'widgetbook/**'
+      - '.github/pages/**'
       - 'site/**'
       - '.github/workflows/widgetbook.yml'
   workflow_dispatch:
@@ -28,10 +29,10 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version-file: .fvmrc
           cache: true
@@ -54,13 +55,13 @@ jobs:
           directory: widgetbook/
           cache-key: codegen-widgetbook
 
-      # 이 저장소의 Pages 주소는 https://<owner>.github.io/frontend/ 다
+      # 이 저장소의 Pages 주소는 https://<owner>.github.io/frontend/ 다. 카탈로그는 widgetbook/ 아래에 둔다
       - name: Build Widgetbook
         working-directory: widgetbook
-        run: flutter build web --no-pub --wasm --base-href /frontend/
+        run: flutter build web --no-pub --wasm --base-href /frontend/widgetbook/
 
       - name: Set up Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -73,14 +74,19 @@ jobs:
         working-directory: site
         run: pnpm install --frozen-lockfile
 
-      # Storybook은 같은 Pages 사이트의 /frontend/storybook/ 에 둔다
       - name: Build Storybook
         working-directory: site
-        run: pnpm build-storybook --output-dir ../widgetbook/build/web/storybook
+        run: pnpm build-storybook --output-dir ../_site/storybook
 
-      - uses: actions/upload-pages-artifact@v5
+      # 첫 화면(.github/pages/)이 두 카탈로그로 안내한다
+      - name: Assemble Pages site
+        run: |
+          cp -r widgetbook/build/web _site/widgetbook
+          cp .github/pages/index.html _site/
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: widgetbook/build/web
+          path: _site
 
   deploy:
     name: Deploy to GitHub Pages
@@ -96,4 +102,4 @@ jobs:
 
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
