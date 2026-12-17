@@ -96,7 +96,7 @@ jobs:
 
       # 랜딩 기능 카드의 미리보기 그림은 방금 빌드한 앱의 미리보기 화면을 찍어 build/web/landing/previews/에 둔다. 하나라도 찍지 못하면 배포하지 않는다
       - name: Install preview capture dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
         working-directory: tool/landing_previews
 
       - name: Capture landing previews
@@ -135,7 +135,7 @@ jobs:
 
       # Dependabot이 올리지 않는 버전이다. 올릴 때 이 줄을 바꾼다
       - name: Install Vercel CLI
-        run: npm install -g vercel@69.2.0
+        run: npm install -g --ignore-scripts vercel@69.2.0
 
       - name: Pull Vercel Environment
         run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
