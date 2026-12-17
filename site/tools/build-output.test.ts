@@ -143,6 +143,35 @@ describe('계정 화면이 아닌 페이지', () => {
   }
 });
 
+// href·src·srcset 가운데 /, #, 스킴으로 시작하지 않는 주소와 그 위치
+function relativeUrls(html: string): { at: number; url: string }[] {
+  return [...html.matchAll(/\s(href|src|srcset)="([^"]*)"/g)].flatMap((match) =>
+    (match[1] === 'srcset' ? (match[2] ?? '').split(',') : [match[2] ?? ''])
+      .map((candidate) => candidate.trim().split(/\s+/)[0] ?? '')
+      .filter((url) => url !== '' && !/^([a-z][a-z\d+.-]*:|[/#])/i.test(url))
+      .map((url) => ({ at: match.index, url }))
+  );
+}
+
+// 랜딩은 앱 주소(/meetings/42 등)로, 다른 페이지는 끝에 /가 붙은 주소(/demo/ 등)로도 열린다(../vercel.json)
+describe('상대 주소', () => {
+  it('랜딩이 상대 주소로 부르는 파일을 찾는다', () => {
+    assert.ok(relativeUrls(read('index.html')).length > 0);
+  });
+
+  for (const page of [...otherPages, ...accountPages.map((file) => `account/${file}`)]) {
+    it(`어느 주소로 열어도 ${page}의 상대 주소는 사이트 맨 위(/)에서 찾는다`, () => {
+      const html = read(page);
+
+      const base = html.indexOf('<base href="/"');
+
+      for (const { at, url } of relativeUrls(html)) {
+        assert.ok(base !== -1 && base < at, `${url} 앞에 <base href="/">가 없다`);
+      }
+    });
+  }
+});
+
 describe('계정 화면의 Content-Security-Policy 헤더(vercel.json)', () => {
   it('정책을 붙이는 규칙은 계정 화면과 2차 인증 화면 둘이고, 2차 인증 화면만 data: 그림을 더 받는다', () => {
     assert.equal(cspRoutes.length, 2);

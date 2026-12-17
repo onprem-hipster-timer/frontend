@@ -13,9 +13,6 @@ import path from 'node:path';
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { svelteSitemap } from 'svelte-sitemap/vite';
 
-// 합친 빌드(tool/build_web.sh)에서 앱(Flutter) 빌드가 내보내는 주소. 미리보기 그림(/landing/previews/)은 배포 때 찍는다
-const appPaths = ['/meetings', '/manifest.json'];
-
 // 배포 때 찍은 그림을 개발 서버에서도 같은 주소로 제공한다. 빌드 결과에는 복사하지 않는다.
 function localPreviews(): Plugin {
   return {
@@ -65,9 +62,9 @@ export default defineConfig({
       // /privacy/처럼 끝에 /가 붙은 주소로 열어도 같은 _app 파일을 찾게 절대 경로로 쓴다
       paths: { relative: false },
       prerender: {
-        // 이 사이트 밖에서 채우는 주소는 링크 검사에서 뺀다
+        // 미리보기 그림(/landing/previews/)은 배포 때 찍으므로 링크 검사에서 뺀다
         handleHttpError: ({ path, message }) => {
-          if (appPaths.includes(path) || path.startsWith('/landing/previews/')) return;
+          if (path.startsWith('/landing/previews/')) return;
 
           throw new Error(message);
         },
