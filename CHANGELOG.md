@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Widgetbook 주소를 `/frontend/`에서 `/frontend/widgetbook/`으로 옮기고, `/frontend/`에는 두 카탈로그로 안내하는 첫 화면(`.github/pages/index.html`)을 둔다
 - 워크플로와 `.github/actions/codegen`의 외부 액션을 모두 커밋 SHA로 고정하고 버전을 주석으로 남긴다. Dependabot이 매주 월요일 dev로 액션 업데이트 PR을 연다
 - 운영 배포(`.github/workflows/deploy-production.yml`)가 Vercel CLI를 `latest` 대신 69.2.0으로 설치한다
+- 운영 배포가 Vercel CLI와 미리보기 캡처 의존성을 패키지의 설치 스크립트 없이 설치한다(`--ignore-scripts`)
 - `site/`의 Storybook 애드온 `@chromatic-com/storybook`을 `latest` 대신 잠금 파일과 같은 고정 버전(5.6.1)으로 적는다
 - `site/`의 번역 플러그인(`@inlang/plugin-message-format` 4.6.4, `@inlang/plugin-m-function-matcher` 2.4.6)을 빌드 때 CDN에서 받지 않고 잠금 파일에 고정한 개발 의존성에서 읽는다(`site/project.inlang/settings.json`)
 - `site/`에서 쓰지 않는 `@tailwindcss/typography`를 뺀다. `postcss-selector-parser` 6.x도 함께 빠진다
