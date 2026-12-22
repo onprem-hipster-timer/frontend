@@ -2,6 +2,7 @@
   import { defineMeta } from '@storybook/sveltekit';
   import '#lib/landing/style.css';
   import { landingBody } from './landing-body.js';
+  import meetingPreview from './meeting-preview.svg';
   import PageHero from './PageHero.svelte';
 
   const { Story } = defineMeta({
@@ -41,7 +42,7 @@
   </PageHero>
 </Story>
 
-<!-- 그림(모임 화면 미리보기)은 배포 때 찍으므로 Storybook에서는 대체 글만 보일 수 있다 -->
+<!-- 모임 화면 미리보기는 배포 때 찍으므로 같은 크기(360×900)의 자리 표시 그림을 쓴다 -->
 <Story name="그림이 있는 첫 화면(모임 소개)" exportName="WithFigure" asChild>
   <PageHero
     badge="모임 일정 조율"
@@ -55,7 +56,7 @@
     {#snippet figure()}
       <figure class="phone-preview">
         <img
-          src="/landing/previews/meeting.webp"
+          src={meetingPreview}
           width="360"
           height="900"
           alt="네 사람이 되는 시간을 칠하고, 모두 되는 시간이 추천으로 뜬 모임 화면"
