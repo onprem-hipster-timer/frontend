@@ -2166,9 +2166,10 @@ describe('2차 인증 화면', () => {
 
     await expect.element(screen.getByRole('heading', { name: '2차 인증' })).toBeVisible();
     await expect.element(screen.getByText('2차 인증을 켰습니다')).toBeVisible();
-    await expect
-      .element(screen.getByRole('link', { name: '돌아가기' }))
-      .toHaveAttribute('href', back);
+    const link = screen.getByRole('link', { name: '돌아가기' });
+
+    await expect.element(link).toHaveAttribute('href', back);
+    await expect.element(link).toHaveAttribute('data-sveltekit-reload');
     expect(sent[0].url).toBe(`${settingsBrowser}?return_to=${encodeURIComponent(back)}`);
   });
 
@@ -3947,9 +3948,10 @@ describe('연결된 앱 화면', () => {
 
     const { screen } = await openConnectedApps([toolApp], `?return_to=${encodeURIComponent(back)}`);
 
-    await expect
-      .element(screen.getByRole('link', { name: '돌아가기' }))
-      .toHaveAttribute('href', back);
+    const link = screen.getByRole('link', { name: '돌아가기' });
+
+    await expect.element(link).toHaveAttribute('href', back);
+    await expect.element(link).toHaveAttribute('data-sveltekit-reload');
   });
 
   it('return_to가 다른 출처의 주소면 돌아가기 링크를 두지 않는다', async () => {
@@ -4598,6 +4600,7 @@ describe('계정 화면의 서비스 이름', () => {
       const brand = screen.getByRole('link', { name: 'mo.momeet 모모밋' });
 
       await expect.element(brand).toHaveAttribute('href', '/');
+      await expect.element(brand).toHaveAttribute('data-sveltekit-reload');
       // 배지는 글자 옆의 꾸밈이라 이름에 더하지 않는다
       expect(brand.element().querySelector('img')?.getAttribute('alt')).toBe('');
       await vi.waitFor(() => expect(document.title).toMatch(/ \| 모모밋$/));
