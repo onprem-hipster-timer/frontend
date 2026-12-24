@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Auth
 - 계정 화면(`/account/*`) 맨 위의 mo.momeet과 2차 인증·연결된 앱 화면의 '돌아가기'를 누르면 페이지를 새로 열어 앱을 띄운다. 로딩 화면에서 멈추지 않는다(웹)
+- 계정 화면의 영어 문구와 창 제목이 서비스 이름을 mo.momeet으로 적는다. 영어 화면의 맨 위에는 mo.momeet만 보이고, 한국어 화면에는 그 아래에 모모밋을 함께 보인다
 
 ---
 

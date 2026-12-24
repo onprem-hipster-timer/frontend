@@ -4606,6 +4606,19 @@ describe('계정 화면의 서비스 이름', () => {
       await vi.waitFor(() => expect(document.title).toMatch(/ \| 모모밋$/));
     }
   );
+
+  it('영어로 바꾸면 한글 이름 없이 mo.momeet만 보이고 창 제목도 mo.momeet으로 끝난다', async () => {
+    auth([]);
+    openAt('');
+    chooseLocale('en');
+    const screen = await render(RegistrationPage);
+
+    await expect
+      .element(screen.getByRole('link', { name: 'mo.momeet', exact: true }))
+      .toBeVisible();
+    await vi.waitFor(() => expect(document.title).toBe('Sign up | mo.momeet'));
+    chooseLocale('ko');
+  });
 });
 
 const trustLink = { name: '내 정보는 어떻게 지키나요?' };
