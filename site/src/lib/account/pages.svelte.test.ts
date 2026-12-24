@@ -4428,6 +4428,16 @@ function uncovered(element: Element): boolean {
   });
 }
 
+// 글꼴을 받은 뒤 화면이 가로 width를 넘치지 않고, find가 찾은 요소가 모두 다른 요소에 가리지 않는지 확인한다
+async function expectFits(width: number, find: () => Element[]) {
+  await document.fonts.ready;
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+
+  for (const target of find()) {
+    expect(uncovered(target), target.textContent ?? target.tagName).toBe(true);
+  }
+}
+
 describe('휴대폰 화면의 주소로 된 클라이언트 승인', () => {
   it.each([
     [360, 640],
@@ -4447,20 +4457,13 @@ describe('휴대폰 화면의 주소로 된 클라이언트 승인', () => {
         })
       );
 
-      await document.fonts.ready;
-      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-
-      const targets = [
+      await expectFits(width, () => [
         screen.getByRole('heading', { level: 1 }).element(),
         ...screen.container.querySelectorAll('li, p, dt, dd, label'),
         screen.getByRole('switch', writeSwitch).element(),
         screen.getByRole('button', { name: '계속하기' }).element(),
         screen.getByRole('button', { name: '취소' }).element()
-      ];
-
-      for (const target of targets) {
-        expect(uncovered(target), target.textContent ?? target.tagName).toBe(true);
-      }
+      ]);
     }
   );
 });
@@ -4494,18 +4497,11 @@ describe('휴대폰 화면의 로그아웃 승인', () => {
       });
 
       await expect.element(screen.getByRole('note')).toBeVisible();
-      await document.fonts.ready;
-      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-
-      const targets = [
+      await expectFits(width, () => [
         screen.getByRole('heading', { level: 1 }).element(),
         ...screen.container.querySelectorAll('p'),
         ...screen.getByRole('button').elements()
-      ];
-
-      for (const target of targets) {
-        expect(uncovered(target), target.textContent ?? target.tagName).toBe(true);
-      }
+      ]);
     }
   );
 });
@@ -4537,18 +4533,11 @@ describe('휴대폰 화면의 연결된 앱', () => {
       await appItem('weekly-planner-assistant-for-study-groups.tools.example.net')
         .getByRole('button', { name: '연결 끊기' })
         .click();
-      await document.fonts.ready;
-      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-
-      const targets = [
+      await expectFits(width, () => [
         screen.getByRole('heading', { level: 1 }).element(),
         ...screen.container.querySelectorAll('h2, li li, li > p, li [role=group] p'),
         ...screen.getByRole('button').elements()
-      ];
-
-      for (const target of targets) {
-        expect(uncovered(target), target.textContent ?? target.tagName).toBe(true);
-      }
+      ]);
     }
   );
 });
