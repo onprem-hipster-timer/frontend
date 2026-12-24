@@ -47,17 +47,17 @@
 
 auth(Kratos, Hydra)가 로그인 중에 브라우저를 보내는 화면이다. 요구 사항은 auth 저장소의 `docs/integrate/screens/`에 있다. 화면은 쿠키로 auth와만 주고받고 토큰을 다루지 않는다.
 
-| 주소                      | auth 설정                    | 화면            |
-| ------------------------- | ---------------------------- | --------------- |
-| `/account/login`          | `KRATOS_LOGIN_UI_URL`        | 로그인          |
-| `/account/registration`   | `KRATOS_REGISTRATION_UI_URL` | 회원가입        |
-| `/account/verification`   | `KRATOS_VERIFICATION_UI_URL` | 이메일 인증     |
-| `/account/recovery`       | `KRATOS_RECOVERY_UI_URL`     | 비밀번호 재설정 |
-| `/account/settings`       | `KRATOS_SETTINGS_UI_URL`     | 비밀번호 변경   |
-| `/account/consent`        | `CONSENT_UI_URL`             | 클라이언트 승인 |
-| `/account/error`          | `KRATOS_ERROR_UI_URL`        | 인증 오류       |
-| `/account/two-factor`     | 없음                         | 2차 인증        |
-| `/account/connected-apps` | 없음                         | 연결된 앱       |
+| 주소                      | auth 설정                    | 화면                           |
+| ------------------------- | ---------------------------- | ------------------------------ |
+| `/account/login`          | `KRATOS_LOGIN_UI_URL`        | 로그인                         |
+| `/account/registration`   | `KRATOS_REGISTRATION_UI_URL` | 회원가입                       |
+| `/account/verification`   | `KRATOS_VERIFICATION_UI_URL` | 이메일 인증                    |
+| `/account/recovery`       | `KRATOS_RECOVERY_UI_URL`     | 비밀번호 재설정                |
+| `/account/settings`       | `KRATOS_SETTINGS_UI_URL`     | 비밀번호 변경                  |
+| `/account/consent`        | `CONSENT_UI_URL`             | 클라이언트 승인, 로그아웃 승인 |
+| `/account/error`          | `KRATOS_ERROR_UI_URL`        | 인증 오류                      |
+| `/account/two-factor`     | 없음                         | 2차 인증                       |
+| `/account/connected-apps` | 없음                         | 연결된 앱                      |
 
 - 화면은 `src/lib/components/*Screen.svelte`, auth 요청과 응답 처리는 `src/lib/account/`에 있다.
 - `/account/login`을 `login_challenge`와 `flow` 없이 열면 앱의 `/#/login`으로 주소를 바꾼다. 로그인은 앱이 시작한다.
@@ -127,6 +127,14 @@ auth의 Kratos가 Google을 켜면 로그인 플로우에 Google 버튼(`oidc` �
 - 다른 클라이언트에는 확인할 점, 스위치, 이동할 주소가 없고 결정에 `write`와 `opt_in`을 싣지 않는다.
 - 요청을 읽거나 계속하기를 보낼 때 auth가 `403 second_factor_required`(2차 인증을 거치지 않은 계정)로 답하면 `login/browser?refresh=true&aal=aal2`로 간다. `return_to`는 같은 `consent_challenge`에 `second_factor=1`을 붙인 이 화면 주소다. 2차 인증을 등록하지 않은 계정이면 로그인 화면이 `/account/two-factor?return_to=…`로 보내고, 등록과 복구 코드 확인을 마치면 이 화면으로 돌아온다. 두 화면이 저절로 돌아가는 `return_to`는 이 사이트의 `/account/consent`뿐이다.
 - `second_factor=1`을 붙여 연 화면이 요청을 읽을 때 다시 `second_factor_required`를 받으면 2차 인증으로 가지 않고 알린 뒤 '다시 시도'를 둔다. 이 값은 저절로 다시 가는 것만 막는다. 취소는 2차 인증 없이 보낸다.
+
+### 로그아웃 승인
+
+`client_id`가 `https://` 주소인 클라이언트가 모모밋 로그아웃을 요청하면 auth가 `/account/consent`를 `consent_challenge` 대신 `logout_challenge`를 붙여 연다. 화면은 `GET /consent/logout/request`로 요청을 읽어 클라이언트를 보이고, 누른 버튼을 `POST /consent/logout`에 `{"logout_challenge","accept"}`로 보낸다. 화면을 여는 것만으로는 결정을 보내지 않는다.
+
+- 이름은 클라이언트 승인 화면과 같은 규칙을 따른다(`consentClientName`). `trusted`가 `false`이면 `client_id_host`로 부르고, 앱이 밝힌 이름(`declared_name`)은 누가 만든 앱인지 알 수 없다는 안내 안에만 보인다.
+- '로그아웃'을 누르면 응답의 `redirect_to`로, '로그인 유지'를 누르면(`204`) 첫 화면(`/`)으로 간다.
+- 2차 인증은 요구하지 않는다.
 
 ### 연결된 앱
 

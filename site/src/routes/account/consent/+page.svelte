@@ -2,10 +2,13 @@
   import { onMount } from 'svelte';
   import AccountFrame from '#lib/components/AccountFrame.svelte';
   import ClientApprovalScreen from '#lib/components/ClientApprovalScreen.svelte';
+  import LogoutApprovalScreen from '#lib/components/LogoutApprovalScreen.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import {
     decideConsent,
+    decideLogout,
     readConsentRequest,
+    readLogoutRequest,
     safeTarget,
     type ClientIdMetadata
   } from '#lib/account/auth.js';
@@ -24,6 +27,9 @@
   // 클라이언트 승인 화면(CONSENT_UI_URL). 클라이언트 승인 서비스가 consent_challenge를 붙여 보낸다.
   // 로그인 화면에서 만든 Kratos 세션 쿠키로 요청하며, 사용자가 버튼을 누르기 전에는 결정을 보내지 않는다
   let challenge = '';
+
+  // 주소에 consent_challenge 대신 logout_challenge가 있으면 클라이언트가 요청한 로그아웃을 할지 묻는다
+  let logout = $state(false);
 
   let client = $state('');
 
@@ -82,8 +88,48 @@
     busy = false;
   }
 
+  async function decideLogoutRequest(accept: boolean) {
+    if (busy) return;
+
+    busy = true;
+
+    const res = await decideLogout(fetch, challenge, accept);
+
+    const target = accept
+      ? res.status === 200 &&
+        res.body.redirect_to &&
+        safeTarget(res.body.redirect_to, location.href)
+      : res.status === 204 && '/';
+
+    if (target) return location.replace(target);
+
+    notice = errorNotice(res);
+    busy = false;
+  }
+
+  async function loadLogoutRequest() {
+    const res = await readLogoutRequest(fetch, challenge);
+
+    if (res.status === 200) {
+      metadata = res.body.client_id_metadata ?? null;
+      client = consentClientName(res.body);
+    } else {
+      notice = errorNotice(res);
+    }
+
+    busy = false;
+  }
+
   onMount(async () => {
     const params = new URLSearchParams(location.search);
+    const logoutChallenge = params.get('logout_challenge');
+
+    if (logoutChallenge !== null && !params.has('consent_challenge')) {
+      logout = true;
+      challenge = logoutChallenge;
+
+      return loadLogoutRequest();
+    }
 
     challenge = params.get('consent_challenge') ?? '';
 
@@ -107,10 +153,20 @@
 </script>
 
 <svelte:head>
-  <title>{m.page_title_login()}</title>
+  <title>{logout ? m.logout_approval_title() : m.page_title_login()}</title>
 </svelte:head>
 
-{#if secondFactorFailed}
+{#if logout}
+  <LogoutApprovalScreen
+    {client}
+    unverified={!!metadata && !metadata.trusted}
+    declaredName={metadata?.declared_name}
+    {notice}
+    disabled={busy}
+    onaccept={() => decideLogoutRequest(true)}
+    ondeny={() => decideLogoutRequest(false)}
+  />
+{:else if secondFactorFailed}
   <AccountFrame
     title={m.login_title()}
     notice={{ text: m.consent_two_factor_failed(), tone: 'error' }}

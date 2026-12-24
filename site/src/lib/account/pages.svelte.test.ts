@@ -22,6 +22,7 @@ import {
   type Flow
 } from './auth';
 import type { GuestResponse } from './guest';
+import { chooseLocale } from './locale.svelte';
 import { consentGrants } from './steps';
 import '../../routes/layout.css';
 
@@ -4030,6 +4031,194 @@ describe('승인 화면의 정보 처리 안내', () => {
   });
 });
 
+// 주소로 된 클라이언트가 요청한 로그아웃
+const logoutRequest = (trusted = false, declaredName = '일정 정리 도우미'): Reply => ({
+  status: 200,
+  // SAFETY: 로그아웃 요청의 client_id_metadata에는 아래 세 필드만 온다
+  body: {
+    client_id: 'https://tool.example.net/oauth/client.json',
+    client_name: trusted ? '일정 정리 도우미' : '',
+    client_id_metadata: {
+      trusted,
+      client_id_host: 'tool.example.net',
+      declared_name: declaredName
+    }
+  } as AuthBody
+});
+
+const logoutSearch = '?logout_challenge=lc%201';
+
+async function openLogout(request: Reply, decided: Answer[] = []) {
+  openAt(logoutSearch);
+
+  const sent = auth([
+    ['/consent/logout/request', [request]],
+    ['/consent/logout', decided]
+  ]);
+
+  const visits = watchNavigation();
+  const screen = await render(ConsentPage);
+
+  return { sent, visits, screen };
+}
+
+const signOut = { name: '로그아웃' };
+
+const staySignedIn = { name: '로그인 유지' };
+
+describe('로그아웃 승인 화면', () => {
+  // hydraContinue가 화면을 연 주소를 쓴다
+  beforeEach(() => openAt(logoutSearch));
+
+  it('화면을 열기만 해서는 로그아웃 요청을 읽을 뿐 결정을 보내지 않는다', async () => {
+    const { sent, visits, screen } = await openLogout(logoutRequest());
+
+    await expect.element(screen.getByRole('button', signOut)).toBeEnabled();
+    await expect.element(screen.getByRole('button', staySignedIn)).toBeEnabled();
+    await expect
+      .element(screen.getByRole('heading', { level: 1 }))
+      .toHaveTextContent('모모밋에서 로그아웃할까요?');
+    expect(sent.map((s) => [s.method, s.url])).toEqual([
+      ['GET', `${AUTH_PUBLIC_URL}/consent/logout/request?logout_challenge=lc%201`]
+    ]);
+    expect(visits).toEqual([]);
+  });
+
+  it('이름을 확인한 앱이면 그 이름을 보이고 안내 상자를 두지 않는다', async () => {
+    const { screen } = await openLogout(logoutRequest(true));
+
+    await expect.element(screen.getByText('일정 정리 도우미', { exact: true })).toBeVisible();
+    await expect.element(screen.getByRole('note')).not.toBeInTheDocument();
+  });
+
+  it('확인되지 않은 앱이면 호스트로 부르고, 앱이 밝힌 이름은 안내 안에만 보인다', async () => {
+    const { screen } = await openLogout(logoutRequest());
+
+    await expect.element(screen.getByText('tool.example.net', { exact: true })).toBeVisible();
+    await expect
+      .element(screen.getByRole('note'))
+      .toHaveTextContent(
+        '누가 만든 앱인지 알 수 없어요. 앱이 적은 이름 ‘일정 정리 도우미’도 지어낸 것일 수 있어요.'
+      );
+    expect(screen.getByText(/일정 정리 도우미/).elements()).toHaveLength(1);
+  });
+
+  it('확인되지 않은 앱이 이름을 밝히지 않았으면 누가 만든 앱인지 알 수 없다고만 알린다', async () => {
+    const { screen } = await openLogout(logoutRequest(false, ''));
+
+    await expect.element(screen.getByRole('note')).toBeVisible();
+    expect(screen.getByRole('note').element().textContent?.trim()).toBe(
+      '누가 만든 앱인지 알 수 없어요.'
+    );
+  });
+
+  it('로그아웃을 누르면 auth가 준 주소로 가고 화면은 방문 기록에 남기지 않는다', async () => {
+    const { sent, visits, screen } = await openLogout(logoutRequest(), [
+      { status: 200, body: { redirect_to: hydraContinue() } }
+    ]);
+
+    await screen.getByRole('button', signOut).click();
+
+    await vi.waitFor(() => expect(visits).toEqual([{ url: hydraContinue(), type: 'replace' }]));
+    expect(sent.at(-1)?.url).toBe(`${AUTH_PUBLIC_URL}/consent/logout`);
+    expect(await sentDecision(sent)).toEqual({ logout_challenge: 'lc 1', accept: true });
+  });
+
+  it('로그인 유지를 누르면 첫 화면으로 가고 화면은 방문 기록에 남기지 않는다', async () => {
+    const { sent, visits, screen } = await openLogout(logoutRequest(), [{ status: 204, body: {} }]);
+
+    await screen.getByRole('button', staySignedIn).click();
+
+    await vi.waitFor(() =>
+      expect(visits).toEqual([{ url: new URL('/', location.href).href, type: 'replace' }])
+    );
+    expect(await sentDecision(sent)).toEqual({ logout_challenge: 'lc 1', accept: false });
+  });
+
+  it.each([
+    ['http, https가 아닌 주소', { redirect_to: 'javascript:void(0)' }],
+    ['주소 없는 응답', {}]
+  ])('로그아웃을 눌러 %s를 받으면 이동하지 않고 알린다', async (_, body) => {
+    const { visits, screen } = await openLogout(logoutRequest(), [{ status: 200, body }]);
+
+    await screen.getByRole('button', signOut).click();
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('오류가 발생했습니다. 잠시 후 다시 시도해주세요');
+    await expect.element(screen.getByRole('button', signOut)).toBeEnabled();
+    expect(visits).toEqual([]);
+  });
+
+  it('응답을 기다리는 동안 버튼을 다시 눌러도 결정은 한 번만 보낸다', async () => {
+    let answer!: (reply: Reply) => void;
+
+    const pending = new Promise<Reply>((resolve) => (answer = resolve));
+    const { sent, visits, screen } = await openLogout(logoutRequest(), [pending]);
+
+    await expect.element(screen.getByRole('button', signOut)).toBeEnabled();
+
+    // SAFETY: 위에서 찾은 버튼이다
+    const button = screen.getByRole('button', signOut).element() as HTMLButtonElement;
+
+    button.click();
+    button.click();
+
+    await expect.element(screen.getByRole('button', signOut)).toBeDisabled();
+    await expect.element(screen.getByRole('button', staySignedIn)).toBeDisabled();
+    answer({ status: 200, body: { redirect_to: hydraContinue() } });
+    await vi.waitFor(() => expect(visits).toHaveLength(1));
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(1);
+  });
+
+  const invalid = '이 화면에서는 로그아웃할 수 없으니, 모모밋 홈에서 다시 시도해 주세요.';
+
+  const failures: Array<[number, string, string]> = [
+    [400, 'invalid_logout_challenge', invalid],
+    [404, 'invalid_logout_challenge', invalid],
+    [410, 'invalid_logout_challenge', invalid],
+    [403, 'consent_forbidden', '다른 계정으로 로그인되어 있습니다. 처음부터 다시 시도해주세요'],
+    [502, '', '오류가 발생했습니다. 잠시 후 다시 시도해주세요']
+  ];
+
+  it.each(failures)(
+    '요청을 읽을 때 %i %s 오류를 받으면 버튼 없이 알린다',
+    async (status, id, text) => {
+      const { screen } = await openLogout({ status, body: { error: { id } } });
+
+      await expect.element(screen.getByRole('alert')).toHaveTextContent(text);
+      await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
+    }
+  );
+
+  it.each(failures)(
+    '결정을 보내고 %i %s 오류를 받으면 이동하지 않고 알린다',
+    async (status, id, text) => {
+      const { visits, screen } = await openLogout(logoutRequest(), [
+        { status, body: { error: { id } } }
+      ]);
+
+      await screen.getByRole('button', staySignedIn).click();
+
+      await expect.element(screen.getByRole('alert')).toHaveTextContent(text);
+      await expect.element(screen.getByRole('button', staySignedIn)).toBeEnabled();
+      expect(visits).toEqual([]);
+    }
+  );
+
+  it('consent_challenge가 함께 있으면 클라이언트 승인 화면을 보인다', async () => {
+    openAt('?consent_challenge=cc-1&logout_challenge=lc-1');
+
+    const sent = auth([['/consent/request', [urlClient()]]]);
+    const screen = await render(ConsentPage);
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+    expect(sent.map((s) => s.url)).toEqual([
+      `${AUTH_PUBLIC_URL}/consent/request?consent_challenge=cc-1`
+    ]);
+  });
+});
+
 describe('오류 화면', () => {
   it('오류 ID와 Kratos의 설명을 보이고, 그 밖의 필드는 보이지 않는다', async () => {
     auth([
@@ -4231,6 +4420,51 @@ describe('휴대폰 화면의 주소로 된 클라이언트 승인', () => {
         screen.getByRole('switch', writeSwitch).element(),
         screen.getByRole('button', { name: '계속하기' }).element(),
         screen.getByRole('button', { name: '취소' }).element()
+      ];
+
+      for (const target of targets) {
+        expect(uncovered(target), target.textContent ?? target.tagName).toBe(true);
+      }
+    }
+  );
+});
+
+describe('휴대폰 화면의 로그아웃 승인', () => {
+  afterEach(() => chooseLocale('ko'));
+
+  it.each([
+    ['ko', 360, 640],
+    ['en', 360, 640],
+    ['ko', 390, 844],
+    ['en', 390, 844]
+  ] as const)(
+    '%s 언어의 %i×%i 화면에서 긴 이름의 앱이 있어도 가로로 넘치지 않고, 글자와 버튼이 다른 요소에 가리지 않는다',
+    async (locale, width, height) => {
+      await page.viewport(width, height);
+      chooseLocale(locale);
+
+      const { screen } = await openLogout({
+        status: 200,
+        // SAFETY: 로그아웃 요청의 client_id_metadata에는 아래 세 필드만 온다
+        body: {
+          client_id: 'https://planner-assistant.tools.example.net/client.json',
+          client_name: '',
+          client_id_metadata: {
+            trusted: false,
+            client_id_host: 'weekly-planner-assistant-for-study-groups.tools.example.net',
+            declared_name: 'Weekly Planner Assistant for Study Groups'
+          }
+        } as AuthBody
+      });
+
+      await expect.element(screen.getByRole('note')).toBeVisible();
+      await document.fonts.ready;
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+
+      const targets = [
+        screen.getByRole('heading', { level: 1 }).element(),
+        ...screen.container.querySelectorAll('p'),
+        ...screen.getByRole('button').elements()
       ];
 
       for (const target of targets) {

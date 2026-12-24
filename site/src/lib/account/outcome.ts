@@ -128,7 +128,8 @@ const errors = new Map<string, () => string>([
   ['verification_unavailable', m.error_verification_unavailable],
   ['security_csrf_violation', m.error_csrf],
   ['consent_forbidden', m.error_consent_forbidden],
-  ['invalid_consent_challenge', m.error_request_expired]
+  ['invalid_consent_challenge', m.error_request_expired],
+  ['invalid_logout_challenge', m.error_logout_invalid]
 ]);
 
 export function unknownNotice(): Notice {
