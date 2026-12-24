@@ -153,7 +153,7 @@
 </script>
 
 <svelte:head>
-  <title>{logout ? m.logout_approval_title() : m.page_title_login()}</title>
+  <title>{logout ? m.page_title_logout() : m.page_title_login()}</title>
 </svelte:head>
 
 {#if logout}

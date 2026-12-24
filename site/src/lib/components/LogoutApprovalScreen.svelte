@@ -29,9 +29,15 @@
     onaccept,
     ondeny
   }: Props = $props();
+
+  // 요청을 읽지 못했으면 물을 것이 없으므로 앱으로 가는 버튼만 둔다
+  const unreadable = $derived(!client && !!notice);
 </script>
 
-<AccountFrame title={m.logout_approval_title()} {notice}>
+<AccountFrame
+  title={unreadable ? m.logout_approval_error_title() : m.logout_approval_title()}
+  {notice}
+>
   {#if client}
     <!-- 본문의 '이 앱'이 가리키는 이름을 바로 위에 둔다 -->
     <div class="flex flex-col gap-3 text-center">
@@ -63,5 +69,9 @@
         {m.logout_approval_stay()}
       </Button>
     </div>
+  {:else if unreadable}
+    <Button href="/#/" data-sveltekit-reload class="h-12 text-base font-bold">
+      {m.new_password_back_to_app()}
+    </Button>
   {/if}
 </AccountFrame>

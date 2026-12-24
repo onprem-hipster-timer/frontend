@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 #### Auth
-- 로그아웃 승인 화면: `client_id`가 `https://` 주소인 앱이 모모밋 로그아웃을 요청하면 auth가 `/account/consent`를 `logout_challenge`를 붙여 연다. 화면은 요청한 앱을 클라이언트 승인 화면과 같은 규칙으로 부르고, '로그아웃'을 누르면 로그아웃한 뒤 auth가 준 주소로, '로그인 유지'를 누르면 첫 화면으로 간다. `consent_challenge`로 여는 클라이언트 승인 화면은 그대로다
+- 로그아웃 승인 화면: `client_id`가 `https://` 주소인 앱이 모모밋 로그아웃을 요청하면 auth가 `/account/consent`를 `logout_challenge`를 붙여 연다. 화면은 요청한 앱을 클라이언트 승인 화면과 같은 규칙으로 부르고, '로그아웃'을 누르면 로그아웃한 뒤 auth가 준 주소로, '로그인 유지'를 누르면 첫 화면으로 간다. 요청을 읽지 못하면 앱으로 돌아가는 버튼을 둔다. `consent_challenge`로 여는 클라이언트 승인 화면은 그대로다
 
 ### Changed
 

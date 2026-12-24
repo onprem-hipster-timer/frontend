@@ -4048,7 +4048,7 @@ const logoutRequest = (trusted = false, declaredName = '일정 정리 도우미'
 
 const logoutSearch = '?logout_challenge=lc%201';
 
-async function openLogout(request: Reply, decided: Answer[] = []) {
+async function openLogout(request: Answer, decided: Answer[] = []) {
   openAt(logoutSearch);
 
   const sent = auth([
@@ -4065,6 +4065,8 @@ async function openLogout(request: Reply, decided: Answer[] = []) {
 const signOut = { name: '로그아웃' };
 
 const staySignedIn = { name: '로그인 유지' };
+
+const backToApp = { name: '모모밋으로 돌아가기' };
 
 describe('로그아웃 승인 화면', () => {
   // hydraContinue가 화면을 연 주소를 쓴다
@@ -4171,7 +4173,24 @@ describe('로그아웃 승인 화면', () => {
     expect(sent.filter((s) => s.method === 'POST')).toHaveLength(1);
   });
 
-  const invalid = '이 화면에서는 로그아웃할 수 없으니, 모모밋 홈에서 다시 시도해 주세요.';
+  it('요청을 읽는 동안에는 로그아웃할 수 없다는 제목도 버튼도 보이지 않는다', async () => {
+    let answer!: (reply: Reply) => void;
+
+    const pending = new Promise<Reply>((resolve) => (answer = resolve));
+    const { sent, screen } = await openLogout(pending);
+    const title = screen.getByRole('heading', { level: 1 });
+
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    await expect.element(title).toHaveTextContent('모모밋에서 로그아웃할까요?');
+    await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('link', backToApp)).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(document.title).toBe('로그아웃 | 모모밋'));
+
+    answer({ status: 404, body: { error: { id: 'invalid_logout_challenge' } } });
+    await expect.element(title).toHaveTextContent('여기서는 로그아웃할 수 없어요');
+  });
+
+  const invalid = '로그아웃하려면 모모밋에서 다시 시도해 주세요.';
 
   const failures: Array<[number, string, string]> = [
     [400, 'invalid_logout_challenge', invalid],
@@ -4182,12 +4201,21 @@ describe('로그아웃 승인 화면', () => {
   ];
 
   it.each(failures)(
-    '요청을 읽을 때 %i %s 오류를 받으면 버튼 없이 알린다',
+    '요청을 읽을 때 %i %s 오류를 받으면 까닭을 알리고 앱으로 돌아가는 버튼만 둔다',
     async (status, id, text) => {
       const { screen } = await openLogout({ status, body: { error: { id } } });
 
       await expect.element(screen.getByRole('alert')).toHaveTextContent(text);
+      await expect
+        .element(screen.getByRole('heading', { level: 1 }))
+        .toHaveTextContent('여기서는 로그아웃할 수 없어요');
       await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
+
+      const back = screen.getByRole('link', backToApp);
+
+      await expect.element(back).toHaveAttribute('href', '/#/');
+      await expect.element(back).toHaveAttribute('data-sveltekit-reload');
+      await vi.waitFor(() => expect(document.title).toBe('로그아웃 | 모모밋'));
     }
   );
 
@@ -4201,7 +4229,13 @@ describe('로그아웃 승인 화면', () => {
       await screen.getByRole('button', staySignedIn).click();
 
       await expect.element(screen.getByRole('alert')).toHaveTextContent(text);
+      await expect
+        .element(screen.getByRole('heading', { level: 1 }))
+        .toHaveTextContent('모모밋에서 로그아웃할까요?');
+      await expect.element(screen.getByRole('button', signOut)).toBeEnabled();
       await expect.element(screen.getByRole('button', staySignedIn)).toBeEnabled();
+      await expect.element(screen.getByRole('link', backToApp)).not.toBeInTheDocument();
+      await vi.waitFor(() => expect(document.title).toBe('로그아웃 | 모모밋'));
       expect(visits).toEqual([]);
     }
   );
