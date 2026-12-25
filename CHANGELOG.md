@@ -7,7 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-_No unreleased changes._
+### Added
+
+#### Auth
+- 로그아웃 승인 화면: `client_id`가 `https://` 주소인 앱이 모모밋 로그아웃을 요청하면 auth가 `/account/consent`를 `logout_challenge`를 붙여 연다. 화면은 요청한 앱을 클라이언트 승인 화면과 같은 규칙으로 부르고, '로그아웃'을 누르면 로그아웃한 뒤 auth가 준 주소로, '로그인 유지'를 누르면 첫 화면으로 간다. 요청을 읽지 못하면 앱으로 돌아가는 버튼을 둔다. `consent_challenge`로 여는 클라이언트 승인 화면은 그대로다
+
+### Changed
+
+#### Tooling
+- GitHub Pages 배포 워크플로(`.github/workflows/widgetbook.yml`)가 `site/`의 Storybook도 빌드해 `/frontend/storybook/`에 함께 올린다. `site/`가 바뀐 push에서도 돈다
+- Widgetbook 주소를 `/frontend/`에서 `/frontend/widgetbook/`으로 옮기고, `/frontend/`에는 두 카탈로그로 안내하는 첫 화면(`.github/pages/index.html`)을 둔다
+- 워크플로와 `.github/actions/codegen`의 외부 액션을 모두 커밋 SHA로 고정하고 버전을 주석으로 남긴다. Dependabot이 매주 월요일 dev로 액션 업데이트 PR을 연다
+- 운영 배포(`.github/workflows/deploy-production.yml`)가 Vercel CLI를 `latest` 대신 69.2.0으로 설치한다
+- 운영 배포가 Vercel CLI와 미리보기 캡처 의존성을 패키지의 설치 스크립트 없이 설치한다(`--ignore-scripts`)
+- `site/`의 Storybook 애드온 `@chromatic-com/storybook`을 `latest` 대신 잠금 파일과 같은 고정 버전(5.6.1)으로 적는다
+- `site/`의 번역 플러그인(`@inlang/plugin-message-format` 4.6.4, `@inlang/plugin-m-function-matcher` 2.4.6)을 빌드 때 CDN에서 받지 않고 잠금 파일에 고정한 개발 의존성에서 읽는다(`site/project.inlang/settings.json`)
+- `site/`에서 쓰지 않는 `@tailwindcss/typography`를 뺀다. `postcss-selector-parser` 6.x도 함께 빠진다
+- `site/`에서 쓰지 않는 백엔드 API 타입 생성(`pnpm api:gen`, `openapi-typescript`)과 `openapi-fetch`를 뺀다. `pnpm check`는 API 타입을 만들지 않는다
+- `site/vite.config.ts`가 설정 파일의 폴더를 `__dirname` 대신 `import.meta.dirname`으로 읽는다
+- `site/`의 Storybook을 10.6.10에서 SvelteKit 3을 지원하는 11.0.6으로 올린다. 스토리는 `defineMeta`를 `@storybook/addon-svelte-csf` 대신 `@storybook/sveltekit`에서 가져오고(`pnpm ui:add`가 만드는 스토리도 같다), `@storybook/addon-svelte-csf`와 `site/pnpm-workspace.yaml`의 10.6.10 `minimumReleaseAgeExclude` 항목을 뺀다
+- `site/`의 Storybook은 `src/`의 `*.stories.*`만 스토리로 읽는다. 없는 `*.mdx` 패턴을 뺀다
+- `site/`에서 아무것도 내보내지 않는 `src/lib/index.ts`와 이를 가리키는 `package.json`의 `#lib` 진입점을 뺀다. 가져오기와 `pnpm ui:add`는 그대로 `#lib/*`를 쓴다
+- `site/` Storybook의 PageHero '그림이 있는 첫 화면' 스토리가 배포 때 찍는 모임 화면 미리보기 대신 같은 크기의 자리 표시 그림(`src/lib/components/meeting-preview.svg`)을 보인다. `pnpm test`가 이 그림을 받지 못했다고 알리지 않는다
+- `site/`의 앱으로 가는 링크(모임 소개·타이머 안내의 '모임 만들기', 메뉴의 '로그인'·'모임 만들기')에 `rel="external"`을 둔다. `pnpm build`의 프리렌더가 `/meetings`를 따라가 404를 알리지 않고, 이 속성 없이 `/meetings`로 가는 링크가 생기면 빌드가 실패한다
+- `site/` 빌드가 앱의 `web/manifest.json`을 같은 내용 그대로 `/manifest.json`으로 내보낸다(`site/src/routes/manifest.json/+server.ts`). 합친 빌드의 결과는 같고, `pnpm build`의 프리렌더가 `/manifest.json`의 404를 알리지 않으며 `pnpm dev`도 이 주소를 제공한다
+
+### Fixed
+
+#### Auth
+- 계정 화면(`/account/*`) 맨 위의 mo.momeet과 2차 인증·연결된 앱 화면의 '돌아가기'를 누르면 페이지를 새로 열어 앱을 띄운다. 로딩 화면에서 멈추지 않는다(웹)
+- 계정 화면의 영어 문구와 창 제목이 서비스 이름을 mo.momeet으로 적는다. 영어 화면의 맨 위에는 mo.momeet만 보이고, 한국어 화면에는 그 아래에 모모밋을 함께 보인다
 
 ---
 

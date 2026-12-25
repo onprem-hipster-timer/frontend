@@ -24,10 +24,10 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version-file: .fvmrc
           cache: true
@@ -53,12 +53,12 @@ jobs:
           EOF
 
       - name: Set up Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           version: 12
 
@@ -96,7 +96,7 @@ jobs:
 
       # 랜딩 기능 카드의 미리보기 그림은 방금 빌드한 앱의 미리보기 화면을 찍어 build/web/landing/previews/에 둔다. 하나라도 찍지 못하면 배포하지 않는다
       - name: Install preview capture dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
         working-directory: tool/landing_previews
 
       - name: Capture landing previews
@@ -133,8 +133,9 @@ jobs:
             printf 'naver-site-verification: %s.html\n' "${NAVER_SITE_VERIFICATION}" > "${NAVER_SITE_VERIFICATION}.html"
           fi
 
+      # Dependabot이 올리지 않는 버전이다. 올릴 때 이 줄을 바꾼다
       - name: Install Vercel CLI
-        run: npm install -g vercel@latest
+        run: npm install -g --ignore-scripts vercel@69.2.0
 
       - name: Pull Vercel Environment
         run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}

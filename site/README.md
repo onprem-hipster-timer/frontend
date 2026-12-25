@@ -21,6 +21,7 @@
 - 스타일은 `src/lib/landing/style.css`, `src/lib/landing/meet.css`, `src/lib/legal/legal.css`다. `/meet`, `/timer`, `/mcp`의 `body`에는 `src/hooks.server.ts`가 `meet-page` 클래스를 붙인다.
 - Tailwind(`src/routes/layout.css`)는 Storybook, shadcn 컴포넌트, 계정 화면에만 쓴다. 랜딩·약관 페이지에는 싣지 않는다.
 - 랜딩·모임 소개의 미리보기 그림(`/landing/previews/`)은 배포 때 찍는다(`../docs/deployment.md`).
+- 랜딩과 체험하기가 링크하는 `/manifest.json`은 앱의 `../web/manifest.json`을 그대로 내보낸다(`src/routes/manifest.json/+server.ts`).
 
 ## 페이지 섹션
 
@@ -46,17 +47,17 @@
 
 auth(Kratos, Hydra)가 로그인 중에 브라우저를 보내는 화면이다. 요구 사항은 auth 저장소의 `docs/integrate/screens/`에 있다. 화면은 쿠키로 auth와만 주고받고 토큰을 다루지 않는다.
 
-| 주소                      | auth 설정                    | 화면            |
-| ------------------------- | ---------------------------- | --------------- |
-| `/account/login`          | `KRATOS_LOGIN_UI_URL`        | 로그인          |
-| `/account/registration`   | `KRATOS_REGISTRATION_UI_URL` | 회원가입        |
-| `/account/verification`   | `KRATOS_VERIFICATION_UI_URL` | 이메일 인증     |
-| `/account/recovery`       | `KRATOS_RECOVERY_UI_URL`     | 비밀번호 재설정 |
-| `/account/settings`       | `KRATOS_SETTINGS_UI_URL`     | 비밀번호 변경   |
-| `/account/consent`        | `CONSENT_UI_URL`             | 클라이언트 승인 |
-| `/account/error`          | `KRATOS_ERROR_UI_URL`        | 인증 오류       |
-| `/account/two-factor`     | 없음                         | 2차 인증        |
-| `/account/connected-apps` | 없음                         | 연결된 앱       |
+| 주소                      | auth 설정                    | 화면                           |
+| ------------------------- | ---------------------------- | ------------------------------ |
+| `/account/login`          | `KRATOS_LOGIN_UI_URL`        | 로그인                         |
+| `/account/registration`   | `KRATOS_REGISTRATION_UI_URL` | 회원가입                       |
+| `/account/verification`   | `KRATOS_VERIFICATION_UI_URL` | 이메일 인증                    |
+| `/account/recovery`       | `KRATOS_RECOVERY_UI_URL`     | 비밀번호 재설정                |
+| `/account/settings`       | `KRATOS_SETTINGS_UI_URL`     | 비밀번호 변경                  |
+| `/account/consent`        | `CONSENT_UI_URL`             | 클라이언트 승인, 로그아웃 승인 |
+| `/account/error`          | `KRATOS_ERROR_UI_URL`        | 인증 오류                      |
+| `/account/two-factor`     | 없음                         | 2차 인증                       |
+| `/account/connected-apps` | 없음                         | 연결된 앱                      |
 
 - 화면은 `src/lib/components/*Screen.svelte`, auth 요청과 응답 처리는 `src/lib/account/`에 있다.
 - `/account/login`을 `login_challenge`와 `flow` 없이 열면 앱의 `/#/login`으로 주소를 바꾼다. 로그인은 앱이 시작한다.
@@ -127,6 +128,15 @@ auth의 Kratos가 Google을 켜면 로그인 플로우에 Google 버튼(`oidc` �
 - 요청을 읽거나 계속하기를 보낼 때 auth가 `403 second_factor_required`(2차 인증을 거치지 않은 계정)로 답하면 `login/browser?refresh=true&aal=aal2`로 간다. `return_to`는 같은 `consent_challenge`에 `second_factor=1`을 붙인 이 화면 주소다. 2차 인증을 등록하지 않은 계정이면 로그인 화면이 `/account/two-factor?return_to=…`로 보내고, 등록과 복구 코드 확인을 마치면 이 화면으로 돌아온다. 두 화면이 저절로 돌아가는 `return_to`는 이 사이트의 `/account/consent`뿐이다.
 - `second_factor=1`을 붙여 연 화면이 요청을 읽을 때 다시 `second_factor_required`를 받으면 2차 인증으로 가지 않고 알린 뒤 '다시 시도'를 둔다. 이 값은 저절로 다시 가는 것만 막는다. 취소는 2차 인증 없이 보낸다.
 
+### 로그아웃 승인
+
+`client_id`가 `https://` 주소인 클라이언트가 모모밋 로그아웃을 요청하면 auth가 `/account/consent`를 `consent_challenge` 대신 `logout_challenge`를 붙여 연다. 화면은 `GET /consent/logout/request`로 요청을 읽어 클라이언트를 보이고, 누른 버튼을 `POST /consent/logout`에 `{"logout_challenge","accept"}`로 보낸다. 화면을 여는 것만으로는 결정을 보내지 않는다.
+
+- 이름은 클라이언트 승인 화면과 같은 규칙을 따른다(`consentClientName`). `trusted`가 `false`이면 `client_id_host`로 부르고, 앱이 밝힌 이름(`declared_name`)은 누가 만든 앱인지 알 수 없다는 안내 안에만 보인다.
+- '로그아웃'을 누르면 응답의 `redirect_to`로, '로그인 유지'를 누르면(`204`) 첫 화면(`/`)으로 간다.
+- 요청을 읽지 못하면 까닭을 알리고 앱으로 가는 '모모밋으로 돌아가기'만 둔다. 결정을 보내지 못하면 알리고 두 버튼을 다시 누를 수 있게 둔다.
+- 2차 인증은 요구하지 않는다.
+
 ### 연결된 앱
 
 `/account/connected-apps`는 `GET /consent/approvals`로 내 계정으로 로그인한 앱(승인한 클라이언트)을 읽어 최근에 연결한 앱부터 보인다. 앱마다 이름, 할 수 있는 일, 연결한 날(`handled_at`, 이 기기의 날짜)을 보이고, '연결 끊기'를 한 번 더 확인하면 `DELETE /consent/approvals`에 `{"client_id"}`를 보낸다.
@@ -188,9 +198,8 @@ pnpm format         # prettier 적용
 pnpm lint           # prettier 검사 + eslint + oxlint(anti-slop) + 스토리 검사
 pnpm check          # 타입 검사
 pnpm test           # vitest (스토리와 *.svelte.test.ts는 브라우저에서 돈다)
-pnpm storybook      # Storybook
+pnpm storybook      # Storybook (main에 push하면 https://onprem-hipster-timer.github.io/frontend/storybook/ 에 배포)
 pnpm ui:add button  # shadcn 컴포넌트 추가 + 스토리 생성
-pnpm api:gen        # ../lib/openapi/openapi.json → src/lib/api/schema.ts (백엔드 API 타입)
 ```
 
 브라우저 테스트에는 Chromium이 필요하다.
@@ -209,6 +218,73 @@ tool/build_web.sh --release
 
 `pnpm dev`는 `../build/web/landing/previews/`에 생성된 미리보기 그림을 `/landing/previews/`로 제공한다. 그림은 개발 서버가 요청마다 읽으므로 다시 찍은 뒤 페이지를 새로고침하면 반영된다. 아직 그림을 만들지 않았다면 위의 합친 빌드 뒤 저장소 맨 위에서 `node tool/landing_previews/capture.mjs build/web`을 실행한다(필요한 도구와 의존성은 `../docs/deployment.md`). 그림이 없으면 그 그림 영역은 숨겨진다.
 
+앱이 받는 주소(`/meetings` 등)로 가는 링크에는 `rel="external"`을 둔다. `pnpm build`의 프리렌더는 이 속성이 없는 링크를 따라가고, 사이트에 없는 주소를 만나면 빌드가 실패한다.
+
 ## 컴포넌트와 스토리
 
 `src/lib/components` 아래의 컴포넌트는 스토리와 짝을 이룬다. `pnpm lint`가 짝 없는 컴포넌트를 잡는다.
+
+## 알려진 경고
+
+아래 경고는 빌드와 테스트를 실패시키지 않는다. 사라지는 조건은 항목마다 적는다.
+
+### runed의 @sveltejs/kit peer
+
+`pnpm install`과 `pnpm peers check`가 아래를 알린다.
+
+```
+✕ unmet peer @sveltejs/kit
+  Installed: 3.4.1
+  Wanted:
+    ^2.21.0:
+      runed@0.35.1
+```
+
+shadcn 컴포넌트(`label`, `separator`, `switch`)가 쓰는 `bits-ui`와, `bits-ui`가 쓰는 `svelte-toolbelt`가 `runed` 0.35를 쓴다. 이 판은 SvelteKit 2만 peer로 받고, SvelteKit 3을 받는 `runed`는 0.38부터다.
+
+`svelte-toolbelt`가 `runed` 0.38로 올린 판을 내고([huntabyte/svelte-toolbelt#84](https://github.com/huntabyte/svelte-toolbelt/pull/84)) `bits-ui`가 둘을 올리면([huntabyte/bits-ui#2243](https://github.com/huntabyte/bits-ui/issues/2243)) 사라진다. 그때 `pnpm update bits-ui`로 올린다.
+
+### 빌드의 미리보기 그림 404
+
+`pnpm build`가 아래를 알린다.
+
+```
+404 GET /landing/previews/calendar-narrow.webp
+404 GET /landing/previews/calendar.webp
+404 GET /landing/previews/todo-narrow.webp
+404 GET /landing/previews/todo.webp
+404 GET /landing/previews/timer-narrow.webp
+404 GET /landing/previews/timer.webp
+404 GET /landing/previews/meeting-narrow.webp
+404 GET /landing/previews/meeting.webp
+```
+
+랜딩과 모임 소개의 미리보기 그림은 이 빌드가 끝난 뒤 배포에서 찍는다(`../docs/deployment.md`의 랜딩 미리보기 그림). SvelteKit의 프리렌더는 페이지의 `<img>`와 `<source>`가 가리키는 주소도 받아 보고, 400 이상으로 답한 주소를 `handleHttpError`를 부르기 전에 모두 출력한다. 이 주소는 `vite.config.ts`의 `handleHttpError`가 넘기므로 빌드는 계속된다.
+
+SvelteKit이 `handleHttpError`가 넘긴 응답을 출력하지 않거나, 사이트 빌드 결과에 미리보기 그림이 들어 있으면 사라진다.
+
+### Storybook 테스트의 React 사전 번들
+
+Storybook 캐시(`node_modules/.cache/storybook`)가 비어 있으면(CI 등) `pnpm test`가 아래를 알린다.
+
+```
+Failed to resolve dependency: react-dom/client, present in client 'optimizeDeps.include'
+Failed to resolve dependency: react/jsx-runtime, present in client 'optimizeDeps.include'
+Failed to resolve dependency: react, present in client 'optimizeDeps.include'
+```
+
+`@storybook/addon-docs`가 React를 Vite의 사전 번들 목록에 넣는다. 테스트에서는 `@storybook/addon-vitest`가 문서 기능을 끄면서 React를 찾게 하는 별칭도 함께 빼고, pnpm은 React를 이 디렉터리에 두지 않아 Vite가 찾지 못한다.
+
+Storybook이 문서 기능을 끈 테스트에서 이 항목을 빼면 사라진다. 같은 처리가 Preact에만 들어가 있다([storybookjs/storybook#38303](https://github.com/storybookjs/storybook/pull/38303)).
+
+### Storybook 빌드의 큰 청크
+
+`pnpm build-storybook`이 아래를 알린다.
+
+```
+(!) Some chunks are larger than 500 kB after minification.
+```
+
+500 kB를 넘는 청크는 Storybook의 미리보기 런타임(`iframe-*.js`), `@storybook/addon-docs`의 문서 화면(`DocsRenderer-*.js`), `@storybook/addon-a11y`의 axe-core(`axe-*.js`)다. 스토리는 파일마다 따로 나뉜다.
+
+Storybook의 Vite 빌더가 자기 런타임을 나누거나 경고 기준을 정하면 사라진다([storybookjs/storybook#24865](https://github.com/storybookjs/storybook/issues/24865), [storybookjs/storybook#37495](https://github.com/storybookjs/storybook/issues/37495)).

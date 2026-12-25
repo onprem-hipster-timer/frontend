@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import TurnstileBox from './TurnstileBox.svelte';
   import { Turnstile } from '#lib/account/turnstile.svelte.js';
 

@@ -119,7 +119,11 @@
 </AccountFrame>
 
 {#snippet back()}
-  <a href={returnHref} class="font-medium text-primary underline-offset-4 hover:underline">
+  <a
+    href={returnHref}
+    data-sveltekit-reload
+    class="font-medium text-primary underline-offset-4 hover:underline"
+  >
     {m.action_go_back()}
   </a>
 {/snippet}

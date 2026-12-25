@@ -2,6 +2,7 @@
   type Props = {
     // aria-current="page"를 둘 메뉴. 메뉴에 없는 페이지면 null
     current: 'landing' | 'meet' | 'mcp' | null;
+    // 앱(Flutter)이 받는 주소(/#/login, /meetings). SvelteKit이 다루지 않고 프리렌더도 따라가지 않게 rel="external"을 둔다
     actionHref: string;
     actionLabel: string;
   };
@@ -46,6 +47,6 @@
       AI 비서
     </a>
     <a href="/demo" class="nav-link nav-link-plain">체험</a>
-    <a href={actionHref} class="nav-link">{actionLabel}</a>
+    <a href={actionHref} class="nav-link" rel="external">{actionLabel}</a>
   </div>
 </nav>

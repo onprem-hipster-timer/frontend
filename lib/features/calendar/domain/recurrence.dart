@@ -271,7 +271,7 @@ final class RepeatRule extends ScheduleRecurrence {
     final count = fields['COUNT'];
     final until = fields['UNTIL'];
     if (count != null) {
-      // 서버는 규칙에 UNTIL이 없으면 recurrence_end를 UNTIL로 붙인다(COUNT와 함께 쓸 수 없다)
+      // 서버는 COUNT와 UNTIL·recurrence_end가 함께 있으면 먼저 닿는 쪽에서 끝낸다. 끝을 하나만 고르는 이 모델로는 나타낼 수 없다
       if (until != null || endField != null) return null;
       final n = _positiveInt(count);
       return n == null ? null : RecurrenceCount(n);

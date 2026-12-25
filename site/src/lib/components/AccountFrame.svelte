@@ -28,8 +28,13 @@
   <div
     class="flex w-full max-w-sm min-w-0 flex-col gap-6 md:rounded-xl md:border md:bg-card md:p-8 md:shadow-sm"
   >
-    <!-- 랜딩의 메뉴(SiteNav)처럼 배지와 mo.momeet, 그 아래 한글 이름 -->
-    <a href="/" class="mx-auto flex w-fit max-w-full flex-col items-center gap-1 rounded-sm">
+    <!-- 랜딩의 메뉴(SiteNav)처럼 배지와 mo.momeet, 한국어 화면이면 그 아래 한글 이름.
+         계정 화면의 CSP에서는 앱이 뜨지 않으므로 앱이 있는 주소로 가는 링크는 페이지를 새로 연다 -->
+    <a
+      href="/"
+      data-sveltekit-reload
+      class="mx-auto flex w-fit max-w-full flex-col items-center gap-1 rounded-sm"
+    >
       <span class="flex max-w-full items-center gap-2 text-2xl font-bold tracking-tight">
         <img
           src="/landing/img/momo-badge-64.webp"
@@ -41,7 +46,9 @@
           class="size-8"
         /><span class="min-w-0 wrap-anywhere">mo.momeet</span>
       </span>
-      <span class="text-sm text-muted-foreground">{m.account_frame_brand_name()}</span>
+      {#if m.account_frame_brand_name()}
+        <span class="text-sm text-muted-foreground">{m.account_frame_brand_name()}</span>
+      {/if}
     </a>
 
     <header class="flex flex-col gap-2 text-center">
