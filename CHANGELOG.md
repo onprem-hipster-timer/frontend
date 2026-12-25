@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+#### Auth
+- 로그아웃 승인 화면: `client_id`가 `https://` 주소인 앱이 모모밋 로그아웃을 요청하면 auth가 `/account/consent`를 `logout_challenge`를 붙여 연다. 화면은 요청한 앱을 클라이언트 승인 화면과 같은 규칙으로 부르고, '로그아웃'을 누르면 로그아웃한 뒤 auth가 준 주소로, '로그인 유지'를 누르면 첫 화면으로 간다. 요청을 읽지 못하면 앱으로 돌아가는 버튼을 둔다. `consent_challenge`로 여는 클라이언트 승인 화면은 그대로다
+
 ### Changed
 
 #### Tooling
@@ -26,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `site/` Storybook의 PageHero '그림이 있는 첫 화면' 스토리가 배포 때 찍는 모임 화면 미리보기 대신 같은 크기의 자리 표시 그림(`src/lib/components/meeting-preview.svg`)을 보인다. `pnpm test`가 이 그림을 받지 못했다고 알리지 않는다
 - `site/`의 앱으로 가는 링크(모임 소개·타이머 안내의 '모임 만들기', 메뉴의 '로그인'·'모임 만들기')에 `rel="external"`을 둔다. `pnpm build`의 프리렌더가 `/meetings`를 따라가 404를 알리지 않고, 이 속성 없이 `/meetings`로 가는 링크가 생기면 빌드가 실패한다
 - `site/` 빌드가 앱의 `web/manifest.json`을 같은 내용 그대로 `/manifest.json`으로 내보낸다(`site/src/routes/manifest.json/+server.ts`). 합친 빌드의 결과는 같고, `pnpm build`의 프리렌더가 `/manifest.json`의 404를 알리지 않으며 `pnpm dev`도 이 주소를 제공한다
+
+### Fixed
+
+#### Auth
+- 계정 화면(`/account/*`) 맨 위의 mo.momeet과 2차 인증·연결된 앱 화면의 '돌아가기'를 누르면 페이지를 새로 열어 앱을 띄운다. 로딩 화면에서 멈추지 않는다(웹)
+- 계정 화면의 영어 문구와 창 제목이 서비스 이름을 mo.momeet으로 적는다. 영어 화면의 맨 위에는 mo.momeet만 보이고, 한국어 화면에는 그 아래에 모모밋을 함께 보인다
 
 ---
 

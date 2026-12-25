@@ -134,6 +134,7 @@ export async function call(
   body?:
     | SubmitValues
     | { consent_challenge: string; accept: boolean; write?: boolean; opt_in?: string[] }
+    | { logout_challenge: string; accept: boolean }
     | { client_id: string },
   turnstileToken?: string,
   method = body ? 'POST' : 'GET'
@@ -284,6 +285,26 @@ export function decideConsent(
     accept,
     ...(write !== undefined && { write }),
     ...(optIn !== undefined && { opt_in: optIn })
+  });
+}
+
+// client_id가 https 주소인 클라이언트가 요청한 로그아웃. client_id_metadata에는 trusted, client_id_host, declared_name만 온다
+export function readLogoutRequest(fetcher: typeof fetch, challenge: string): Promise<AuthResponse> {
+  return call(
+    fetcher,
+    `${AUTH_PUBLIC_URL}/consent/logout/request?logout_challenge=${encodeURIComponent(challenge)}`
+  );
+}
+
+// 로그아웃하면 200과 redirect_to, 로그인을 유지하면 204다
+export function decideLogout(
+  fetcher: typeof fetch,
+  challenge: string,
+  accept: boolean
+): Promise<AuthResponse> {
+  return call(fetcher, `${AUTH_PUBLIC_URL}/consent/logout`, {
+    logout_challenge: challenge,
+    accept
   });
 }
 

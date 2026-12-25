@@ -22,6 +22,7 @@ import {
   type Flow
 } from './auth';
 import type { GuestResponse } from './guest';
+import { chooseLocale } from './locale.svelte';
 import { consentGrants } from './steps';
 import '../../routes/layout.css';
 
@@ -2165,9 +2166,10 @@ describe('2차 인증 화면', () => {
 
     await expect.element(screen.getByRole('heading', { name: '2차 인증' })).toBeVisible();
     await expect.element(screen.getByText('2차 인증을 켰습니다')).toBeVisible();
-    await expect
-      .element(screen.getByRole('link', { name: '돌아가기' }))
-      .toHaveAttribute('href', back);
+    const link = screen.getByRole('link', { name: '돌아가기' });
+
+    await expect.element(link).toHaveAttribute('href', back);
+    await expect.element(link).toHaveAttribute('data-sveltekit-reload');
     expect(sent[0].url).toBe(`${settingsBrowser}?return_to=${encodeURIComponent(back)}`);
   });
 
@@ -3946,9 +3948,10 @@ describe('연결된 앱 화면', () => {
 
     const { screen } = await openConnectedApps([toolApp], `?return_to=${encodeURIComponent(back)}`);
 
-    await expect
-      .element(screen.getByRole('link', { name: '돌아가기' }))
-      .toHaveAttribute('href', back);
+    const link = screen.getByRole('link', { name: '돌아가기' });
+
+    await expect.element(link).toHaveAttribute('href', back);
+    await expect.element(link).toHaveAttribute('data-sveltekit-reload');
   });
 
   it('return_to가 다른 출처의 주소면 돌아가기 링크를 두지 않는다', async () => {
@@ -4027,6 +4030,228 @@ describe('승인 화면의 정보 처리 안내', () => {
     await expect.element(screen.getByRole('button', { name: '계속하기' })).not.toBeInTheDocument();
     await expect.element(screen.getByText(/^이 앱은 받아 간 정보를/)).not.toBeInTheDocument();
     await expect.element(screen.getByRole('link', { name: /자세히 보기/ })).not.toBeInTheDocument();
+  });
+});
+
+// 주소로 된 클라이언트가 요청한 로그아웃
+const logoutRequest = (trusted = false, declaredName = '일정 정리 도우미'): Reply => ({
+  status: 200,
+  // SAFETY: 로그아웃 요청의 client_id_metadata에는 아래 세 필드만 온다
+  body: {
+    client_id: 'https://tool.example.net/oauth/client.json',
+    client_name: trusted ? '일정 정리 도우미' : '',
+    client_id_metadata: {
+      trusted,
+      client_id_host: 'tool.example.net',
+      declared_name: declaredName
+    }
+  } as AuthBody
+});
+
+const logoutSearch = '?logout_challenge=lc%201';
+
+async function openLogout(request: Answer, decided: Answer[] = []) {
+  openAt(logoutSearch);
+
+  const sent = auth([
+    ['/consent/logout/request', [request]],
+    ['/consent/logout', decided]
+  ]);
+
+  const visits = watchNavigation();
+  const screen = await render(ConsentPage);
+
+  return { sent, visits, screen };
+}
+
+const signOut = { name: '로그아웃' };
+
+const staySignedIn = { name: '로그인 유지' };
+
+const backToApp = { name: '모모밋으로 돌아가기' };
+
+describe('로그아웃 승인 화면', () => {
+  // hydraContinue가 화면을 연 주소를 쓴다
+  beforeEach(() => openAt(logoutSearch));
+
+  it('화면을 열기만 해서는 로그아웃 요청을 읽을 뿐 결정을 보내지 않는다', async () => {
+    const { sent, visits, screen } = await openLogout(logoutRequest());
+
+    await expect.element(screen.getByRole('button', signOut)).toBeEnabled();
+    await expect.element(screen.getByRole('button', staySignedIn)).toBeEnabled();
+    await expect
+      .element(screen.getByRole('heading', { level: 1 }))
+      .toHaveTextContent('모모밋에서 로그아웃할까요?');
+    expect(sent.map((s) => [s.method, s.url])).toEqual([
+      ['GET', `${AUTH_PUBLIC_URL}/consent/logout/request?logout_challenge=lc%201`]
+    ]);
+    expect(visits).toEqual([]);
+  });
+
+  it('이름을 확인한 앱이면 그 이름을 보이고 안내 상자를 두지 않는다', async () => {
+    const { screen } = await openLogout(logoutRequest(true));
+
+    await expect.element(screen.getByText('일정 정리 도우미', { exact: true })).toBeVisible();
+    await expect.element(screen.getByRole('note')).not.toBeInTheDocument();
+  });
+
+  it('확인되지 않은 앱이면 호스트로 부르고, 앱이 밝힌 이름은 안내 안에만 보인다', async () => {
+    const { screen } = await openLogout(logoutRequest());
+
+    await expect.element(screen.getByText('tool.example.net', { exact: true })).toBeVisible();
+    await expect
+      .element(screen.getByRole('note'))
+      .toHaveTextContent(
+        '누가 만든 앱인지 알 수 없어요. 앱이 적은 이름 ‘일정 정리 도우미’도 지어낸 것일 수 있어요.'
+      );
+    expect(screen.getByText(/일정 정리 도우미/).elements()).toHaveLength(1);
+  });
+
+  it('확인되지 않은 앱이 이름을 밝히지 않았으면 누가 만든 앱인지 알 수 없다고만 알린다', async () => {
+    const { screen } = await openLogout(logoutRequest(false, ''));
+
+    await expect.element(screen.getByRole('note')).toBeVisible();
+    expect(screen.getByRole('note').element().textContent?.trim()).toBe(
+      '누가 만든 앱인지 알 수 없어요.'
+    );
+  });
+
+  it('로그아웃을 누르면 auth가 준 주소로 가고 화면은 방문 기록에 남기지 않는다', async () => {
+    const { sent, visits, screen } = await openLogout(logoutRequest(), [
+      { status: 200, body: { redirect_to: hydraContinue() } }
+    ]);
+
+    await screen.getByRole('button', signOut).click();
+
+    await vi.waitFor(() => expect(visits).toEqual([{ url: hydraContinue(), type: 'replace' }]));
+    expect(sent.at(-1)?.url).toBe(`${AUTH_PUBLIC_URL}/consent/logout`);
+    expect(await sentDecision(sent)).toEqual({ logout_challenge: 'lc 1', accept: true });
+  });
+
+  it('로그인 유지를 누르면 첫 화면으로 가고 화면은 방문 기록에 남기지 않는다', async () => {
+    const { sent, visits, screen } = await openLogout(logoutRequest(), [{ status: 204, body: {} }]);
+
+    await screen.getByRole('button', staySignedIn).click();
+
+    await vi.waitFor(() =>
+      expect(visits).toEqual([{ url: new URL('/', location.href).href, type: 'replace' }])
+    );
+    expect(await sentDecision(sent)).toEqual({ logout_challenge: 'lc 1', accept: false });
+  });
+
+  it.each([
+    ['http, https가 아닌 주소', { redirect_to: 'javascript:void(0)' }],
+    ['주소 없는 응답', {}]
+  ])('로그아웃을 눌러 %s를 받으면 이동하지 않고 알린다', async (_, body) => {
+    const { visits, screen } = await openLogout(logoutRequest(), [{ status: 200, body }]);
+
+    await screen.getByRole('button', signOut).click();
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('오류가 발생했습니다. 잠시 후 다시 시도해주세요');
+    await expect.element(screen.getByRole('button', signOut)).toBeEnabled();
+    expect(visits).toEqual([]);
+  });
+
+  it('응답을 기다리는 동안 버튼을 다시 눌러도 결정은 한 번만 보낸다', async () => {
+    let answer!: (reply: Reply) => void;
+
+    const pending = new Promise<Reply>((resolve) => (answer = resolve));
+    const { sent, visits, screen } = await openLogout(logoutRequest(), [pending]);
+
+    await expect.element(screen.getByRole('button', signOut)).toBeEnabled();
+
+    // SAFETY: 위에서 찾은 버튼이다
+    const button = screen.getByRole('button', signOut).element() as HTMLButtonElement;
+
+    button.click();
+    button.click();
+
+    await expect.element(screen.getByRole('button', signOut)).toBeDisabled();
+    await expect.element(screen.getByRole('button', staySignedIn)).toBeDisabled();
+    answer({ status: 200, body: { redirect_to: hydraContinue() } });
+    await vi.waitFor(() => expect(visits).toHaveLength(1));
+    expect(sent.filter((s) => s.method === 'POST')).toHaveLength(1);
+  });
+
+  it('요청을 읽는 동안에는 로그아웃할 수 없다는 제목도 버튼도 보이지 않는다', async () => {
+    let answer!: (reply: Reply) => void;
+
+    const pending = new Promise<Reply>((resolve) => (answer = resolve));
+    const { sent, screen } = await openLogout(pending);
+    const title = screen.getByRole('heading', { level: 1 });
+
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    await expect.element(title).toHaveTextContent('모모밋에서 로그아웃할까요?');
+    await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('link', backToApp)).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(document.title).toBe('로그아웃 | 모모밋'));
+
+    answer({ status: 404, body: { error: { id: 'invalid_logout_challenge' } } });
+    await expect.element(title).toHaveTextContent('여기서는 로그아웃할 수 없어요');
+  });
+
+  const invalid = '로그아웃하려면 모모밋에서 다시 시도해 주세요.';
+
+  const failures: Array<[number, string, string]> = [
+    [400, 'invalid_logout_challenge', invalid],
+    [404, 'invalid_logout_challenge', invalid],
+    [410, 'invalid_logout_challenge', invalid],
+    [403, 'consent_forbidden', '다른 계정으로 로그인되어 있습니다. 처음부터 다시 시도해주세요'],
+    [502, '', '오류가 발생했습니다. 잠시 후 다시 시도해주세요']
+  ];
+
+  it.each(failures)(
+    '요청을 읽을 때 %i %s 오류를 받으면 까닭을 알리고 앱으로 돌아가는 버튼만 둔다',
+    async (status, id, text) => {
+      const { screen } = await openLogout({ status, body: { error: { id } } });
+
+      await expect.element(screen.getByRole('alert')).toHaveTextContent(text);
+      await expect
+        .element(screen.getByRole('heading', { level: 1 }))
+        .toHaveTextContent('여기서는 로그아웃할 수 없어요');
+      await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
+
+      const back = screen.getByRole('link', backToApp);
+
+      await expect.element(back).toHaveAttribute('href', '/#/');
+      await expect.element(back).toHaveAttribute('data-sveltekit-reload');
+      await vi.waitFor(() => expect(document.title).toBe('로그아웃 | 모모밋'));
+    }
+  );
+
+  it.each(failures)(
+    '결정을 보내고 %i %s 오류를 받으면 이동하지 않고 알린다',
+    async (status, id, text) => {
+      const { visits, screen } = await openLogout(logoutRequest(), [
+        { status, body: { error: { id } } }
+      ]);
+
+      await screen.getByRole('button', staySignedIn).click();
+
+      await expect.element(screen.getByRole('alert')).toHaveTextContent(text);
+      await expect
+        .element(screen.getByRole('heading', { level: 1 }))
+        .toHaveTextContent('모모밋에서 로그아웃할까요?');
+      await expect.element(screen.getByRole('button', signOut)).toBeEnabled();
+      await expect.element(screen.getByRole('button', staySignedIn)).toBeEnabled();
+      await expect.element(screen.getByRole('link', backToApp)).not.toBeInTheDocument();
+      await vi.waitFor(() => expect(document.title).toBe('로그아웃 | 모모밋'));
+      expect(visits).toEqual([]);
+    }
+  );
+
+  it('consent_challenge가 함께 있으면 클라이언트 승인 화면을 보인다', async () => {
+    openAt('?consent_challenge=cc-1&logout_challenge=lc-1');
+
+    const sent = auth([['/consent/request', [urlClient()]]]);
+    const screen = await render(ConsentPage);
+
+    await expect.element(screen.getByRole('button', { name: '계속하기' })).toBeEnabled();
+    expect(sent.map((s) => s.url)).toEqual([
+      `${AUTH_PUBLIC_URL}/consent/request?consent_challenge=cc-1`
+    ]);
   });
 });
 
@@ -4203,6 +4428,16 @@ function uncovered(element: Element): boolean {
   });
 }
 
+// 글꼴을 받은 뒤 화면이 가로 width를 넘치지 않고, find가 찾은 요소가 모두 다른 요소에 가리지 않는지 확인한다
+async function expectFits(width: number, find: () => Element[]) {
+  await document.fonts.ready;
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+
+  for (const target of find()) {
+    expect(uncovered(target), target.textContent ?? target.tagName).toBe(true);
+  }
+}
+
 describe('휴대폰 화면의 주소로 된 클라이언트 승인', () => {
   it.each([
     [360, 640],
@@ -4222,20 +4457,51 @@ describe('휴대폰 화면의 주소로 된 클라이언트 승인', () => {
         })
       );
 
-      await document.fonts.ready;
-      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-
-      const targets = [
+      await expectFits(width, () => [
         screen.getByRole('heading', { level: 1 }).element(),
         ...screen.container.querySelectorAll('li, p, dt, dd, label'),
         screen.getByRole('switch', writeSwitch).element(),
         screen.getByRole('button', { name: '계속하기' }).element(),
         screen.getByRole('button', { name: '취소' }).element()
-      ];
+      ]);
+    }
+  );
+});
 
-      for (const target of targets) {
-        expect(uncovered(target), target.textContent ?? target.tagName).toBe(true);
-      }
+describe('휴대폰 화면의 로그아웃 승인', () => {
+  afterEach(() => chooseLocale('ko'));
+
+  it.each([
+    ['ko', 360, 640],
+    ['en', 360, 640],
+    ['ko', 390, 844],
+    ['en', 390, 844]
+  ] as const)(
+    '%s 언어의 %i×%i 화면에서 긴 이름의 앱이 있어도 가로로 넘치지 않고, 글자와 버튼이 다른 요소에 가리지 않는다',
+    async (locale, width, height) => {
+      await page.viewport(width, height);
+      chooseLocale(locale);
+
+      const { screen } = await openLogout({
+        status: 200,
+        // SAFETY: 로그아웃 요청의 client_id_metadata에는 아래 세 필드만 온다
+        body: {
+          client_id: 'https://planner-assistant.tools.example.net/client.json',
+          client_name: '',
+          client_id_metadata: {
+            trusted: false,
+            client_id_host: 'weekly-planner-assistant-for-study-groups.tools.example.net',
+            declared_name: 'Weekly Planner Assistant for Study Groups'
+          }
+        } as AuthBody
+      });
+
+      await expect.element(screen.getByRole('note')).toBeVisible();
+      await expectFits(width, () => [
+        screen.getByRole('heading', { level: 1 }).element(),
+        ...screen.container.querySelectorAll('p'),
+        ...screen.getByRole('button').elements()
+      ]);
     }
   );
 });
@@ -4267,18 +4533,11 @@ describe('휴대폰 화면의 연결된 앱', () => {
       await appItem('weekly-planner-assistant-for-study-groups.tools.example.net')
         .getByRole('button', { name: '연결 끊기' })
         .click();
-      await document.fonts.ready;
-      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-
-      const targets = [
+      await expectFits(width, () => [
         screen.getByRole('heading', { level: 1 }).element(),
         ...screen.container.querySelectorAll('h2, li li, li > p, li [role=group] p'),
         ...screen.getByRole('button').elements()
-      ];
-
-      for (const target of targets) {
-        expect(uncovered(target), target.textContent ?? target.tagName).toBe(true);
-      }
+      ]);
     }
   );
 });
@@ -4330,11 +4589,25 @@ describe('계정 화면의 서비스 이름', () => {
       const brand = screen.getByRole('link', { name: 'mo.momeet 모모밋' });
 
       await expect.element(brand).toHaveAttribute('href', '/');
+      await expect.element(brand).toHaveAttribute('data-sveltekit-reload');
       // 배지는 글자 옆의 꾸밈이라 이름에 더하지 않는다
       expect(brand.element().querySelector('img')?.getAttribute('alt')).toBe('');
       await vi.waitFor(() => expect(document.title).toMatch(/ \| 모모밋$/));
     }
   );
+
+  it('영어로 바꾸면 한글 이름 없이 mo.momeet만 보이고 창 제목도 mo.momeet으로 끝난다', async () => {
+    auth([]);
+    openAt('');
+    chooseLocale('en');
+    const screen = await render(RegistrationPage);
+
+    await expect
+      .element(screen.getByRole('link', { name: 'mo.momeet', exact: true }))
+      .toBeVisible();
+    await vi.waitFor(() => expect(document.title).toBe('Sign up | mo.momeet'));
+    chooseLocale('ko');
+  });
 });
 
 const trustLink = { name: '내 정보는 어떻게 지키나요?' };
