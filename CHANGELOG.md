@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-_No unreleased changes._
+### Fixed
+
+- 계정 화면의 영어 문구와 창 제목이 서비스 이름을 mo.momeet으로 적는다. 영어 화면의 맨 위에는 mo.momeet만 보이고, 한국어 화면에는 그 아래에 모모밋을 함께 보인다. 맨 위의 이름은 브라우저 번역에서 빠진다
 
 ---
 
