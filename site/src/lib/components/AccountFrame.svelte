@@ -42,7 +42,9 @@
         /><span class="min-w-0 wrap-anywhere" translate="no">mo.momeet</span>
       </span>
       {#if m.account_frame_brand_name()}
-        <span class="text-sm text-muted-foreground" translate="no">{m.account_frame_brand_name()}</span>
+        <span class="text-sm text-muted-foreground" translate="no">
+          {m.account_frame_brand_name()}
+        </span>
       {/if}
     </a>
 
