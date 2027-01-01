@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:momeet/features/push/presentation/widgets/push_prompt_sheet.dart';
 import 'package:momeet/features/timer/presentation/providers/timer_providers.dart'
     show defaultFocusDuration, timerControllerProvider;
 import 'package:momeet/features/timer/presentation/widgets/start_timer_sheet.dart';
@@ -28,7 +29,8 @@ void showTimerStartedNotice(
 /// [todo]를 연결해 새 타이머를 시작하는 버튼. Todo에 활성 타이머가 있으면 표시하지 않는다
 ///
 /// 새 작업 시작 시트를 [todo]를 고른 채 열고, 시작해도 할 일 화면에 머문다.
-/// 시작하면 떠 있던 알림을 닫고 '타이머 보기'(타이머 화면으로 이동)가 있는 알림을 띄운다.
+/// 시작하면 떠 있던 알림을 닫고 '타이머 보기'(타이머 화면으로 이동)가 있는 알림을 띄우고, 종료 알림을 받을지 묻는다
+/// ([offerPushAfterTimerStart]).
 /// 실패하면 알린다. 시트에서 할 일을 여럿 고르면 할 일마다 시작하고, 시작하지 못한 할 일만 알린다.
 /// 새 타이머를 시작하는 동안에는 누를 수 없다.
 ///
@@ -83,6 +85,7 @@ class TodoTimerStartButton extends ConsumerWidget {
       messenger,
       onShowTimer: () => router.go(AppRoute.timer.path),
     );
+    await offerPushAfterTimerStart(context, ref);
   }
 
   @override

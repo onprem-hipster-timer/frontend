@@ -88,7 +88,7 @@ class FakePushClient extends Fake implements PushClient {
   Object? configError, putError, deleteError, testError;
 
   /// 설정하면 그 요청은 이것이 끝날 때까지 답하지 않는다
-  Future<void>? configGate, deleteGate, testGate;
+  Future<void>? configGate, putGate, deleteGate, testGate;
 
   @override
   Future<PushConfigRead> getPushConfigV1PushConfigGet({
@@ -107,6 +107,7 @@ class FakePushClient extends Fake implements PushClient {
     RequestOptions? options,
   }) async {
     calls.add('PUT ${body.endpoint}');
+    await putGate;
     if (putError != null) throw putError!;
     registered.add(body);
   }
