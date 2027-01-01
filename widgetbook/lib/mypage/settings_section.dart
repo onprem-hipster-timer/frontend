@@ -6,6 +6,7 @@ import 'package:momeet/core/analytics/analytics_consent.dart';
 import 'package:momeet/core/providers/browser_provider.dart';
 import 'package:momeet/core/providers/my_profile_provider.dart';
 import 'package:momeet/core/providers/timezone_provider.dart';
+import 'package:momeet/core/push/push_notifications_provider.dart';
 import 'package:momeet/core/theme/theme_provider.dart';
 import 'package:momeet/features/mypage/presentation/widgets/settings_section.dart';
 import 'package:momeet/shared/api/rest/export.dart';
@@ -57,6 +58,7 @@ Widget settingsSection(BuildContext context) {
         () => _SampleConsent(AnalyticsConsent.of(analytics)),
       ),
       myProfileProvider.overrideWith(() => _SampleProfile(fails: saveFails)),
+      pushNotificationsProvider.overrideWith(_SamplePush.new),
       // 약관 링크는 새 탭으로 여는데, 카탈로그에서는 아무것도 열지 않는다
       openLinkProvider.overrideWithValue((_) async {}),
       // 비밀번호 변경, 2차 인증, 연결된 앱은 웹에서만 보이고 현재 탭을 로그인 사이트의 계정 화면으로 보내는데,
@@ -134,4 +136,19 @@ class _SampleProfile extends MyProfileNotifier {
 
   @override
   Future<void> requestDeletion() async {}
+}
+
+/// 브라우저에 묻거나 서버에 보내지 않고 알림을 켜고 시험 알림을 보낸다
+class _SamplePush extends PushNotifications {
+  @override
+  PushStatus build() => PushStatus.off;
+
+  @override
+  Future<PushEnableResult> enable() async {
+    state = PushStatus.on;
+    return PushEnableResult.enabled;
+  }
+
+  @override
+  Future<bool> sendTest() async => true;
 }
