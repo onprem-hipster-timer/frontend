@@ -40,6 +40,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v2026.12.29-49e8cfc2] - 2026-12-29
+
+### Fixed
+
+- 계정 화면의 영어 문구와 창 제목이 서비스 이름을 mo.momeet으로 적는다. 영어 화면의 맨 위에는 mo.momeet만 보이고, 한국어 화면에는 그 아래에 모모밋을 함께 보인다. 맨 위의 이름은 브라우저 번역에서 빠진다
+
+---
+
 ## [v2026.12.14-75ab5cea] - 2026-12-14
 
 ### Added
@@ -796,7 +804,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-[Unreleased]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.12.14-75ab5cea...HEAD
+[Unreleased]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.12.29-49e8cfc2...HEAD
+[v2026.12.29-49e8cfc2]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.12.14-75ab5cea...v2026.12.29-49e8cfc2
 [v2026.12.14-75ab5cea]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.12.06-ebd2e9cd...v2026.12.14-75ab5cea
 [v2026.12.06-ebd2e9cd]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.12.05-884e500c...v2026.12.06-ebd2e9cd
 [v2026.12.05-884e500c]: https://github.com/onprem-hipster-timer/frontend/compare/v2026.12.04-6f090fff...v2026.12.05-884e500c

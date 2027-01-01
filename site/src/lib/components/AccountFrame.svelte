@@ -28,7 +28,7 @@
   <div
     class="flex w-full max-w-sm min-w-0 flex-col gap-6 md:rounded-xl md:border md:bg-card md:p-8 md:shadow-sm"
   >
-    <!-- 랜딩의 메뉴(SiteNav)처럼 배지와 mo.momeet, 한국어 화면이면 그 아래 한글 이름.
+    <!-- 랜딩의 메뉴(SiteNav)처럼 배지와 mo.momeet, 한국어 화면이면 그 아래 한글 이름. 이름은 브라우저 번역에서 뺀다.
          계정 화면의 CSP에서는 앱이 뜨지 않으므로 앱이 있는 주소로 가는 링크는 페이지를 새로 연다 -->
     <a
       href="/"
@@ -44,10 +44,12 @@
           height="32"
           alt=""
           class="size-8"
-        /><span class="min-w-0 wrap-anywhere">mo.momeet</span>
+        /><span class="min-w-0 wrap-anywhere" translate="no">mo.momeet</span>
       </span>
       {#if m.account_frame_brand_name()}
-        <span class="text-sm text-muted-foreground">{m.account_frame_brand_name()}</span>
+        <span class="text-sm text-muted-foreground" translate="no">
+          {m.account_frame_brand_name()}
+        </span>
       {/if}
     </a>
 
