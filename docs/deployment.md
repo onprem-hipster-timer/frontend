@@ -211,7 +211,7 @@ Turnstile 위젯에는 쿠키를 쓰는 설정(사전 승인, pre-clearance)을 
 `index.html`·`meet.html`·`demo.html`·`timer.html`·`mcp.html`의 `<head>`에 있는 구조화 데이터(`application/ld+json`, 소스는 각 `+page.svelte`의 `jsonLd`)는 그 페이지의 제목·설명과 같은 글을 쓰므로, 제목이나 설명을 고치면 함께 고칩니다. 자주 묻는 질문(`FAQPage`)도 화면에 보이는 질문·답과 같은 글입니다.
 앱의 해시 라우트로 쓴 모임 소개(`/#/meet`, 끝의 `/`·쿼리 포함)는 `site/static/landing/kratos-paths.js`가 앱이 뜨기 전이나 주소의
 해시가 바뀔 때 `/meet`(쿼리 그대로)로 바꿉니다.
-`flutter_service_worker.js`는 캐시 무효화를 위해 `Cache-Control: no-cache`로 설정합니다.
+`flutter_service_worker.js`와 푸시 알림을 띄우는 서비스 워커 `push-sw.js`(소스는 `web/push-sw.js`)는 캐시 무효화를 위해 `Cache-Control: no-cache`로 설정합니다.
 
 ### 보안 헤더
 

@@ -34,6 +34,12 @@
       }
     },
     {
+      "src": "/push-sw.js",
+      "headers": {
+        "Cache-Control": "no-cache"
+      }
+    },
+    {
       "src": "/privacy/?",
       "dest": "/privacy.html"
     },
