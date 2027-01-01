@@ -11,6 +11,7 @@ import 'package:momeet/features/auth/domain/consent_notice.dart';
 import 'package:momeet/features/auth/presentation/widgets/consent_notice_dialog.dart';
 import 'package:momeet/core/providers/timezone_provider.dart';
 import 'package:momeet/features/mypage/presentation/widgets/account_deletion_dialog.dart';
+import 'package:momeet/features/push/presentation/widgets/push_settings_tile.dart';
 import 'package:momeet/features/settings/settings.dart';
 
 /// 마이페이지 설정 섹션
@@ -40,6 +41,7 @@ class SettingsSection extends StatelessWidget {
               const Divider(height: 1),
               const _TimezoneTile(),
               const Divider(height: 1),
+              const PushSettingsTile(),
               const _AccountPageTiles(),
               const _AnalyticsTile(),
               const Divider(height: 1),

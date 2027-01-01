@@ -18,6 +18,7 @@ import 'package:momeet/core/auth/oauth/oauth_session.dart';
 import 'package:momeet/core/providers/browser_provider.dart';
 import 'package:momeet/core/providers/kept_guest_session_store.dart';
 import 'package:momeet/core/providers/shared_preferences_provider.dart';
+import 'package:momeet/core/push/push_notifications_provider.dart';
 
 import 'package:momeet/core/providers/auth_status.dart';
 
@@ -124,12 +125,14 @@ class AuthNotifier extends _$AuthNotifier {
     );
   }
 
-  /// 로그아웃. 리프레시 토큰을 폐기하고(실패해도 끝낸다) 토큰과 적어 둔 게스트 모임을 지운다.
+  /// 로그아웃. 회원이면 이 브라우저의 푸시 구독을 먼저 지운다(실패해도 이어 간다). 리프레시 토큰을 폐기하고(실패해도
+  /// 끝낸다) 토큰과 적어 둔 게스트 모임을 지운다.
   ///
   /// 웹이면 브라우저가 인증 서버의 로그아웃 주소를 거쳐 돌아와, 로그아웃한 앱이 지금 화면에서 머물 곳
   /// ([signedOutStay], 없으면 첫 화면)으로 다시 뜬다. 떠나는 동안 상태는 그대로 둔다.
   /// 떠나지 못하면(ID 토큰이 없거나 보내지 못함) 이 자리에서 미인증이 된다.
   Future<void> signOut() async {
+    if (state is AuthAuthenticated) await unregisterPush(ref);
     // 브라우저 주소는 라우터가 처음 읽은 뒤에도 바뀌므로 다시 읽는다
     final here = ref.refresh(browserRouteProvider);
     final leaving = await _session.signOut(

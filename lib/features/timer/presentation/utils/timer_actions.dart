@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:momeet/features/push/presentation/widgets/push_prompt_sheet.dart';
 import 'package:momeet/features/timer/presentation/providers/timer_providers.dart';
 import 'package:momeet/features/timer/presentation/widgets/start_timer_sheet.dart';
 import 'package:momeet/shared/ui/ui.dart';
@@ -23,7 +24,7 @@ Future<bool> confirmStopTimer(BuildContext context) {
 /// 시간이 끝난 타이머를 한 번에 늘리는 시간
 const timerExtendStep = Duration(minutes: 5);
 
-/// 새 작업 시작 시트를 열고 고른 값으로 타이머를 시작한다
+/// 새 작업 시작 시트를 열고 고른 값으로 타이머를 시작한다. 시작하면 종료 알림을 받을지 묻는다([offerPushAfterTimerStart])
 Future<void> startTimerFromSheet(
   BuildContext context,
   WidgetRef ref, {
@@ -43,6 +44,7 @@ Future<void> startTimerFromSheet(
     if (!context.mounted) return;
     if (failed.isEmpty) {
       showAppSnackBar(context, '${Terms.timer.withJosa('을', '를')} 시작했습니다');
+      await offerPushAfterTimerStart(context, ref);
     } else {
       showAppSnackBar(
         context,
@@ -69,5 +71,7 @@ Future<void> startTimerFromSheet(
         kind: AppNoticeKind.error,
       );
     }
+    return;
   }
+  if (context.mounted) await offerPushAfterTimerStart(context, ref);
 }
