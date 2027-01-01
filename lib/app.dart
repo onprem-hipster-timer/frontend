@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:momeet/core/analytics/analytics_account_sync.dart';
 import 'package:momeet/core/config/app_config.dart';
+import 'package:momeet/core/push/push_notifications_provider.dart';
 import 'package:momeet/shared/ui/ui.dart';
 import 'package:momeet/core/theme/theme_provider.dart';
 import 'package:momeet/router.dart';
@@ -30,6 +31,8 @@ class MoMeetApp extends ConsumerWidget {
     final themeMode = ref.watch(themeProvider);
     // 회원이면 계정의 사용성 분석 동의를 이 브라우저에 맞춘다
     ref.watch(analyticsAccountSyncProvider);
+    // 회원이면 이 브라우저의 푸시 구독을 맞춘다
+    ref.listen(pushNotificationsProvider, (_, _) {});
 
     return MaterialApp.router(
       title: AppConfig.appName,
