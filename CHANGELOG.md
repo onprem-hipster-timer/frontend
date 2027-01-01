@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-_No unreleased changes._
+### Changed
+
+#### API
+- 푸시 구독 경로와 스키마(`GET /v1/push/config`, `PUT`·`DELETE /v1/push/subscriptions`, `POST /v1/push/test`)를 스냅숏에 반영하고 클라이언트를 재생성한다
 
 ---
 

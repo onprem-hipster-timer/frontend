@@ -55,3 +55,7 @@ final usersApiProvider = Provider<UsersClient>((ref) {
 final guestsApiProvider = Provider<GuestsClient>((ref) {
   return ref.watch(moMeetClientProvider).guests;
 });
+
+final pushApiProvider = Provider<PushClient>((ref) {
+  return ref.watch(moMeetClientProvider).push;
+});

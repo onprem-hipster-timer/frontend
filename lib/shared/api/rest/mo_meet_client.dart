@@ -12,6 +12,7 @@ import 'meetings/meetings_client.dart';
 import 'friends/friends_client.dart';
 import 'users/users_client.dart';
 import 'visibility/visibility_client.dart';
+import 'push/push_client.dart';
 import 'holidays/holidays_client.dart';
 import 'guests/guests_client.dart';
 import 'graph_ql/graph_ql_client.dart';
@@ -34,6 +35,7 @@ class MoMeetClient {
   FriendsClient? _friends;
   UsersClient? _users;
   VisibilityClient? _visibility;
+  PushClient? _push;
   HolidaysClient? _holidays;
   GuestsClient? _guests;
   GraphQlClient? _graphQl;
@@ -58,6 +60,8 @@ class MoMeetClient {
 
   VisibilityClient get visibility =>
       _visibility ??= VisibilityClient(_dio, baseUrl: _baseUrl);
+
+  PushClient get push => _push ??= PushClient(_dio, baseUrl: _baseUrl);
 
   HolidaysClient get holidays =>
       _holidays ??= HolidaysClient(_dio, baseUrl: _baseUrl);
